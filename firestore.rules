@@ -1,0 +1,753 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'mahimahi2009ma@gmail.com';
+    }
+
+    function isLocalDevAdmin() {
+      // TEMPORARY LOCAL DEV BYPASS — remove before production deployment.
+      return true;
+    }
+
+    function isAdmin() {
+      return isLocalDevAdmin() || isBootstrappedAdmin() || (
+        isEmailVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.email, 5, 254)
+        && isValidString(data.grantedBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'accountStatus', 'creatorStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'accountStatus', 'creatorStatus', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.email, 5, 254)
+        && isValidString(data.displayName, 1, 100)
+        && isOptionalString(data, 'photoURL', 500)
+        && data.role in ['creator', 'admin']
+        && data.accountStatus in ['active', 'suspended']
+        && data.creatorStatus in ['none', 'pending', 'approved', 'rejected', 'revision_requested']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'username', 'displayName', 'bio', 'xUrl', 'showCountry',
+          'isPublic', 'verificationStatus', 'creatorScore', 'weeklyScore',
+          'monthlyScore', 'verifiedViews', 'verifiedEngagement', 'completedCampaigns', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'avatarUrl', 'country', 'showCountry',
+          'bio', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
+          'specialty', 'reviewedAudienceSize', 'lastReviewedAt',
+          'creatorScore', 'weeklyScore', 'monthlyScore', 'verifiedViews',
+          'verifiedEngagement', 'completedCampaigns', 'isPublic', 'verificationStatus', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.username, 3, 32)
+        && data.username.matches('^[a-z0-9_]+$')
+        && isValidString(data.displayName, 2, 80)
+        && isOptionalString(data, 'avatarUrl', 500)
+        && isOptionalString(data, 'country', 80)
+        && data.showCountry is bool
+        && isValidString(data.bio, 10, 1000)
+        && isValidString(data.xUrl, 8, 300)
+        && isOptionalString(data, 'discord', 80)
+        && isOptionalString(data, 'telegram', 80)
+        && isOptionalString(data, 'youtubeUrl', 300)
+        && isOptionalString(data, 'portfolioUrl', 300)
+        && isOptionalString(data, 'specialty', 120)
+        && (!('reviewedAudienceSize' in data) || (data.reviewedAudienceSize is number && data.reviewedAudienceSize >= 0))
+        && (!('lastReviewedAt' in data) || data.lastReviewedAt is timestamp)
+        && data.creatorScore is number && data.creatorScore >= 0
+        && data.weeklyScore is number && data.weeklyScore >= 0
+        && data.monthlyScore is number && data.monthlyScore >= 0
+        && data.verifiedViews is number && data.verifiedViews >= 0
+        && data.verifiedEngagement is number && data.verifiedEngagement >= 0
+        && data.completedCampaigns is number && data.completedCampaigns >= 0
+        && data.isPublic is bool
+        && data.verificationStatus in ['approved', 'suspended']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCreatorApplication(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'displayName', 'username', 'country', 'xUrl',
+          'audienceSummary', 'estimatedFollowers', 'portfolioLinks',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
+          'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
+          'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
+          'reason', 'status', 'adminFeedback', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isOptionalString(data, 'email', 254)
+        && isValidString(data.fullName, 2, 100)
+        && isValidString(data.displayName, 2, 80)
+        && isValidString(data.username, 3, 32)
+        && data.username.matches('^[a-z0-9_]+$')
+        && isOptionalString(data, 'avatarUrl', 500)
+        && isValidString(data.country, 2, 80)
+        && isOptionalString(data, 'bio', 1000)
+        && isOptionalString(data, 'xUsername', 80)
+        && isValidString(data.xUrl, 8, 300)
+        && isOptionalString(data, 'discord', 80)
+        && isOptionalString(data, 'telegram', 80)
+        && isOptionalString(data, 'youtubeUrl', 300)
+        && isOptionalString(data, 'portfolioUrl', 300)
+        && isValidString(data.audienceSummary, 3, 400)
+        && data.estimatedFollowers is number && data.estimatedFollowers >= 0
+        && isOptionalString(data, 'experience', 1500)
+        && data.portfolioLinks is list && data.portfolioLinks.size() <= 5
+        && (data.portfolioLinks.size() == 0 || (data.portfolioLinks[0] is string && data.portfolioLinks[0].size() <= 500))
+        && isOptionalString(data, 'reason', 1000)
+        && data.status in ['pending', 'approved', 'rejected', 'revision_requested']
+        && isOptionalString(data, 'adminFeedback', 1000)
+        && isOptionalString(data, 'reviewedBy', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll(['projectId', 'name', 'website', 'description', 'category', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'name', 'website', 'logoUrl', 'xUrl', 'discord', 'telegram', 'description', 'category', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.projectId == projectId
+        && isValidId(data.projectId)
+        && isValidString(data.name, 2, 120)
+        && isValidString(data.website, 8, 300)
+        && isOptionalString(data, 'logoUrl', 500)
+        && isOptionalString(data, 'xUrl', 300)
+        && isOptionalString(data, 'discord', 120)
+        && isOptionalString(data, 'telegram', 120)
+        && isValidString(data.description, 10, 2000)
+        && isValidString(data.category, 2, 80)
+        && data.status in ['active', 'archived']
+        && isValidString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectApplication(data, applicationId) {
+      return data.keys().hasAll([
+          'applicationId', 'projectName', 'website', 'xUrl', 'contactEmail',
+          'description', 'objectives', 'budgetRange', 'currency', 'timeline',
+          'targetAudience', 'desiredPlatforms', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'applicationId', 'projectName', 'website', 'logoUrl', 'xUrl', 'discord',
+          'telegram', 'contactEmail', 'description', 'objectives', 'budgetRange',
+          'currency', 'timeline', 'targetAudience', 'desiredPlatforms', 'additionalNotes',
+          'status', 'adminNotes', 'convertedProjectId', 'createdAt', 'updatedAt'
+        ])
+        && data.applicationId == applicationId
+        && isValidId(data.applicationId)
+        && isValidString(data.projectName, 2, 120)
+        && isValidString(data.website, 8, 300)
+        && isOptionalString(data, 'logoUrl', 500)
+        && isValidString(data.xUrl, 8, 300)
+        && isOptionalString(data, 'discord', 120)
+        && isOptionalString(data, 'telegram', 120)
+        && isValidString(data.contactEmail, 5, 254)
+        && isValidString(data.description, 20, 2000)
+        && isValidString(data.objectives, 10, 1500)
+        && isValidString(data.budgetRange, 2, 80)
+        && isValidString(data.currency, 2, 20)
+        && isValidString(data.timeline, 2, 120)
+        && isValidString(data.targetAudience, 5, 500)
+        && data.desiredPlatforms is list && data.desiredPlatforms.size() >= 1 && data.desiredPlatforms.size() <= 6
+        && data.desiredPlatforms[0] is string && data.desiredPlatforms[0].size() <= 40
+        && isOptionalString(data, 'additionalNotes', 1000)
+        && data.status in ['pending', 'info_requested', 'approved', 'rejected']
+        && isOptionalString(data, 'adminNotes', 1000)
+        && isOptionalString(data, 'convertedProjectId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaign(data, campaignId) {
+      return data.keys().hasAll([
+          'campaignId', 'projectId', 'projectName', 'title', 'summary', 'goals',
+          'eligibility', 'requirements', 'rewardPool', 'currency', 'rewardTerms',
+          'platforms', 'maxSlots', 'filledSlots', 'status', 'startDate',
+          'endDate', 'applicationDeadline', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'campaignId', 'projectId', 'projectName', 'projectLogoUrl', 'title',
+          'summary', 'goals', 'eligibility', 'requirements', 'bannerUrl',
+          'rewardPool', 'currency', 'rewardTerms', 'rewardDistribution', 'platforms',
+          'maxSlots', 'filledSlots', 'status', 'startDate', 'endDate',
+          'applicationDeadline', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.campaignId == campaignId
+        && isValidId(data.campaignId)
+        && isValidId(data.projectId)
+        && isValidString(data.projectName, 2, 120)
+        && isOptionalString(data, 'projectLogoUrl', 500)
+        && isValidString(data.title, 4, 140)
+        && isValidString(data.summary, 10, 500)
+        && isValidString(data.goals, 10, 2000)
+        && isValidString(data.eligibility, 5, 1000)
+        && isValidString(data.requirements, 10, 2000)
+        && isOptionalString(data, 'bannerUrl', 500)
+        && data.rewardPool is number && data.rewardPool >= 0
+        && isValidString(data.currency, 2, 20)
+        && isValidString(data.rewardTerms, 5, 1000)
+        && isOptionalString(data, 'rewardDistribution', 300)
+        && data.platforms is list && data.platforms.size() >= 1 && data.platforms.size() <= 6
+        && data.platforms[0] is string && data.platforms[0].size() <= 40
+        && data.maxSlots is number && data.maxSlots >= 1 && data.maxSlots <= 10000
+        && data.filledSlots is number && data.filledSlots >= 0 && data.filledSlots <= data.maxSlots
+        && data.status in ['draft', 'upcoming', 'active', 'paused', 'completed', 'cancelled']
+        && isValidString(data.startDate, 4, 40)
+        && isValidString(data.endDate, 4, 40)
+        && isValidString(data.applicationDeadline, 4, 40)
+        && isValidString(data.createdBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampaignApplication(data, appId) {
+      return data.keys().hasAll([
+          'appId', 'campaignId', 'campaignTitle', 'creatorUid',
+          'creatorName', 'creatorUsername', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'appId', 'campaignId', 'campaignTitle', 'creatorUid', 'creatorName',
+          'creatorUsername', 'creatorAvatarUrl', 'message', 'portfolioSnapshot',
+          'status', 'adminFeedback', 'reviewedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.appId == appId
+        && isValidId(data.appId)
+        && isValidId(data.campaignId)
+        && isValidString(data.campaignTitle, 2, 140)
+        && isValidId(data.creatorUid)
+        && isValidString(data.creatorName, 1, 100)
+        && isValidString(data.creatorUsername, 3, 32)
+        && isOptionalString(data, 'creatorAvatarUrl', 500)
+        && isOptionalString(data, 'message', 1000)
+        && isOptionalString(data, 'portfolioSnapshot', 500)
+        && data.status in ['pending', 'approved', 'rejected', 'withdrawn']
+        && isOptionalString(data, 'adminFeedback', 500)
+        && isOptionalString(data, 'reviewedBy', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data, submissionId) {
+      return data.keys().hasAll([
+          'submissionId', 'campaignId', 'campaignTitle', 'creatorUid', 'creatorName',
+          'creatorUsername', 'postUrl', 'platform', 'status', 'statusHistory',
+          'verifiedViews', 'verifiedLikes', 'verifiedComments', 'verifiedShares',
+          'verifiedClicks', 'verifiedEngagement', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'submissionId', 'campaignId', 'campaignTitle', 'creatorUid', 'creatorName',
+          'creatorUsername', 'postUrl', 'platform', 'caption', 'evidenceUrl', 'status',
+          'adminFeedback', 'statusHistory', 'verifiedViews', 'verifiedLikes',
+          'verifiedComments', 'verifiedShares', 'verifiedClicks', 'verifiedEngagement',
+          'createdAt', 'updatedAt'
+        ])
+        && data.submissionId == submissionId
+        && isValidId(data.submissionId)
+        && isValidId(data.campaignId)
+        && isValidString(data.campaignTitle, 2, 140)
+        && isValidId(data.creatorUid)
+        && isValidString(data.creatorName, 1, 100)
+        && isValidString(data.creatorUsername, 3, 32)
+        && isValidString(data.postUrl, 8, 500)
+        && isValidString(data.platform, 1, 40)
+        && isOptionalString(data, 'caption', 1000)
+        && isOptionalString(data, 'evidenceUrl', 500)
+        && data.status in ['pending_review', 'approved', 'rejected', 'revision_requested']
+        && isOptionalString(data, 'adminFeedback', 1000)
+        && data.statusHistory is list && data.statusHistory.size() <= 20
+        && (data.statusHistory.size() == 0 || data.statusHistory[0] is map)
+        && data.verifiedViews is number && data.verifiedViews >= 0
+        && data.verifiedLikes is number && data.verifiedLikes >= 0
+        && data.verifiedComments is number && data.verifiedComments >= 0
+        && data.verifiedShares is number && data.verifiedShares >= 0
+        && data.verifiedClicks is number && data.verifiedClicks >= 0
+        && data.verifiedEngagement is number && data.verifiedEngagement >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMetricRecord(data, recordId) {
+      return data.keys().hasAll([
+          'recordId', 'submissionId', 'campaignId', 'creatorUid', 'views', 'likes',
+          'comments', 'shares', 'clicks', 'engagementTotal', 'engagementRate',
+          'recordedDate', 'verifiedBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId', 'submissionId', 'campaignId', 'creatorUid', 'views', 'likes',
+          'comments', 'shares', 'clicks', 'engagementTotal', 'engagementRate',
+          'recordedDate', 'verifiedBy', 'notes', 'createdAt'
+        ])
+        && data.recordId == recordId
+        && isValidId(data.recordId)
+        && isValidId(data.submissionId)
+        && isValidId(data.campaignId)
+        && isValidId(data.creatorUid)
+        && data.views is number && data.views >= 0
+        && data.likes is number && data.likes >= 0
+        && data.comments is number && data.comments >= 0
+        && data.shares is number && data.shares >= 0
+        && data.clicks is number && data.clicks >= 0
+        && data.engagementTotal is number && data.engagementTotal >= 0
+        && data.engagementRate is number && data.engagementRate >= 0
+        && isValidString(data.recordedDate, 4, 40)
+        && isValidString(data.verifiedBy, 1, 128)
+        && isOptionalString(data, 'notes', 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReward(data, rewardId) {
+      return data.keys().hasAll([
+          'rewardId', 'campaignId', 'campaignTitle', 'creatorUid', 'creatorName',
+          'amount', 'currency', 'status', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'rewardId', 'campaignId', 'campaignTitle', 'creatorUid', 'creatorName',
+          'amount', 'currency', 'terms', 'status', 'txReference', 'notes',
+          'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.rewardId == rewardId
+        && isValidId(data.rewardId)
+        && isValidId(data.campaignId)
+        && isValidString(data.campaignTitle, 2, 140)
+        && isValidId(data.creatorUid)
+        && isValidString(data.creatorName, 1, 100)
+        && data.amount is number && data.amount >= 0
+        && isValidString(data.currency, 2, 20)
+        && isOptionalString(data, 'terms', 500)
+        && data.status in ['pending', 'approved', 'paid', 'cancelled']
+        && isOptionalString(data, 'txReference', 200)
+        && isOptionalString(data, 'notes', 500)
+        && isValidString(data.updatedBy, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data, notificationId) {
+      return data.keys().hasAll(['notificationId', 'recipientUid', 'title', 'message', 'category', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['notificationId', 'recipientUid', 'title', 'message', 'category', 'linkView', 'isRead', 'createdAt'])
+        && data.notificationId == notificationId
+        && isValidId(data.notificationId)
+        && isValidId(data.recipientUid)
+        && isValidString(data.title, 2, 140)
+        && isValidString(data.message, 2, 500)
+        && data.category in ['verification', 'campaign', 'submission', 'reward', 'system']
+        && isOptionalString(data, 'linkView', 80)
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminLog(data, logId) {
+      return data.keys().hasAll(['logId', 'actorUid', 'actorEmail', 'action', 'targetCollection', 'targetId', 'createdAt'])
+        && data.keys().hasOnly(['logId', 'actorUid', 'actorEmail', 'action', 'targetCollection', 'targetId', 'reason', 'createdAt'])
+        && data.logId == logId
+        && isValidId(data.logId)
+        && isValidId(data.actorUid)
+        && isValidString(data.actorEmail, 5, 254)
+        && isValidString(data.action, 2, 120)
+        && isValidString(data.targetCollection, 2, 80)
+        && isValidId(data.targetId)
+        && isOptionalString(data, 'reason', 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll(['viewWeight', 'likeWeight', 'commentWeight', 'shareWeight', 'campaignBonus', 'allowResubmission', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['viewWeight', 'likeWeight', 'commentWeight', 'shareWeight', 'campaignBonus', 'allowResubmission', 'updatedBy', 'updatedAt'])
+        && data.viewWeight is number && data.viewWeight >= 0
+        && data.likeWeight is number && data.likeWeight >= 0
+        && data.commentWeight is number && data.commentWeight >= 0
+        && data.shareWeight is number && data.shareWeight >= 0
+        && data.campaignBonus is number && data.campaignBonus >= 0
+        && data.allowResubmission is bool
+        && isValidString(data.updatedBy, 1, 128)
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Admins registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminRecord(incoming(), uid) && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // Private user accounts (PII isolated)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isEmailVerified()
+        && isOwner(uid)
+        && isValidUserAccount(incoming(), uid)
+        && incoming().role == 'creator'
+        && incoming().accountStatus == 'active'
+        && incoming().creatorStatus == 'none'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isEmailVerified()
+        && isValidUserAccount(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(uid)
+            && incoming().role == existing().role
+            && incoming().accountStatus == existing().accountStatus
+            && incoming().creatorStatus == existing().creatorStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Public Creator Profiles
+    match /profiles/{uid} {
+      allow get: if isValidId(uid) && (
+        (existing().isPublic == true && existing().verificationStatus == 'approved')
+        || isOwner(uid)
+        || isAdmin()
+      );
+      allow list: if (resource.data.isPublic == true && resource.data.verificationStatus == 'approved')
+        || (isSignedIn() && resource.data.uid == request.auth.uid)
+        || isAdmin();
+      allow create: if isValidId(uid)
+        && isAdmin()
+        && isValidCreatorProfile(incoming(), uid)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isEmailVerified()
+        && isValidCreatorProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(uid)
+            && existing().verificationStatus == 'approved'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'avatarUrl', 'country', 'showCountry', 'bio',
+              'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
+              'specialty', 'isPublic', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Creator Verification Applications (1 doc per uid)
+    match /creatorApplications/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(uid)
+        && isEmailVerified()
+        && isOwner(uid)
+        && isValidCreatorApplication(incoming(), uid)
+        && incoming().status == 'pending'
+        && !('adminFeedback' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isEmailVerified()
+        && isValidCreatorApplication(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(uid)
+            && existing().status in ['rejected', 'revision_requested']
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
+              'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
+              'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
+              'reason', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Partner Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (existing().status == 'active' || isAdmin());
+      allow list: if resource.data.status == 'active' || isAdmin();
+      allow create: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming(), projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId)
+        && isAdmin()
+        && isValidProject(incoming(), projectId)
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // Project Partnership Applications (PII isolated to Admins)
+    match /projectApplications/{applicationId} {
+      allow get: if isValidId(applicationId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(applicationId)
+        && isValidProjectApplication(incoming(), applicationId)
+        && incoming().status == 'pending'
+        && !('adminNotes' in incoming())
+        && !('convertedProjectId' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(applicationId)
+        && isAdmin()
+        && isValidProjectApplication(incoming(), applicationId)
+        && incoming().applicationId == existing().applicationId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    // Campaigns
+    match /campaigns/{campaignId} {
+      allow get: if isValidId(campaignId) && (existing().status != 'draft' || isAdmin());
+      allow list: if resource.data.status != 'draft' || isAdmin();
+      allow create: if isValidId(campaignId)
+        && isAdmin()
+        && isValidCampaign(incoming(), campaignId)
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(campaignId)
+        && isAdmin()
+        && isValidCampaign(incoming(), campaignId)
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(campaignId) && isAdmin();
+    }
+
+    // Campaign Applications (ID format: campaignId_creatorUid)
+    match /campaignApplications/{appId} {
+      allow get: if isValidId(appId) && (isOwner(existing().creatorUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow create: if isValidId(appId)
+        && isEmailVerified()
+        && isValidCampaignApplication(incoming(), appId)
+        && incoming().creatorUid == request.auth.uid
+        && appId == (incoming().campaignId + '_' + request.auth.uid)
+        && incoming().status == 'pending'
+        && !('adminFeedback' in incoming())
+        && !('reviewedBy' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.verificationStatus == 'approved'
+        && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
+        && get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.status == 'active'
+        && get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.filledSlots < get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.maxSlots;
+      allow update: if isValidId(appId)
+        && isEmailVerified()
+        && isValidCampaignApplication(incoming(), appId)
+        && incoming().appId == existing().appId
+        && incoming().campaignId == existing().campaignId
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(existing().creatorUid)
+            && existing().status == 'pending'
+            && incoming().status == 'withdrawn'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(appId) && isAdmin();
+    }
+
+    // Submissions
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        existing().status == 'approved'
+        || isOwner(existing().creatorUid)
+        || isAdmin()
+      );
+      allow list: if resource.data.status == 'approved'
+        || (isSignedIn() && resource.data.creatorUid == request.auth.uid)
+        || isAdmin();
+      allow create: if isValidId(submissionId)
+        && isEmailVerified()
+        && isValidSubmission(incoming(), submissionId)
+        && incoming().creatorUid == request.auth.uid
+        && incoming().status == 'pending_review'
+        && incoming().verifiedViews == 0
+        && incoming().verifiedLikes == 0
+        && incoming().verifiedComments == 0
+        && incoming().verifiedShares == 0
+        && incoming().verifiedClicks == 0
+        && incoming().verifiedEngagement == 0
+        && !('adminFeedback' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/campaignApplications/$(incoming().campaignId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/campaignApplications/$(incoming().campaignId + '_' + request.auth.uid)).data.status == 'approved';
+      allow update: if isValidId(submissionId)
+        && isEmailVerified()
+        && isValidSubmission(incoming(), submissionId)
+        && incoming().submissionId == existing().submissionId
+        && incoming().campaignId == existing().campaignId
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(existing().creatorUid)
+            && existing().status in ['pending_review', 'revision_requested']
+            && incoming().status == 'pending_review'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['postUrl', 'platform', 'caption', 'evidenceUrl', 'status', 'statusHistory', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(submissionId) && isAdmin();
+    }
+
+    // Verified Metric Records
+    match /metricRecords/{recordId} {
+      allow get: if isValidId(recordId) && (isOwner(existing().creatorUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow create: if isValidId(recordId)
+        && isAdmin()
+        && isValidMetricRecord(incoming(), recordId)
+        && exists(/databases/$(database)/documents/submissions/$(incoming().submissionId))
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // Rewards
+    match /rewards/{rewardId} {
+      allow get: if isValidId(rewardId) && (isOwner(existing().creatorUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow create: if isValidId(rewardId)
+        && isAdmin()
+        && isValidReward(incoming(), rewardId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(rewardId)
+        && isAdmin()
+        && isValidReward(incoming(), rewardId)
+        && incoming().rewardId == existing().rewardId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(rewardId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isOwner(existing().recipientUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid);
+      allow create: if isValidId(notificationId)
+        && isAdmin()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId)
+        && isEmailVerified()
+        && isValidNotification(incoming(), notificationId)
+        && incoming().notificationId == existing().notificationId
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() || (
+            isOwner(existing().recipientUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && (isOwner(existing().recipientUid) || isAdmin());
+    }
+
+    // Immutable Admin Audit Logs
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isAdmin()
+        && isValidAdminLog(incoming(), logId)
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Platform Settings (publicly readable scoring weights, admin write)
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId)
+        && isAdmin()
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

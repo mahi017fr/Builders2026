@@ -1,0 +1,302 @@
+export type UserRole = 'creator' | 'admin';
+export type AccountStatus = 'active' | 'suspended';
+export type CreatorVerificationStatus =
+  | 'none'
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'revision_requested';
+
+export type CampaignStatus =
+  | 'draft'
+  | 'upcoming'
+  | 'active'
+  | 'paused'
+  | 'completed'
+  | 'cancelled';
+
+export type CampaignApplicationStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'withdrawn';
+
+export type SubmissionStatus =
+  | 'pending_review'
+  | 'approved'
+  | 'rejected'
+  | 'revision_requested';
+
+export type RewardStatus = 'pending' | 'approved' | 'paid' | 'cancelled';
+
+export type ProjectApplicationStatus =
+  | 'pending'
+  | 'info_requested'
+  | 'approved'
+  | 'rejected';
+
+export type LeaderboardPeriod = 'weekly' | 'monthly' | 'all_time';
+
+export type AppRoute =
+  | 'home'
+  | 'join'
+  | 'programs'
+  | 'program-detail'
+  | 'creators'
+  | 'creator-detail'
+  | 'leaderboard'
+  | 'partnership'
+  | 'about'
+  | 'terms'
+  | 'privacy'
+  | 'dashboard'
+  | 'admin';
+
+export interface UserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  creatorStatus: CreatorVerificationStatus;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CreatorProfile {
+  uid: string;
+  username: string;
+  displayName: string;
+  avatarUrl?: string;
+  country?: string;
+  showCountry: boolean;
+  bio: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  youtubeUrl?: string;
+  portfolioUrl?: string;
+  specialty?: string;
+  reviewedAudienceSize?: number;
+  lastReviewedAt?: any;
+  creatorScore: number;
+  weeklyScore: number;
+  monthlyScore: number;
+  verifiedViews: number;
+  verifiedEngagement: number;
+  completedCampaigns: number;
+  isPublic: boolean;
+  verificationStatus: 'approved' | 'suspended';
+  updatedAt: any;
+}
+
+export interface CreatorApplication {
+  uid: string;
+  email?: string;
+  fullName: string;
+  displayName: string;
+  username: string;
+  avatarUrl?: string;
+  country: string;
+  bio?: string;
+  xUsername?: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  youtubeUrl?: string;
+  portfolioUrl?: string;
+  audienceSummary: string;
+  estimatedFollowers: number;
+  experience?: string;
+  portfolioLinks: string[];
+  reason?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'revision_requested';
+  adminFeedback?: string;
+  reviewedBy?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Project {
+  projectId: string;
+  name: string;
+  website: string;
+  logoUrl?: string;
+  xUrl?: string;
+  discord?: string;
+  telegram?: string;
+  description: string;
+  category: string;
+  status: 'active' | 'archived';
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface ProjectApplication {
+  applicationId: string;
+  projectName: string;
+  website: string;
+  logoUrl?: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  contactEmail: string;
+  description: string;
+  objectives: string;
+  budgetRange: string;
+  currency: string;
+  timeline: string;
+  targetAudience: string;
+  desiredPlatforms: string[];
+  additionalNotes?: string;
+  status: ProjectApplicationStatus;
+  adminNotes?: string;
+  convertedProjectId?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Campaign {
+  campaignId: string;
+  projectId: string;
+  projectName: string;
+  projectLogoUrl?: string;
+  title: string;
+  summary: string;
+  goals: string;
+  eligibility: string;
+  requirements: string;
+  bannerUrl?: string;
+  rewardPool: number;
+  currency: string;
+  rewardTerms: string;
+  rewardDistribution?: string;
+  platforms: string[];
+  maxSlots: number;
+  filledSlots: number;
+  status: CampaignStatus;
+  startDate: string;
+  endDate: string;
+  applicationDeadline: string;
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CampaignApplication {
+  appId: string;
+  campaignId: string;
+  campaignTitle: string;
+  creatorUid: string;
+  creatorName: string;
+  creatorUsername: string;
+  creatorAvatarUrl?: string;
+  message?: string;
+  portfolioSnapshot?: string;
+  status: CampaignApplicationStatus;
+  adminFeedback?: string;
+  reviewedBy?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface SubmissionHistoryEntry {
+  status: SubmissionStatus;
+  timestamp: string;
+  actor: string;
+  note?: string;
+}
+
+export interface Submission {
+  submissionId: string;
+  campaignId: string;
+  campaignTitle: string;
+  creatorUid: string;
+  creatorName: string;
+  creatorUsername: string;
+  postUrl: string;
+  platform: string;
+  caption?: string;
+  evidenceUrl?: string;
+  status: SubmissionStatus;
+  adminFeedback?: string;
+  statusHistory: SubmissionHistoryEntry[];
+  verifiedViews: number;
+  verifiedLikes: number;
+  verifiedComments: number;
+  verifiedShares: number;
+  verifiedClicks: number;
+  verifiedEngagement: number;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface MetricRecord {
+  recordId: string;
+  submissionId: string;
+  campaignId: string;
+  creatorUid: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  clicks: number;
+  engagementTotal: number;
+  engagementRate: number;
+  recordedDate: string;
+  verifiedBy: string;
+  notes?: string;
+  createdAt: any;
+}
+
+export interface Reward {
+  rewardId: string;
+  campaignId: string;
+  campaignTitle: string;
+  creatorUid: string;
+  creatorName: string;
+  amount: number;
+  currency: string;
+  terms?: string;
+  status: RewardStatus;
+  txReference?: string;
+  notes?: string;
+  updatedBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface NotificationItem {
+  notificationId: string;
+  recipientUid: string;
+  title: string;
+  message: string;
+  category: 'verification' | 'campaign' | 'submission' | 'reward' | 'system';
+  linkView?: string;
+  isRead: boolean;
+  createdAt: any;
+}
+
+export interface AdminLog {
+  logId: string;
+  actorUid: string;
+  actorEmail: string;
+  action: string;
+  targetCollection: string;
+  targetId: string;
+  reason?: string;
+  createdAt: any;
+}
+
+export interface PlatformSettings {
+  viewWeight: number;
+  likeWeight: number;
+  commentWeight: number;
+  shareWeight: number;
+  campaignBonus: number;
+  allowResubmission: boolean;
+  updatedBy: string;
+  updatedAt: any;
+}

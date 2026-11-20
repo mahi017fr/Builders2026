@@ -1,0 +1,721 @@
+# BUILDERS — Full Product & Development Master Prompt
+## Web3 Creator Marketplace, Campaign Management & Growth Platform
+
+You are a senior product designer, full-stack engineer, Firebase architect, security engineer, and performance-focused developer. Build **BUILDERS**, a polished and scalable Web3 creator ecosystem that connects Web3 projects with approved creators to execute marketing campaigns, publish content, and track verified results.
+
+**Tagline:** Where Web3 Projects Meet Creators.
+**Supporting line:** One platform. Verified creators. Real campaigns. Measurable growth.
+
+Treat this document as the product specification. Follow its requirements carefully. Make decisions consistently, and do not omit core features simply to make implementation easier.
+
+---
+
+# 1. Product Vision and Core Workflow
+
+BUILDERS is a creator marketplace and campaign-management platform. Projects partner with BUILDERS and the platform's administrators manage campaign setup and execution. Creators sign up, submit a separate verification application, and—after approval—apply for campaigns, complete campaign work, submit post URLs and evidence, and earn rewards according to campaign rules.
+
+Initial operating model:
+- BUILDERS administrators manage project partnerships and campaign creation.
+- Creators have self-service accounts, profiles, campaign applications, submissions, and dashboards.
+- Project representatives do not need their own dashboard in the initial release.
+- Social platform APIs are not assumed to be available. Metrics may be entered manually and verified by administrators.
+- The initial capacity target is approximately 300–400 concurrent/live users, subject to real usage, service limits, and load testing.
+- Prioritize a free or free-tier-first implementation. Do not add paid services unless necessary and clearly explained; prefer free alternatives.
+
+Build real functionality, not a static prototype. Clearly mark any unfinished integration or mock data.
+
+# 2. Technology Stack
+
+Use:
+- Next.js App Router
+- TypeScript
+- Tailwind CSS
+- shadcn/ui
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Storage
+- Firebase Security Rules
+- Firebase App Check where practical
+- Lucide Icons
+- Recharts for charts
+- Zod for input validation where appropriate
+
+Architecture:
+- Firebase is the primary backend.
+- Firestore stores structured application data.
+- Firebase Authentication handles identity and sessions.
+- Firebase Storage stores approved images, banners, avatars, portfolio material, and submission evidence.
+- Firebase Security Rules must enforce access restrictions; frontend checks alone are not security.
+- Use server-side logic/server actions or trusted backend functions for sensitive operations, authorization, score calculations, privileged changes, and operations that must be atomic.
+- Never expose privileged server credentials in client code.
+- Keep the architecture modular and maintainable. Do not introduce unnecessary libraries.
+
+# 3. Visual Design and UX
+
+Create a premium, professional Web3 product—not a generic template or generic AI-generated dashboard.
+
+Design direction:
+- Dark theme by default.
+- Near-black / charcoal surfaces.
+- Purple/violet accent, used selectively.
+- Subtle gradients only where they add value.
+- High contrast, readable text and clear hierarchy.
+- Thin, understated borders and refined card surfaces.
+- Use Geist or Inter.
+- Responsive layouts, mobile-first.
+- Subtle micro-interactions and restrained animation.
+- Use skeleton loading states, empty states, error states, toast feedback, and confirmation dialogs.
+- Avoid excessive neon, overdecorated backgrounds, oversized gradients, or needless animations.
+- Maintain consistent spacing, sizing, component styles, and navigation.
+- Accessibility: keyboard navigation, semantic controls, accessible labels, focus indicators, and adequate contrast.
+
+Build a consistent design system with reusable components, layouts, navigation, buttons, forms, tables, badges, dialogs, cards, and page headers.
+
+# 4. Public Website
+
+## 4.1 Navigation
+Include:
+- BUILDERS brand/logo
+- Home
+- Creator Programs
+- Creators
+- Leaderboard
+- About
+- Log in
+- Join as Creator
+
+Responsive mobile navigation should be usable and polished.
+
+## 4.2 Homepage
+Hero:
+- Headline: “Where Web3 Projects Meet Creators.”
+- Description: “BUILDERS connects ambitious Web3 projects with verified creators to build communities, amplify campaigns and drive measurable growth.”
+- CTA: “Explore Creator Programs”
+- CTA: “Become a Creator”
+
+Homepage sections:
+- Hero and campaign-focused visual
+- Platform statistics
+- Featured creator programs
+- Featured verified creators
+- Leaderboard preview
+- How BUILDERS works (project and creator paths)
+- About / mission
+- Partnership CTA: “Launch Your Next Campaign With BUILDERS.”
+- Footer with About, Creators, Programs, Partnership, Terms, Privacy, and social links
+
+Statistics:
+- Verified creators
+- Active campaigns
+- Total campaign reward pools (display currency and calculation clearly)
+- Verified content views
+
+Use real data when available. If the database is not yet connected, show explicitly identified demo data—not fabricated live statistics.
+
+## 4.3 Public Creator Directory
+Create a searchable, paginated directory of approved creators. Include:
+- Avatar
+- Display name and username
+- Verification status
+- Bio
+- Social links
+- Relevant audience metrics (only metrics that have been reviewed or clearly labeled)
+- Creator score
+- Verified views and engagement where available
+- Profile detail page
+
+Provide reasonable filters and sorting without fetching the entire collection.
+
+## 4.4 Public Leaderboard
+Show approved creators and their rankings. Provide Weekly, Monthly and All-Time filters. Show rank, avatar, name, score, verified views, engagement, and completed campaigns. Explain the scoring basis and avoid presenting unverified figures as verified.
+
+## 4.5 Public Campaign Programs
+Campaign listings should be public, paginated and filterable. Display:
+- Project logo/name
+- Campaign banner/title
+- Reward pool and currency
+- Timeline
+- Application deadline
+- Creator slots / availability
+- Required platforms
+- Campaign status
+
+Campaign details page:
+- Campaign summary and project details
+- Goals and instructions
+- Eligibility
+- Requirements
+- Content formats/platforms
+- Reward terms and reward distribution method
+- Start/end dates and application deadline
+- Creator slot count and remaining slots (accurate)
+- CTA to apply (requires authenticated, verified creator)
+
+Campaign states: Draft, Upcoming, Active, Paused, Completed, Cancelled. Do not allow applications when the campaign is paused, closed, full, or otherwise ineligible.
+
+# 5. Authentication and User Accounts
+
+Implement:
+- Signup
+- Login
+- Logout
+- Email verification
+- Forgot/reset password
+- Protected routes and session handling
+- Account status handling
+
+Support Firebase Authentication providers appropriate to the initial release, preferably email/password. Do not add OAuth providers unless configured correctly.
+
+Every user has a profile and a server-controlled role/status. A user must never be able to elevate their role, approval status, verification status, suspension status, or privileges by editing client-side data.
+
+Roles:
+- Creator/user
+- Admin
+
+Use a reliable server-side authorization mechanism. Admin privileges must be granted and verified only by trusted processes, not by user-editable Firestore documents alone.
+
+# 6. Creator Verification Application
+
+Every user who wants to participate in campaigns must submit a separate creator verification application.
+
+Application fields:
+- Full name
+- Display name / username
+- Profile image
+- Country
+- Bio
+- X/Twitter profile URL
+- Discord (optional)
+- Telegram (optional)
+- YouTube URL (optional)
+- Portfolio URL (optional)
+- Audience/follower counts per platform, if relevant
+- Previous creator experience
+- Portfolio/content links
+- Reason for joining BUILDERS
+
+Application states:
+- Draft (if drafts are supported)
+- Pending
+- Approved
+- Rejected
+- Needs Revision (optional)
+
+Requirements:
+- Users can submit and review their own application status.
+- Users cannot approve themselves or alter the status.
+- Admins can review the complete application, approve, reject, or request revisions.
+- Prevent abuse and duplicate pending applications where sensible.
+- After approval, create/enable the public creator profile.
+- Only approved, active creators can apply to campaigns.
+- If rejected, optionally show the admin's feedback and allow resubmission according to configured policy.
+
+# 7. Creator Profile
+
+Approved creator profile should include:
+- Profile image
+- Display name
+- Username
+- Country (if creator opts to display it)
+- Bio
+- Social links
+- Portfolio
+- Approved platform metrics and date last reviewed
+- Creator score
+- Verified campaign results
+- Completed campaigns
+- Public/private profile settings where appropriate
+
+Do not expose private application data, email addresses, admin notes, or other sensitive details publicly.
+
+# 8. Creator Dashboard
+
+Create a protected, responsive creator dashboard.
+
+Overview cards:
+- Total rewards/earnings (clearly distinguish paid, pending, and estimated)
+- Active campaigns
+- Completed campaigns
+- Pending applications
+- Approved applications
+- Total submissions
+- Verified views
+- Verified engagement
+- Leaderboard rank
+
+Navigation:
+- Overview
+- My Profile
+- Explore Programs
+- My Applications
+- My Campaigns
+- My Submissions
+- Rewards
+- Leaderboard
+- Notifications
+- Settings
+
+Include:
+- Useful recent activity
+- Campaign deadlines and reminders
+- Application status updates
+- Submission status and revision notes
+- Reward status
+- Loading, empty, error, and success states
+
+# 9. Campaign Application Workflow
+
+Approved creators can apply to eligible campaigns.
+
+Application fields:
+- Creator ID
+- Campaign ID
+- Application timestamp
+- Status
+- Optional message
+- Relevant profile/portfolio snapshot if needed for audit
+
+Statuses:
+- Pending
+- Approved
+- Rejected
+- Withdrawn
+
+Rules:
+- One application per creator per campaign; enforce uniqueness server-side / transactional logic.
+- Check creator approval and active status.
+- Check campaign status, deadline, and capacity.
+- Creator can withdraw when permitted.
+- Admin can review applications, approve/reject, and optionally leave feedback.
+- Avoid race conditions when filling limited slots. Use trusted atomic operations.
+- Notify creators when application status changes.
+- Show campaign application status and relevant timestamps in the dashboard.
+
+# 10. Campaign Participation and Submission Workflow
+
+Only approved creators whose campaign applications have been approved may submit campaign work.
+
+Submission form:
+- Campaign
+- Post/content URL
+- Platform
+- Description or caption (optional)
+- Submitted date
+- Supporting evidence (optional uploads/screenshots where campaign rules allow)
+
+Submission statuses:
+- Pending Review
+- Approved
+- Rejected
+- Revision Requested
+
+Requirements:
+- Validate URLs and permitted content.
+- Prevent unrelated users from modifying a submission.
+- Admin can review the content, approve/reject, or request revisions with clear feedback.
+- Maintain a history of status changes and review notes.
+- Only approved/verified submissions contribute to official campaign statistics and leaderboard scoring.
+- Creators can see status, feedback and submission history.
+
+# 11. Metrics and Analytics
+
+Initially, do not rely on social network API integrations. Allow authorized admins to enter, update, and verify metrics manually.
+
+Metrics may include:
+- Views/impressions
+- Likes
+- Comments
+- Shares/reposts
+- Clicks, if measurable
+- Engagement total/rate (define the formula and show it consistently)
+
+Track metric records with:
+- Submission ID
+- Values
+- Recorded date
+- Verified status
+- Admin verifier
+- Verification timestamp
+- Notes/evidence if appropriate
+
+Campaign analytics:
+- Total applicants
+- Approved participants
+- Approved submissions
+- Verified views
+- Verified likes
+- Verified comments
+- Verified shares
+- Verified engagement
+- Performance over time
+- Creator performance comparison
+
+Charts:
+- Views over time
+- Engagement over time
+- Submission/application funnel
+- Creator performance
+
+Creator analytics:
+- Verified results only
+- Performance by campaign
+- Total verified views/engagement
+- Completed campaigns
+- Reward summaries
+
+Do not count pending, rejected, or unverified submissions/metrics as verified results. Avoid double-counting metric snapshots; define whether values represent cumulative snapshots or deltas and calculate accordingly.
+
+# 12. Rewards
+
+Create a reward-management system:
+- Campaign reward pool and currency
+- Reward terms
+- Creator allocation (where campaign rules define it)
+- Reward status: Pending, Approved, Paid, Cancelled (or a suitable documented model)
+- Creator reward history
+- Admin ability to create/update reward records and mark paid
+- Creator-facing rewards summary
+
+Do not claim blockchain payouts or automated payment integrations unless actually implemented. In the initial release, reward status may be administered manually with clear labels and audit history.
+
+# 13. Leaderboard and Creator Score
+
+Leaderboard filters:
+- Weekly
+- Monthly
+- All Time
+
+Display:
+- Rank
+- Avatar
+- Creator name
+- Score
+- Verified views
+- Verified engagement
+- Completed campaigns
+
+Scoring:
+- Create a configurable and documented scoring formula.
+- Base scores only on approved, verified, and eligible data.
+- Ensure periods are correctly calculated and timezone handling is consistent.
+- Avoid double-counting snapshots.
+- Admin adjustments, if permitted, must be logged with a reason.
+- Prevent creators from manipulating their own score.
+- Use pagination and cache public leaderboard data appropriately.
+
+# 14. Project Partnership Application
+
+Public partnership application page. Initially, project representatives apply without creating a project dashboard account; admins manage the request.
+
+Fields:
+- Project name
+- Website
+- Logo
+- X profile
+- Discord (optional)
+- Telegram (optional)
+- Contact email
+- Project description
+- Marketing objectives
+- Budget range and currency
+- Campaign duration/timing
+- Target audiences
+- Desired platforms/content types
+- Additional requirements
+
+Workflow:
+- Validate input and uploads.
+- Store application securely.
+- Show a success/confirmation state without exposing application data.
+- Admin can review, request information, approve, or reject.
+- Approved partnership may be converted into a project record and campaign(s).
+- Avoid duplicate spam submissions; apply rate limiting/anti-abuse measures.
+
+# 15. Admin Dashboard
+
+Create a separately protected admin dashboard. Admin routes, server actions, and backend operations must verify admin permissions server-side.
+
+Overview:
+- Total accounts
+- Verified creators
+- Pending creator applications
+- Active/upcoming campaigns
+- Campaign applications
+- Submissions awaiting review
+- Partnership applications
+- Reward overview
+
+Admin navigation:
+- Overview
+- Creator Applications
+- Creators
+- Projects
+- Project Applications
+- Campaigns
+- Campaign Applications
+- Submissions
+- Analytics
+- Leaderboard
+- Rewards
+- Notifications
+- Admin Settings
+- Audit Logs
+
+## 15.1 Creator management
+Admin can:
+- Browse/search/paginate creators
+- View creator profiles and applications
+- Approve/reject/request revisions
+- Edit appropriate profile fields
+- Suspend/unsuspend accounts
+- Review metrics and portfolio
+- See campaign participation and history
+
+## 15.2 Campaign management
+Admin can:
+- Create campaigns
+- Edit campaigns
+- Delete or archive campaigns safely
+- Pause/resume campaigns
+- Complete/cancel campaigns
+- Set reward pool and terms
+- Set start/end dates and application deadlines
+- Set creator slot limits
+- Edit eligibility and requirements
+- Manage campaign applications
+- Review campaign performance
+- Create and manage projects
+
+## 15.3 Submission management
+Admin can:
+- View and filter submissions
+- Review post links and evidence
+- Approve/reject/request revisions
+- Enter and verify metrics
+- Add review notes
+- See audit/history
+
+## 15.4 Project management
+Admin can:
+- Review partnership applications
+- Request more information
+- Approve/reject
+- Create/edit project records
+- Create campaigns for projects
+- Manage project assets and links
+
+## 15.5 Reward management
+Admin can:
+- Create and update rewards
+- Assign rewards
+- Approve rewards
+- Mark rewards as paid
+- Review creator reward history
+- Export a report where practical
+
+## 15.6 Admin settings and audit
+Provide configurable scoring settings, platform settings, notification settings, and appropriate audit history. Sensitive actions must require appropriate confirmation and log actor, timestamp, action, affected record, and reason where applicable.
+
+# 16. Firebase / Firestore Data Model
+
+Design a well-structured Firestore schema. Suggested collections:
+- users (minimal account metadata, role/status controlled securely)
+- profiles
+- creatorApplications
+- projects
+- projectApplications
+- campaigns
+- campaignApplications
+- submissions
+- metricRecords (or submissionMetrics)
+- rewards
+- leaderboardScores / leaderboard aggregates
+- notifications
+- adminLogs
+- platformSettings
+
+You may adjust the schema to fit Firestore's strengths, but document the final structure and collection relationships.
+
+Guidelines:
+- Use stable document IDs and appropriate references.
+- Avoid excessive duplication; use carefully chosen denormalized fields for read efficiency.
+- Maintain clear ownership and access patterns.
+- Use pagination (cursor-based).
+- Create indexes for common filters and sort combinations.
+- Use transactions or batched writes for multi-record changes and capacity-sensitive operations.
+- Keep aggregate counters accurate through trusted operations.
+- Do not store unbounded arrays in a single document.
+- Define retention and data minimization for audit/evidence records.
+- Document Firestore index requirements.
+- Use schema validation at boundaries.
+
+# 17. Firebase Security and Authorization
+
+Implement and test Firebase Security Rules. Do not assume the UI provides security.
+
+Requirements:
+- Public access is limited to explicitly public profiles, campaigns, and leaderboard records.
+- Authenticated users can access and update only allowed fields of their own profiles.
+- Users may create/manage their own application records only within permitted workflow states.
+- Users cannot change admin roles, verification, suspension, campaign approval, submission verification, official metrics, reward status, scores, or administrative fields.
+- Creator application and campaign application transitions must be protected.
+- Submission access and modifications must follow ownership and campaign participation rules.
+- Admin access requires a secure, trusted authorization mechanism (for example, Firebase custom claims set by a trusted admin process); never allow self-admin assignment.
+- Storage rules should restrict uploads by ownership, file type, size, and destination.
+- Protect sensitive application/contact information.
+- Apply rate limits/anti-abuse controls where practical.
+- Use Firebase App Check where practical.
+- Validate input on both client and trusted backend.
+- Keep secrets in environment variables or server-only configuration.
+- Never commit credentials or secret keys.
+- Create an explicit rules testing plan using Firebase Emulator Suite where possible.
+
+# 18. Notifications
+
+Create notifications for:
+- Creator verification status updates
+- Campaign application decisions
+- Campaign reminders / deadlines where feasible
+- Submission review results
+- Revision requests
+- Reward status changes
+- Important platform announcements
+
+Requirements:
+- Notification recipient and permissions must be secure.
+- Read/unread state.
+- Notification list and unread count.
+- Avoid exposing one user's notifications to another.
+- Do not claim push notifications are implemented unless configured.
+
+# 19. Performance and Scalability
+
+Initial target: roughly 300–400 live/concurrent users, not a guaranteed capacity. Validate through testing and actual Firebase limits.
+
+Implement:
+- Cursor-based pagination for creators, campaigns, submissions, and admin tables.
+- Efficient Firestore queries and indexes.
+- Avoid fetching large collections in one request.
+- Cache public pages/aggregates where appropriate.
+- Optimize and resize images.
+- Lazy-load media and heavy components.
+- Avoid unnecessary realtime listeners.
+- Limit listeners to relevant user data.
+- Reduce duplicate requests.
+- Use transaction/batch operations appropriately.
+- Monitor Firestore read/write usage and Storage usage.
+- Provide graceful loading/error states.
+- Keep public routes fast.
+
+# 20. Validation, Accessibility and Quality
+
+- Validate forms with a shared schema strategy (e.g. Zod).
+- Show clear field-level errors and actionable feedback.
+- Validate and sanitize URLs and user-provided text.
+- Protect against common abuse and unsafe uploads.
+- Use accessible labels, keyboard navigation and focus styles.
+- Ensure responsive behavior on mobile, tablet, and desktop.
+- Handle empty, loading, error, success, and permission-denied states.
+- Add confirmation dialogs for destructive or sensitive actions.
+- Keep data and status labels consistent.
+- Use a maintainable component architecture.
+- Do not leave console errors, broken navigation, or dead buttons.
+
+# 21. Development Plan — Build in Phases
+
+Do not attempt to build the entire platform in one uncontrolled pass. Work in phases and maintain a stable codebase.
+
+**Phase 0 — Project foundation**
+- Inspect the existing codebase before changing anything.
+- Confirm installed tools, dependencies, project structure, and configuration.
+- Establish conventions, reusable UI primitives, routing, environment variables, and Firebase setup instructions.
+- Do not overwrite existing working code without understanding it.
+
+**Phase 1 — Design system and public website**
+- Build the visual system.
+- Homepage, creator directory, public profile, campaign listing/details, leaderboard, About and partnership form.
+- Use clearly labeled temporary data only where backend functionality is not yet available.
+- Make pages responsive and polished.
+
+**Phase 2 — Firebase and authentication**
+- Firebase configuration.
+- Authentication, email verification, protected routing.
+- Profile creation and secure user metadata.
+- Firestore structure and initial security rules.
+- Verify auth flow and rules.
+
+**Phase 3 — Creator verification**
+- Application form, uploads, application status, admin review, approved profile.
+- Implement secure transitions and notifications.
+
+**Phase 4 — Creator dashboard**
+- Overview, profile settings, programs, applications, campaign participation, submissions, rewards, notifications and settings.
+- Connect data to Firestore and handle all states.
+
+**Phase 5 — Campaigns and applications**
+- Admin campaign CRUD and statuses.
+- Campaign discovery/details.
+- Creator application workflow.
+- Eligibility, capacity and deadline checks.
+- Secure transactional handling.
+
+**Phase 6 — Submissions and metrics**
+- Submission workflow.
+- Admin reviews and revision feedback.
+- Metric entry and verification.
+- Analytics dashboards.
+
+**Phase 7 — Admin platform**
+- Admin overview and complete management sections.
+- Project partnership management.
+- Creator management.
+- Campaign and application management.
+- Reward management.
+- Audit logs and settings.
+
+**Phase 8 — Security, QA and optimization**
+- Review and test Security Rules.
+- Test permissions and role boundaries.
+- Validate all workflows and error states.
+- Optimize queries and pagination.
+- Emulator tests and manual QA.
+- Performance testing and usage-cost review.
+
+**Phase 9 — Deployment and documentation**
+- Deployment setup and configuration.
+- Environment variables.
+- Firebase setup instructions.
+- Firestore indexes and rules deployment.
+- Build and deployment instructions.
+- Document limitations, unfinished integrations, and operational tasks.
+
+# 22. AI Coding Agent Working Rules
+
+- Before implementation, inspect the existing codebase and report a brief plan.
+- Work on the current phase only unless explicitly asked to move forward.
+- Do not discard or rewrite existing work unnecessarily.
+- Keep components and logic modular.
+- Prefer readable, maintainable code over clever abstractions.
+- Use actual Firebase integration for features marked complete.
+- Never fake successful backend actions.
+- If data is mocked, label it clearly.
+- Never invent API keys, secrets, social API integrations, payment integrations, or deployment credentials.
+- Do not claim tests pass unless they were actually run.
+- Run relevant lint, type-check, build, and tests; fix errors you can reasonably fix.
+- When a task is complete, report: what was implemented, files changed, tests run and their results, setup steps, known limitations, and the next recommended phase.
+- Ask only when a genuine blocking decision or credential is required. Otherwise make sensible, documented decisions.
+- Preserve the project vision and design quality.
+
+# 23. Final Product Standard
+
+The final BUILDERS platform should be:
+- Premium, polished, and visually distinctive.
+- Responsive across desktop, tablet, and mobile.
+- A real, secure creator and campaign ecosystem.
+- Built on Firebase with thoughtfully designed Firestore data structures and Security Rules.
+- Easy for creators to use and manageable by administrators.
+- Transparent about metrics, rewards, verification and status.
+- Designed with scalable patterns and optimized for free-tier-first operation.
+- Honest about incomplete integrations and tested capabilities.
+
+**BUILDERS — Where Web3 Projects Meet Creators.**

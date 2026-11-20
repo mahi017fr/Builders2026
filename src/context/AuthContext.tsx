@@ -1,0 +1,269 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import {
+  User,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+} from '../lib/firebase';
+import {
+  CreatorApplication,
+  CreatorProfile,
+  NotificationItem,
+  UserAccount,
+} from '../types/builders';
+
+interface AuthContextValue {
+  firebaseUser: User | null;
+  userAccount: UserAccount | null;
+  creatorProfile: CreatorProfile | null;
+  creatorApplication: CreatorApplication | null;
+  notifications: NotificationItem[];
+  unreadCount: number;
+  isAdmin: boolean;
+  isLoading: boolean;
+  signInWithGoogle: () => Promise<User>;
+  signInEmail: (email: string, password: string) => Promise<void>;
+  signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
+  resetPasswordEmail: (email: string) => Promise<void>;
+  logout: () => Promise<void>;
+  refreshUserRecords: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [userAccount, setUserAccount] = useState<UserAccount | null>(null);
+  const [creatorProfile, setCreatorProfile] = useState<CreatorProfile | null>(null);
+  const [creatorApplication, setCreatorApplication] =
+    useState<CreatorApplication | null>(null);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [isAdminDoc, setIsAdminDoc] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const isBootstrappedAdmin =
+    Boolean(firebaseUser?.emailVerified) &&
+    firebaseUser?.email === BOOTSTRAPPED_ADMIN_EMAIL;
+  const isAdmin = isBootstrappedAdmin || isAdminDoc;
+
+  const ensureUserDoc = useCallback(async (user: User) => {
+    if (!user.emailVerified) return;
+    const userRef = doc(db, 'users', user.uid);
+    try {
+      const snap = await getDoc(userRef);
+      if (!snap.exists()) {
+        const newAccount: Record<string, unknown> = {
+          uid: user.uid,
+          email: user.email || `${user.uid}@users.builders`,
+          displayName: user.displayName || 'Creator',
+          role: 'creator',
+          accountStatus: 'active',
+          creatorStatus: 'none',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (user.photoURL) {
+          newAccount.photoURL = user.photoURL;
+        }
+        await setDoc(userRef, newAccount);
+      }
+      // Check optional admin registry document
+      const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+      setIsAdminDoc(adminSnap.exists());
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+    }
+  }, []);
+
+  const refreshUserRecords = useCallback(async () => {
+    if (!firebaseUser) return;
+    await firebaseUser.reload();
+    if (auth.currentUser) {
+      setFirebaseUser({ ...auth.currentUser });
+      await ensureUserDoc(auth.currentUser);
+    }
+  }, [firebaseUser, ensureUserDoc]);
+
+  useEffect(() => {
+    let unsubUser: (() => void) | undefined;
+    let unsubProfile: (() => void) | undefined;
+    let unsubApp: (() => void) | undefined;
+    let unsubNotifs: (() => void) | undefined;
+
+    const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      unsubUser?.();
+      unsubProfile?.();
+      unsubApp?.();
+      unsubNotifs?.();
+
+      setFirebaseUser(user);
+
+      if (!user) {
+        setUserAccount(null);
+        setCreatorProfile(null);
+        setCreatorApplication(null);
+        setNotifications([]);
+        setIsAdminDoc(false);
+        setIsLoading(false);
+        return;
+      }
+
+      if (user.emailVerified) {
+        await ensureUserDoc(user);
+      }
+
+      unsubUser = onSnapshot(
+        doc(db, 'users', user.uid),
+        (snap) => {
+          setUserAccount(snap.exists() ? (snap.data() as UserAccount) : null);
+        },
+        (err) => handleFirestoreError(err, OperationType.GET, `users/${user.uid}`)
+      );
+
+      unsubProfile = onSnapshot(
+        doc(db, 'profiles', user.uid),
+        (snap) => {
+          setCreatorProfile(snap.exists() ? (snap.data() as CreatorProfile) : null);
+        },
+        (err) => handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`)
+      );
+
+      unsubApp = onSnapshot(
+        doc(db, 'creatorApplications', user.uid),
+        (snap) => {
+          setCreatorApplication(
+            snap.exists() ? (snap.data() as CreatorApplication) : null
+          );
+        },
+        (err) =>
+          handleFirestoreError(
+            err,
+            OperationType.GET,
+            `creatorApplications/${user.uid}`
+          )
+      );
+
+      const notifQuery = query(
+        collection(db, 'notifications'),
+        where('recipientUid', '==', user.uid),
+        limit(30)
+      );
+      unsubNotifs = onSnapshot(
+        notifQuery,
+        (snap) => {
+          const items = snap.docs
+            .map((d) => d.data() as NotificationItem)
+            .sort((a, b) => {
+              const ta = a.createdAt?.toMillis?.() ?? 0;
+              const tb = b.createdAt?.toMillis?.() ?? 0;
+              return tb - ta;
+            });
+          setNotifications(items);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')
+      );
+
+      setIsLoading(false);
+    });
+
+    return () => {
+      unsubAuth();
+      unsubUser?.();
+      unsubProfile?.();
+      unsubApp?.();
+      unsubNotifs?.();
+    };
+  }, [ensureUserDoc]);
+
+  const signInWithGoogle = async (): Promise<User> => {
+    const result = await signInWithPopup(auth, googleProvider);
+    if (result.user) {
+      await ensureUserDoc(result.user);
+    }
+    return result.user;
+  };
+
+  const signInEmail = async (email: string, password: string) => {
+    const result = await signInWithEmailAndPassword(auth, email, password);
+    if (result.user && result.user.emailVerified) {
+      await ensureUserDoc(result.user);
+    }
+  };
+
+  const signUpEmail = async (email: string, password: string, displayName: string) => {
+    const result = await createUserWithEmailAndPassword(auth, email, password);
+    await updateProfile(result.user, { displayName });
+    await sendEmailVerification(result.user);
+  };
+
+  const resendVerificationEmail = async () => {
+    if (auth.currentUser) {
+      await sendEmailVerification(auth.currentUser);
+    }
+  };
+
+  const resetPasswordEmail = async (email: string) => {
+    await sendPasswordResetEmail(auth, email);
+  };
+
+  const logout = async () => {
+    await signOut(auth);
+  };
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  return (
+    <AuthContext.Provider
+      value={{
+        firebaseUser,
+        userAccount,
+        creatorProfile,
+        creatorApplication,
+        notifications,
+        unreadCount,
+        isAdmin,
+        isLoading,
+        signInWithGoogle,
+        signInEmail,
+        signUpEmail,
+        resendVerificationEmail,
+        resetPasswordEmail,
+        logout,
+        refreshUserRecords,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
+  return ctx;
+}

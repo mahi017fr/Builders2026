@@ -1,0 +1,381 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted registry of administrator user IDs.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account metadata and server-controlled role/status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["creator", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "creatorStatus": { "type": "string", "enum": ["none", "pending", "approved", "rejected", "revision_requested"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "accountStatus", "creatorStatus", "createdAt", "updatedAt"]
+    },
+    "CreatorProfile": {
+      "title": "CreatorProfile",
+      "description": "Publicly visible approved creator profile and verified performance aggregates.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-z0-9_]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "country": { "type": "string", "maxLength": 80 },
+        "showCountry": { "type": "boolean" },
+        "bio": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "xUrl": { "type": "string", "maxLength": 300 },
+        "discord": { "type": "string", "maxLength": 80 },
+        "telegram": { "type": "string", "maxLength": 80 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "portfolioUrl": { "type": "string", "maxLength": 300 },
+        "specialty": { "type": "string", "maxLength": 120 },
+        "reviewedAudienceSize": { "type": "number" },
+        "lastReviewedAt": { "type": "string", "format": "date-time" },
+        "creatorScore": { "type": "number" },
+        "weeklyScore": { "type": "number" },
+        "monthlyScore": { "type": "number" },
+        "verifiedViews": { "type": "number" },
+        "verifiedEngagement": { "type": "number" },
+        "completedCampaigns": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "verificationStatus": { "type": "string", "enum": ["approved", "suspended"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "bio", "xUrl", "showCountry", "isPublic", "verificationStatus", "creatorScore", "weeklyScore", "monthlyScore", "verifiedViews", "verifiedEngagement", "completedCampaigns", "updatedAt"]
+    },
+    "CreatorApplication": {
+      "title": "CreatorApplication",
+      "description": "Creator verification application submitted for admin review.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 254 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-z0-9_]+$" },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "xUsername": { "type": "string", "maxLength": 80 },
+        "xUrl": { "type": "string", "minLength": 10, "maxLength": 300 },
+        "discord": { "type": "string", "maxLength": 80 },
+        "telegram": { "type": "string", "maxLength": 80 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "portfolioUrl": { "type": "string", "maxLength": 300 },
+        "audienceSummary": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "estimatedFollowers": { "type": "number" },
+        "experience": { "type": "string", "maxLength": 1500 },
+        "portfolioLinks": { "type": "array" },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "revision_requested"] },
+        "adminFeedback": { "type": "string", "maxLength": 1000 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "displayName", "username", "country", "xUrl", "audienceSummary", "estimatedFollowers", "portfolioLinks", "status", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Web3 partner project managed by BUILDERS admins.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "website": { "type": "string", "maxLength": 300 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "xUrl": { "type": "string", "maxLength": 300 },
+        "discord": { "type": "string", "maxLength": 120 },
+        "telegram": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "name", "website", "description", "category", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ProjectApplication": {
+      "title": "ProjectApplication",
+      "description": "Public partnership inquiry submitted by Web3 project teams.",
+      "type": "object",
+      "properties": {
+        "applicationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "website": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "xUrl": { "type": "string", "minLength": 8, "maxLength": 300 },
+        "discord": { "type": "string", "maxLength": 120 },
+        "telegram": { "type": "string", "maxLength": 120 },
+        "contactEmail": { "type": "string", "minLength": 5, "maxLength": 254 },
+        "description": { "type": "string", "minLength": 20, "maxLength": 2000 },
+        "objectives": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "budgetRange": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "currency": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "timeline": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetAudience": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "desiredPlatforms": { "type": "array" },
+        "additionalNotes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "info_requested", "approved", "rejected"] },
+        "adminNotes": { "type": "string", "maxLength": 1000 },
+        "convertedProjectId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["applicationId", "projectName", "website", "xUrl", "contactEmail", "description", "objectives", "budgetRange", "currency", "timeline", "targetAudience", "desiredPlatforms", "status", "createdAt", "updatedAt"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Marketing campaign managed by BUILDERS admins for partner projects.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "projectLogoUrl": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "goals": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "eligibility": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "requirements": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "rewardPool": { "type": "number" },
+        "currency": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "rewardTerms": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "rewardDistribution": { "type": "string", "maxLength": 300 },
+        "platforms": { "type": "array" },
+        "maxSlots": { "type": "number" },
+        "filledSlots": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "upcoming", "active", "paused", "completed", "cancelled"] },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "applicationDeadline": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["campaignId", "projectId", "projectName", "title", "summary", "goals", "eligibility", "requirements", "rewardPool", "currency", "rewardTerms", "platforms", "maxSlots", "filledSlots", "status", "startDate", "endDate", "applicationDeadline", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CampaignApplication": {
+      "title": "CampaignApplication",
+      "description": "Unique creator application to a campaign (ID format: campaignId_creatorUid).",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "creatorUsername": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "creatorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "portfolioSnapshot": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "withdrawn"] },
+        "adminFeedback": { "type": "string", "maxLength": 500 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "campaignId", "campaignTitle", "creatorUid", "creatorName", "creatorUsername", "status", "createdAt", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Campaign deliverable submission by an approved participant.",
+      "type": "object",
+      "properties": {
+        "submissionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "creatorUsername": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "postUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "platform": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "caption": { "type": "string", "maxLength": 1000 },
+        "evidenceUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "rejected", "revision_requested"] },
+        "adminFeedback": { "type": "string", "maxLength": 1000 },
+        "statusHistory": { "type": "array" },
+        "verifiedViews": { "type": "number" },
+        "verifiedLikes": { "type": "number" },
+        "verifiedComments": { "type": "number" },
+        "verifiedShares": { "type": "number" },
+        "verifiedClicks": { "type": "number" },
+        "verifiedEngagement": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["submissionId", "campaignId", "campaignTitle", "creatorUid", "creatorName", "creatorUsername", "postUrl", "platform", "status", "statusHistory", "verifiedViews", "verifiedLikes", "verifiedComments", "verifiedShares", "verifiedClicks", "verifiedEngagement", "createdAt", "updatedAt"]
+    },
+    "MetricRecord": {
+      "title": "MetricRecord",
+      "description": "Admin-verified metric record for a campaign submission.",
+      "type": "object",
+      "properties": {
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "submissionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "views": { "type": "number" },
+        "likes": { "type": "number" },
+        "comments": { "type": "number" },
+        "shares": { "type": "number" },
+        "clicks": { "type": "number" },
+        "engagementTotal": { "type": "number" },
+        "engagementRate": { "type": "number" },
+        "recordedDate": { "type": "string", "maxLength": 40 },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recordId", "submissionId", "campaignId", "creatorUid", "views", "likes", "comments", "shares", "clicks", "engagementTotal", "engagementRate", "recordedDate", "verifiedBy", "createdAt"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Reward allocation and settlement record administered by BUILDERS.",
+      "type": "object",
+      "properties": {
+        "rewardId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "campaignTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "terms": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid", "cancelled"] },
+        "txReference": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rewardId", "campaignId", "campaignTitle", "creatorUid", "creatorName", "amount", "currency", "status", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification record scoped to recipientUid.",
+      "type": "object",
+      "properties": {
+        "notificationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["verification", "campaign", "submission", "reward", "system"] },
+        "linkView": { "type": "string", "maxLength": 80 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notificationId", "recipientUid", "title", "message", "category", "isRead", "createdAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable administrative audit log entry.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "actorUid", "actorEmail", "action", "targetCollection", "targetId", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Configurable creator scoring weights and platform policy settings.",
+      "type": "object",
+      "properties": {
+        "viewWeight": { "type": "number" },
+        "likeWeight": { "type": "number" },
+        "commentWeight": { "type": "number" },
+        "shareWeight": { "type": "number" },
+        "campaignBonus": { "type": "number" },
+        "allowResubmission": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["viewWeight", "likeWeight", "commentWeight", "shareWeight", "campaignBonus", "allowResubmission", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role documents checked by security rules."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account records with PII isolation."
+    },
+    "/profiles/{uid}": {
+      "schema": { "$ref": "#/entities/CreatorProfile" },
+      "description": "Public approved creator profiles and verified leaderboard scores."
+    },
+    "/creatorApplications/{uid}": {
+      "schema": { "$ref": "#/entities/CreatorApplication" },
+      "description": "One creator verification application per user."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Web3 project records created by admins."
+    },
+    "/projectApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/ProjectApplication" },
+      "description": "Partnership inquiries submitted by Web3 projects."
+    },
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "Campaign programs with capacity and timeline constraints."
+    },
+    "/campaignApplications/{appId}": {
+      "schema": { "$ref": "#/entities/CampaignApplication" },
+      "description": "Creator applications for campaigns."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Campaign deliverable submissions and verified metrics."
+    },
+    "/metricRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/MetricRecord" },
+      "description": "Historical verified metric entries for submissions."
+    },
+    "/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/Reward" },
+      "description": "Creator reward allocations and payment statuses."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user notifications."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Append-only admin audit logs."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global scoring formula and platform configuration."
+    }
+  }
+}

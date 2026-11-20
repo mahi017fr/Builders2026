@@ -1,0 +1,6 @@
+{
+  "name": "BUILDERS",
+  "description": "Where Web3 Projects Meet Creators. Verified creator marketplace, campaign execution, and measurable growth.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

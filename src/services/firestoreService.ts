@@ -1,0 +1,1371 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  startAfter,
+  updateDoc,
+  where,
+  writeBatch,
+  QueryDocumentSnapshot,
+  DocumentData,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  AdminLog,
+  Campaign,
+  CampaignApplication,
+  CampaignStatus,
+  CreatorApplication,
+  CreatorProfile,
+  MetricRecord,
+  NotificationItem,
+  PlatformSettings,
+  Project,
+  ProjectApplication,
+  ProjectApplicationStatus,
+  Reward,
+  RewardStatus,
+  Submission,
+  SubmissionHistoryEntry,
+  SubmissionStatus,
+  UserAccount,
+} from '../types/builders';
+import {
+  computeCreatorScore,
+  computeEngagementRate,
+  computeEngagementTotal,
+  DEFAULT_PLATFORM_SETTINGS,
+  sanitizeId,
+} from '../lib/validation';
+import {
+  CAMPAIGN_L2_BANNER,
+  CAMPAIGN_ZK_BANNER,
+  CREATOR_ARIA_AVATAR,
+  CREATOR_MARCUS_AVATAR,
+} from '../lib/demoData';
+
+function makeId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return sanitizeId(`${prefix}_${Date.now()}_${rand}`);
+}
+
+export function cleanOptional<T extends Record<string, unknown>>(obj: T): T {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined && v !== '') {
+      out[k] = v;
+    }
+  }
+  return out as T;
+}
+
+// ---------- PUBLIC QUERIES (WITH CURSOR PAGINATION) ----------
+
+export async function fetchPublicCampaigns(options?: {
+  statusFilter?: CampaignStatus | 'all';
+  pageSize?: number;
+  cursor?: QueryDocumentSnapshot<DocumentData> | null;
+  isAdminView?: boolean;
+}): Promise<{
+  items: Campaign[];
+  lastDoc: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}> {
+  const pageSize = options?.pageSize ?? 12;
+  const colRef = collection(db, 'campaigns');
+  try {
+    const constraints: any[] = [];
+    if (options?.statusFilter && options.statusFilter !== 'all') {
+      constraints.push(where('status', '==', options.statusFilter));
+    } else if (!options?.isAdminView) {
+      constraints.push(where('status', '!=', 'draft'));
+    }
+    constraints.push(limit(pageSize + 1));
+    if (options?.cursor) {
+      constraints.push(startAfter(options.cursor));
+    }
+    const q = query(colRef, ...constraints);
+    const snap = await getDocs(q);
+    const docs = snap.docs;
+    const hasMore = docs.length > pageSize;
+    const slice = hasMore ? docs.slice(0, pageSize) : docs;
+    return {
+      items: slice.map((d) => d.data() as Campaign),
+      lastDoc: slice.length > 0 ? slice[slice.length - 1] : null,
+      hasMore,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'campaigns');
+  }
+}
+
+export async function fetchCampaignById(campaignId: string): Promise<Campaign | null> {
+  const path = `campaigns/${campaignId}`;
+  try {
+    const snap = await getDoc(doc(db, 'campaigns', campaignId));
+    return snap.exists() ? (snap.data() as Campaign) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function fetchPublicProfiles(options?: {
+  pageSize?: number;
+  cursor?: QueryDocumentSnapshot<DocumentData> | null;
+  sortBy?: 'creatorScore' | 'weeklyScore' | 'monthlyScore' | 'verifiedViews';
+  isAdminView?: boolean;
+}): Promise<{
+  items: CreatorProfile[];
+  lastDoc: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}> {
+  const pageSize = options?.pageSize ?? 20;
+  const sortField = options?.sortBy ?? 'creatorScore';
+  try {
+    const constraints: any[] = [];
+    if (!options?.isAdminView) {
+      constraints.push(where('isPublic', '==', true));
+      constraints.push(where('verificationStatus', '==', 'approved'));
+    }
+    constraints.push(orderBy(sortField, 'desc'));
+    constraints.push(limit(pageSize + 1));
+    if (options?.cursor) {
+      constraints.push(startAfter(options.cursor));
+    }
+    const snap = await getDocs(query(collection(db, 'profiles'), ...constraints));
+    const docs = snap.docs;
+    const hasMore = docs.length > pageSize;
+    const slice = hasMore ? docs.slice(0, pageSize) : docs;
+    return {
+      items: slice.map((d) => d.data() as CreatorProfile),
+      lastDoc: slice.length > 0 ? slice[slice.length - 1] : null,
+      hasMore,
+    };
+  } catch (err) {
+    // Fallback without composite index if Firestore index is still building
+    try {
+      const fallbackConstraints: any[] = [];
+      if (!options?.isAdminView) {
+        fallbackConstraints.push(where('isPublic', '==', true));
+        fallbackConstraints.push(where('verificationStatus', '==', 'approved'));
+      }
+      fallbackConstraints.push(limit(50));
+      const snap = await getDocs(query(collection(db, 'profiles'), ...fallbackConstraints));
+      const items = snap.docs
+        .map((d) => d.data() as CreatorProfile)
+        .sort((a, b) => (b[sortField] ?? 0) - (a[sortField] ?? 0));
+      return {
+        items: items.slice(0, pageSize),
+        lastDoc: null,
+        hasMore: false,
+      };
+    } catch (innerErr) {
+      handleFirestoreError(innerErr, OperationType.LIST, 'profiles');
+    }
+  }
+}
+
+export async function fetchCreatorProfileById(uid: string): Promise<CreatorProfile | null> {
+  try {
+    const snap = await getDoc(doc(db, 'profiles', uid));
+    return snap.exists() ? (snap.data() as CreatorProfile) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `profiles/${uid}`);
+  }
+}
+
+export async function fetchApprovedSubmissionsForCampaignOrCreator(filter: {
+  campaignId?: string;
+  creatorUid?: string;
+}): Promise<Submission[]> {
+  try {
+    const constraints: any[] = [where('status', '==', 'approved')];
+    if (filter.campaignId) {
+      constraints.push(where('campaignId', '==', filter.campaignId));
+    }
+    if (filter.creatorUid) {
+      constraints.push(where('creatorUid', '==', filter.creatorUid));
+    }
+    constraints.push(limit(50));
+    const snap = await getDocs(query(collection(db, 'submissions'), ...constraints));
+    return snap.docs.map((d) => d.data() as Submission);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'submissions');
+  }
+}
+
+export async function fetchPlatformSettings(): Promise<PlatformSettings> {
+  try {
+    const snap = await getDoc(doc(db, 'platformSettings', 'global'));
+    if (snap.exists()) {
+      return snap.data() as PlatformSettings;
+    }
+    return {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      updatedBy: 'default',
+      updatedAt: null,
+    };
+  } catch (err) {
+    return {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      updatedBy: 'default',
+      updatedAt: null,
+    };
+  }
+}
+
+// ---------- PUBLIC PARTNERSHIP APPLICATION ----------
+
+export async function submitProjectPartnershipApplication(payload: {
+  projectName: string;
+  website: string;
+  logoUrl?: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  contactEmail: string;
+  description: string;
+  objectives: string;
+  budgetRange: string;
+  currency: string;
+  timeline: string;
+  targetAudience: string;
+  desiredPlatforms: string[];
+  additionalNotes?: string;
+}): Promise<string> {
+  const applicationId = makeId('partner');
+  const data = cleanOptional({
+    ...payload,
+    applicationId,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await setDoc(doc(db, 'projectApplications', applicationId), data);
+    return applicationId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `projectApplications/${applicationId}`);
+  }
+}
+
+// ---------- CREATOR VERIFICATION & PROFILE ----------
+
+export async function submitCreatorApplication(
+  uid: string,
+  payload: Omit<
+    CreatorApplication,
+    'uid' | 'status' | 'adminFeedback' | 'reviewedBy' | 'createdAt' | 'updatedAt'
+  >,
+  isResubmit = false
+): Promise<void> {
+  const ref = doc(db, 'creatorApplications', uid);
+  try {
+    if (isResubmit) {
+      const updatePayload = cleanOptional({
+        ...payload,
+        status: 'pending',
+        updatedAt: serverTimestamp(),
+      });
+      await updateDoc(ref, updatePayload);
+    } else {
+      const createPayload = cleanOptional({
+        ...payload,
+        uid,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(ref, createPayload);
+    }
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      isResubmit ? OperationType.UPDATE : OperationType.CREATE,
+      `creatorApplications/${uid}`
+    );
+  }
+}
+
+export async function updateOwnCreatorProfile(
+  uid: string,
+  payload: Partial<CreatorProfile>
+): Promise<void> {
+  const allowed: Record<string, unknown> = {
+    displayName: payload.displayName,
+    country: payload.country,
+    showCountry: payload.showCountry,
+    bio: payload.bio,
+    xUrl: payload.xUrl,
+    isPublic: payload.isPublic,
+    updatedAt: serverTimestamp(),
+  };
+  if (payload.avatarUrl) allowed.avatarUrl = payload.avatarUrl;
+  if (payload.discord) allowed.discord = payload.discord;
+  if (payload.telegram) allowed.telegram = payload.telegram;
+  if (payload.youtubeUrl) allowed.youtubeUrl = payload.youtubeUrl;
+  if (payload.portfolioUrl) allowed.portfolioUrl = payload.portfolioUrl;
+  if (payload.specialty) allowed.specialty = payload.specialty;
+
+  try {
+    await updateDoc(doc(db, 'profiles', uid), allowed);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `profiles/${uid}`);
+  }
+}
+
+// ---------- CREATOR CAMPAIGN APPLICATIONS & SUBMISSIONS ----------
+
+export async function fetchCreatorCampaignApplications(
+  creatorUid: string
+): Promise<CampaignApplication[]> {
+  try {
+    const q = query(
+      collection(db, 'campaignApplications'),
+      where('creatorUid', '==', creatorUid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as CampaignApplication);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'campaignApplications');
+  }
+}
+
+export async function applyToCampaign(params: {
+  campaign: Campaign;
+  profile: CreatorProfile;
+  message?: string;
+}): Promise<string> {
+  const appId = `${params.campaign.campaignId}_${params.profile.uid}`;
+  const ref = doc(db, 'campaignApplications', appId);
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      throw new Error('You have already applied to this campaign.');
+    }
+    const payload = cleanOptional({
+      appId,
+      campaignId: params.campaign.campaignId,
+      campaignTitle: params.campaign.title,
+      creatorUid: params.profile.uid,
+      creatorName: params.profile.displayName,
+      creatorUsername: params.profile.username,
+      creatorAvatarUrl: params.profile.avatarUrl,
+      message: params.message,
+      portfolioSnapshot: params.profile.portfolioUrl || params.profile.xUrl,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await setDoc(ref, payload);
+    return appId;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('already applied')) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.CREATE, `campaignApplications/${appId}`);
+  }
+}
+
+export async function withdrawCampaignApplication(appId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'campaignApplications', appId), {
+      status: 'withdrawn',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `campaignApplications/${appId}`);
+  }
+}
+
+export async function fetchCreatorSubmissions(creatorUid: string): Promise<Submission[]> {
+  try {
+    const q = query(
+      collection(db, 'submissions'),
+      where('creatorUid', '==', creatorUid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Submission);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'submissions');
+  }
+}
+
+export async function createCampaignSubmission(params: {
+  campaignId: string;
+  campaignTitle: string;
+  profile: CreatorProfile;
+  postUrl: string;
+  platform: string;
+  caption?: string;
+  evidenceUrl?: string;
+}): Promise<string> {
+  const submissionId = makeId('sub');
+  const historyEntry: SubmissionHistoryEntry = {
+    status: 'pending_review',
+    timestamp: new Date().toISOString(),
+    actor: params.profile.username,
+    note: 'Initial submission',
+  };
+  const payload = cleanOptional({
+    submissionId,
+    campaignId: params.campaignId,
+    campaignTitle: params.campaignTitle,
+    creatorUid: params.profile.uid,
+    creatorName: params.profile.displayName,
+    creatorUsername: params.profile.username,
+    postUrl: params.postUrl,
+    platform: params.platform,
+    caption: params.caption,
+    evidenceUrl: params.evidenceUrl,
+    status: 'pending_review',
+    statusHistory: [historyEntry],
+    verifiedViews: 0,
+    verifiedLikes: 0,
+    verifiedComments: 0,
+    verifiedShares: 0,
+    verifiedClicks: 0,
+    verifiedEngagement: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    await setDoc(doc(db, 'submissions', submissionId), payload);
+    return submissionId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `submissions/${submissionId}`);
+  }
+}
+
+export async function resubmitCampaignSubmission(params: {
+  submission: Submission;
+  postUrl: string;
+  platform: string;
+  caption?: string;
+  evidenceUrl?: string;
+}): Promise<void> {
+  const nextHistory: SubmissionHistoryEntry[] = [
+    ...(params.submission.statusHistory || []).slice(-18),
+    {
+      status: 'pending_review',
+      timestamp: new Date().toISOString(),
+      actor: params.submission.creatorUsername,
+      note: 'Revised and resubmitted by creator',
+    },
+  ];
+  const payload: Record<string, unknown> = {
+    postUrl: params.postUrl,
+    platform: params.platform,
+    status: 'pending_review',
+    statusHistory: nextHistory,
+    updatedAt: serverTimestamp(),
+  };
+  if (params.caption) payload.caption = params.caption;
+  if (params.evidenceUrl) payload.evidenceUrl = params.evidenceUrl;
+  try {
+    await updateDoc(doc(db, 'submissions', params.submission.submissionId), payload);
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `submissions/${params.submission.submissionId}`
+    );
+  }
+}
+
+export async function fetchCreatorRewards(creatorUid: string): Promise<Reward[]> {
+  try {
+    const q = query(
+      collection(db, 'rewards'),
+      where('creatorUid', '==', creatorUid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as Reward);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'rewards');
+  }
+}
+
+export async function fetchCreatorMetrics(creatorUid: string): Promise<MetricRecord[]> {
+  try {
+    const q = query(
+      collection(db, 'metricRecords'),
+      where('creatorUid', '==', creatorUid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as MetricRecord);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'metricRecords');
+  }
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'notifications', notificationId), {
+      isRead: true,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `notifications/${notificationId}`);
+  }
+}
+
+// ---------- ADMIN HELPERS & OPERATIONS ----------
+
+async function writeNotificationAndLog(params: {
+  actorUid: string;
+  actorEmail: string;
+  action: string;
+  targetCollection: string;
+  targetId: string;
+  reason?: string;
+  notification?: {
+    recipientUid: string;
+    title: string;
+    message: string;
+    category: NotificationItem['category'];
+    linkView?: string;
+  };
+}) {
+  const batch = writeBatch(db);
+  const logId = makeId('log');
+  batch.set(
+    doc(db, 'adminLogs', logId),
+    cleanOptional({
+      logId,
+      actorUid: params.actorUid,
+      actorEmail: params.actorEmail,
+      action: params.action,
+      targetCollection: params.targetCollection,
+      targetId: params.targetId,
+      reason: params.reason,
+      createdAt: serverTimestamp(),
+    })
+  );
+  if (params.notification) {
+    const notifId = makeId('notif');
+    batch.set(
+      doc(db, 'notifications', notifId),
+      cleanOptional({
+        notificationId: notifId,
+        recipientUid: params.notification.recipientUid,
+        title: params.notification.title,
+        message: params.notification.message,
+        category: params.notification.category,
+        linkView: params.notification.linkView,
+        isRead: false,
+        createdAt: serverTimestamp(),
+      })
+    );
+  }
+  await batch.commit();
+}
+
+export async function adminFetchCollection<T>(
+  colName: string,
+  pageSize = 100
+): Promise<T[]> {
+  try {
+    const snap = await getDocs(query(collection(db, colName), limit(pageSize)));
+    return snap.docs.map((d) => d.data() as T);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, colName);
+  }
+}
+
+export async function adminReviewCreatorApplication(params: {
+  application: CreatorApplication;
+  decision: 'approved' | 'rejected' | 'revision_requested';
+  feedback?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const { application, decision, feedback, adminUid, adminEmail } = params;
+  const appRef = doc(db, 'creatorApplications', application.uid);
+  const userRef = doc(db, 'users', application.uid);
+  const profileRef = doc(db, 'profiles', application.uid);
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(
+      appRef,
+      cleanOptional({
+        status: decision,
+        adminFeedback: feedback || undefined,
+        reviewedBy: adminUid,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    batch.update(userRef, {
+      creatorStatus: decision,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (decision === 'approved') {
+      batch.set(
+        profileRef,
+        cleanOptional({
+          uid: application.uid,
+          username: application.username,
+          displayName: application.displayName,
+          avatarUrl: application.avatarUrl,
+          country: application.country,
+          showCountry: true,
+          bio:
+            application.bio && application.bio.trim().length >= 10
+              ? application.bio.trim()
+              : `Verified Web3 creator covering ${application.audienceSummary}.`,
+          xUrl: application.xUrl,
+          discord: application.discord,
+          telegram: application.telegram,
+          youtubeUrl: application.youtubeUrl,
+          portfolioUrl: application.portfolioUrl,
+          specialty: application.audienceSummary,
+          reviewedAudienceSize: application.estimatedFollowers,
+          lastReviewedAt: serverTimestamp(),
+          creatorScore: 0,
+          weeklyScore: 0,
+          monthlyScore: 0,
+          verifiedViews: 0,
+          verifiedEngagement: 0,
+          completedCampaigns: 0,
+          isPublic: true,
+          verificationStatus: 'approved',
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+
+    await batch.commit();
+
+    const notifTitle =
+      decision === 'approved'
+        ? 'Creator Verification Approved'
+        : decision === 'revision_requested'
+        ? 'Creator Application Needs Revision'
+        : 'Creator Application Rejected';
+
+    const notifMsg =
+      decision === 'approved'
+        ? 'Your creator profile is now live. You can apply to active BUILDERS campaigns.'
+        : feedback || `Your creator application status was updated to ${decision}.`;
+
+    await writeNotificationAndLog({
+      actorUid: adminUid,
+      actorEmail: adminEmail,
+      action: `CREATOR_VERIFICATION_${decision.toUpperCase()}`,
+      targetCollection: 'creatorApplications',
+      targetId: application.uid,
+      reason: feedback,
+      notification: {
+        recipientUid: application.uid,
+        title: notifTitle,
+        message: notifMsg,
+        category: 'verification',
+        linkView: 'dashboard',
+      },
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `creatorApplications/${application.uid}`);
+  }
+}
+
+export async function adminToggleCreatorSuspension(params: {
+  profile: CreatorProfile;
+  suspend: boolean;
+  reason: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'profiles', params.profile.uid), {
+      verificationStatus: params.suspend ? 'suspended' : 'approved',
+      isPublic: !params.suspend,
+      updatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'users', params.profile.uid), {
+      accountStatus: params.suspend ? 'suspended' : 'active',
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: params.suspend ? 'SUSPEND_CREATOR' : 'UNSUSPEND_CREATOR',
+      targetCollection: 'profiles',
+      targetId: params.profile.uid,
+      reason: params.reason,
+      notification: {
+        recipientUid: params.profile.uid,
+        title: params.suspend ? 'Account Suspended' : 'Account Reinstated',
+        message: params.reason,
+        category: 'system',
+      },
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `profiles/${params.profile.uid}`);
+  }
+}
+
+export async function adminSaveProject(params: {
+  existingId?: string;
+  data: Omit<Project, 'projectId' | 'createdBy' | 'createdAt' | 'updatedAt'>;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<string> {
+  const projectId = params.existingId || makeId('proj');
+  const ref = doc(db, 'projects', projectId);
+  try {
+    if (params.existingId) {
+      await updateDoc(
+        ref,
+        cleanOptional({
+          ...params.data,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      await setDoc(
+        ref,
+        cleanOptional({
+          ...params.data,
+          projectId,
+          createdBy: params.adminUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: params.existingId ? 'UPDATE_PROJECT' : 'CREATE_PROJECT',
+      targetCollection: 'projects',
+      targetId: projectId,
+      reason: params.data.name,
+    });
+    return projectId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `projects/${projectId}`);
+  }
+}
+
+export async function adminUpdateProjectApplication(params: {
+  application: ProjectApplication;
+  status: ProjectApplicationStatus;
+  adminNotes?: string;
+  convertToProject?: boolean;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  try {
+    let convertedProjectId = params.application.convertedProjectId;
+    if (params.convertToProject && !convertedProjectId) {
+      convertedProjectId = await adminSaveProject({
+        data: {
+          name: params.application.projectName,
+          website: params.application.website,
+          logoUrl: params.application.logoUrl,
+          xUrl: params.application.xUrl,
+          discord: params.application.discord,
+          telegram: params.application.telegram,
+          description: params.application.description,
+          category: 'Web3 Partner',
+          status: 'active',
+        },
+        adminUid: params.adminUid,
+        adminEmail: params.adminEmail,
+      });
+    }
+    await updateDoc(
+      doc(db, 'projectApplications', params.application.applicationId),
+      cleanOptional({
+        status: params.status,
+        adminNotes: params.adminNotes,
+        convertedProjectId,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: `PARTNERSHIP_${params.status.toUpperCase()}`,
+      targetCollection: 'projectApplications',
+      targetId: params.application.applicationId,
+      reason: params.adminNotes || params.application.projectName,
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `projectApplications/${params.application.applicationId}`
+    );
+  }
+}
+
+export async function adminSaveCampaign(params: {
+  existingCampaign?: Campaign;
+  data: {
+    projectId: string;
+    projectName: string;
+    projectLogoUrl?: string;
+    title: string;
+    summary: string;
+    goals: string;
+    eligibility: string;
+    requirements: string;
+    bannerUrl?: string;
+    rewardPool: number;
+    currency: string;
+    rewardTerms: string;
+    rewardDistribution?: string;
+    platforms: string[];
+    maxSlots: number;
+    status: CampaignStatus;
+    startDate: string;
+    endDate: string;
+    applicationDeadline: string;
+  };
+  adminUid: string;
+  adminEmail: string;
+}): Promise<string> {
+  const campaignId = params.existingCampaign?.campaignId || makeId('camp');
+  const ref = doc(db, 'campaigns', campaignId);
+  try {
+    if (params.existingCampaign) {
+      await updateDoc(
+        ref,
+        cleanOptional({
+          ...params.data,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      await setDoc(
+        ref,
+        cleanOptional({
+          ...params.data,
+          campaignId,
+          filledSlots: 0,
+          createdBy: params.adminUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: params.existingCampaign ? 'UPDATE_CAMPAIGN' : 'CREATE_CAMPAIGN',
+      targetCollection: 'campaigns',
+      targetId: campaignId,
+      reason: `${params.data.title} (${params.data.status})`,
+    });
+    return campaignId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `campaigns/${campaignId}`);
+  }
+}
+
+export async function adminReviewCampaignApplication(params: {
+  application: CampaignApplication;
+  decision: 'approved' | 'rejected';
+  feedback?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const appRef = doc(db, 'campaignApplications', params.application.appId);
+  const campRef = doc(db, 'campaigns', params.application.campaignId);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const appSnap = await tx.get(appRef);
+      const campSnap = await tx.get(campRef);
+      if (!appSnap.exists() || !campSnap.exists()) {
+        throw new Error('Application or campaign not found.');
+      }
+      const currentApp = appSnap.data() as CampaignApplication;
+      const currentCamp = campSnap.data() as Campaign;
+
+      if (params.decision === 'approved' && currentApp.status !== 'approved') {
+        if (currentCamp.filledSlots >= currentCamp.maxSlots) {
+          throw new Error('Campaign has reached maximum creator slots.');
+        }
+        tx.update(campRef, {
+          filledSlots: currentCamp.filledSlots + 1,
+          updatedAt: serverTimestamp(),
+        });
+      } else if (params.decision === 'rejected' && currentApp.status === 'approved') {
+        tx.update(campRef, {
+          filledSlots: Math.max(0, currentCamp.filledSlots - 1),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.update(
+        appRef,
+        cleanOptional({
+          status: params.decision,
+          adminFeedback: params.feedback,
+          reviewedBy: params.adminUid,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: `CAMPAIGN_APP_${params.decision.toUpperCase()}`,
+      targetCollection: 'campaignApplications',
+      targetId: params.application.appId,
+      reason: params.feedback,
+      notification: {
+        recipientUid: params.application.creatorUid,
+        title:
+          params.decision === 'approved'
+            ? `Approved for ${params.application.campaignTitle}`
+            : `Application Update: ${params.application.campaignTitle}`,
+        message:
+          params.decision === 'approved'
+            ? 'You can now submit deliverables for this campaign.'
+            : params.feedback || 'Your campaign application was not selected.',
+        category: 'campaign',
+        linkView: 'dashboard',
+      },
+    });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('maximum creator slots')) {
+      throw err;
+    }
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `campaignApplications/${params.application.appId}`
+    );
+  }
+}
+
+export async function adminReviewSubmissionAndMetrics(params: {
+  submission: Submission;
+  decision: SubmissionStatus;
+  feedback?: string;
+  metrics?: {
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    clicks: number;
+    recordedDate: string;
+    notes?: string;
+  };
+  settings: PlatformSettings;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const { submission, decision, feedback, metrics, settings, adminUid, adminEmail } = params;
+  const subRef = doc(db, 'submissions', submission.submissionId);
+  const profileRef = doc(db, 'profiles', submission.creatorUid);
+
+  try {
+    const nextHistory: SubmissionHistoryEntry[] = [
+      ...(submission.statusHistory || []).slice(-18),
+      {
+        status: decision,
+        timestamp: new Date().toISOString(),
+        actor: adminEmail,
+        note: feedback || `Status updated to ${decision}`,
+      },
+    ];
+
+    const views = metrics ? metrics.views : submission.verifiedViews;
+    const likes = metrics ? metrics.likes : submission.verifiedLikes;
+    const comments = metrics ? metrics.comments : submission.verifiedComments;
+    const shares = metrics ? metrics.shares : submission.verifiedShares;
+    const clicks = metrics ? metrics.clicks : submission.verifiedClicks;
+    const engagementTotal = computeEngagementTotal({ likes, comments, shares });
+    const engagementRate = computeEngagementRate(views, engagementTotal);
+
+    const batch = writeBatch(db);
+    batch.update(
+      subRef,
+      cleanOptional({
+        status: decision,
+        adminFeedback: feedback,
+        statusHistory: nextHistory,
+        verifiedViews: decision === 'approved' ? views : submission.verifiedViews,
+        verifiedLikes: decision === 'approved' ? likes : submission.verifiedLikes,
+        verifiedComments: decision === 'approved' ? comments : submission.verifiedComments,
+        verifiedShares: decision === 'approved' ? shares : submission.verifiedShares,
+        verifiedClicks: decision === 'approved' ? clicks : submission.verifiedClicks,
+        verifiedEngagement:
+          decision === 'approved' ? engagementTotal : submission.verifiedEngagement,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    if (decision === 'approved' && metrics) {
+      const recordId = makeId('metric');
+      batch.set(
+        doc(db, 'metricRecords', recordId),
+        cleanOptional({
+          recordId,
+          submissionId: submission.submissionId,
+          campaignId: submission.campaignId,
+          creatorUid: submission.creatorUid,
+          views,
+          likes,
+          comments,
+          shares,
+          clicks,
+          engagementTotal,
+          engagementRate,
+          recordedDate: metrics.recordedDate,
+          verifiedBy: adminUid,
+          notes: metrics.notes,
+          createdAt: serverTimestamp(),
+        })
+      );
+    }
+
+    await batch.commit();
+
+    // Recalculate verified profile aggregates from all approved submissions for this creator
+    if (decision === 'approved') {
+      const approvedSubs = await fetchApprovedSubmissionsForCampaignOrCreator({
+        creatorUid: submission.creatorUid,
+      });
+      const totals = approvedSubs.reduce(
+        (acc, s) => {
+          acc.views += s.verifiedViews;
+          acc.likes += s.verifiedLikes;
+          acc.comments += s.verifiedComments;
+          acc.shares += s.verifiedShares;
+          acc.engagement += s.verifiedEngagement;
+          acc.campaigns.add(s.campaignId);
+          return acc;
+        },
+        {
+          views: 0,
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          engagement: 0,
+          campaigns: new Set<string>(),
+        }
+      );
+
+      const score = computeCreatorScore(
+        {
+          views: totals.views,
+          likes: totals.likes,
+          comments: totals.comments,
+          shares: totals.shares,
+          completedCampaigns: totals.campaigns.size,
+        },
+        settings
+      );
+
+      await updateDoc(profileRef, {
+        verifiedViews: totals.views,
+        verifiedEngagement: totals.engagement,
+        completedCampaigns: totals.campaigns.size,
+        creatorScore: score,
+        weeklyScore: Math.round(score * 0.25),
+        monthlyScore: Math.round(score * 0.65),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await writeNotificationAndLog({
+      actorUid: adminUid,
+      actorEmail: adminEmail,
+      action: `SUBMISSION_${decision.toUpperCase()}`,
+      targetCollection: 'submissions',
+      targetId: submission.submissionId,
+      reason: feedback,
+      notification: {
+        recipientUid: submission.creatorUid,
+        title: `Submission ${decision.replace('_', ' ')}`,
+        message:
+          feedback ||
+          `Your submission for ${submission.campaignTitle} was marked ${decision.replace('_', ' ')}.`,
+        category: 'submission',
+        linkView: 'dashboard',
+      },
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `submissions/${submission.submissionId}`);
+  }
+}
+
+export async function adminSaveReward(params: {
+  existingReward?: Reward;
+  data: {
+    campaignId: string;
+    campaignTitle: string;
+    creatorUid: string;
+    creatorName: string;
+    amount: number;
+    currency: string;
+    terms?: string;
+    status: RewardStatus;
+    txReference?: string;
+    notes?: string;
+  };
+  adminUid: string;
+  adminEmail: string;
+}): Promise<string> {
+  const rewardId = params.existingReward?.rewardId || makeId('rew');
+  const ref = doc(db, 'rewards', rewardId);
+  try {
+    if (params.existingReward) {
+      await updateDoc(
+        ref,
+        cleanOptional({
+          ...params.data,
+          updatedBy: params.adminUid,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      await setDoc(
+        ref,
+        cleanOptional({
+          ...params.data,
+          rewardId,
+          updatedBy: params.adminUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: `REWARD_${params.data.status.toUpperCase()}`,
+      targetCollection: 'rewards',
+      targetId: rewardId,
+      reason: `${params.data.amount} ${params.data.currency}`,
+      notification: {
+        recipientUid: params.data.creatorUid,
+        title: `Reward Update: ${params.data.amount} ${params.data.currency}`,
+        message: `Reward for ${params.data.campaignTitle} is now ${params.data.status}.`,
+        category: 'reward',
+        linkView: 'dashboard',
+      },
+    });
+    return rewardId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `rewards/${rewardId}`);
+  }
+}
+
+export async function adminSavePlatformSettings(params: {
+  settings: Omit<PlatformSettings, 'updatedBy' | 'updatedAt'>;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  try {
+    await setDoc(doc(db, 'platformSettings', 'global'), {
+      ...params.settings,
+      updatedBy: params.adminUid,
+      updatedAt: serverTimestamp(),
+    });
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'UPDATE_PLATFORM_SETTINGS',
+      targetCollection: 'platformSettings',
+      targetId: 'global',
+      reason: 'Updated leaderboard scoring weights',
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'platformSettings/global');
+  }
+}
+
+export async function adminSeedInitialPlatformData(
+  adminUid: string,
+  adminEmail: string
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+
+    batch.set(doc(db, 'platformSettings', 'global'), {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      updatedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    });
+
+    const p1 = 'proj_aetheris_l2';
+    const p2 = 'proj_verity_zk';
+    batch.set(doc(db, 'projects', p1), {
+      projectId: p1,
+      name: 'Aetheris Rollup',
+      website: 'https://aetheris.example.org',
+      xUrl: 'https://x.com/aetherisl2',
+      description:
+        'High-throughput optimistic rollup built for institutional DeFi settlement and verifiable off-chain execution.',
+      category: 'Layer 2 Infrastructure',
+      status: 'active',
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'projects', p2), {
+      projectId: p2,
+      name: 'Verity ZK',
+      website: 'https://verityzk.example.org',
+      xUrl: 'https://x.com/verityzk',
+      description:
+        'Modular zero-knowledge proving network enabling private identity attestations and cross-chain state proofs.',
+      category: 'ZK Infrastructure',
+      status: 'active',
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'campaigns', 'camp_aetheris_mainnet'), {
+      campaignId: 'camp_aetheris_mainnet',
+      projectId: p1,
+      projectName: 'Aetheris Rollup',
+      title: 'Aetheris Mainnet Liquidity & Bridge Deep-Dive',
+      summary:
+        'Educate technical DeFi users on Aetheris sub-second settlement, gas abstraction, and canonical bridge mechanics.',
+      goals:
+        'Drive qualified developer and DeFi liquidity awareness ahead of the v2 liquidity epoch through long-form X threads and walkthrough videos.',
+      eligibility:
+        'Approved BUILDERS creators with demonstrated DeFi, Layer-2, or protocol research experience.',
+      requirements:
+        '1 long-form X thread (8+ posts) with architecture diagrams OR 1 YouTube technical walkthrough (6+ minutes) tagging @aetherisl2.',
+      bannerUrl: CAMPAIGN_L2_BANNER,
+      rewardPool: 25000,
+      currency: 'USDC',
+      rewardTerms:
+        'Base allocation of 600 USDC per approved deliverable plus performance tier bonuses based on verified impressions.',
+      rewardDistribution: 'Admin-verified milestone payout in USDC',
+      platforms: ['X', 'YouTube'],
+      maxSlots: 25,
+      filledSlots: 2,
+      status: 'active',
+      startDate: '2026-11-10',
+      endDate: '2026-12-15',
+      applicationDeadline: '2026-12-01',
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'campaigns', 'camp_verity_prover_testnet'), {
+      campaignId: 'camp_verity_prover_testnet',
+      projectId: p2,
+      projectName: 'Verity ZK',
+      title: 'Verity Prover Network Testnet Launch',
+      summary:
+        'Explain client-side ZK proof generation and node operator incentives to Web3 builders and infrastructure researchers.',
+      goals:
+        'Attract 1,500+ testnet prover setups and establish clear educational documentation across community channels.',
+      eligibility:
+        'Verified technical writers, ZK researchers, and developer-focused video educators.',
+      requirements:
+        'Step-by-step prover setup thread or tutorial article with verifiable testnet deployment transaction link.',
+      bannerUrl: CAMPAIGN_ZK_BANNER,
+      rewardPool: 18000,
+      currency: 'USDC',
+      rewardTerms:
+        'Fixed 500 USDC per approved guide plus top-5 engagement pool share.',
+      rewardDistribution: 'Manual verification & settlement on completion',
+      platforms: ['X', 'Substack', 'YouTube'],
+      maxSlots: 20,
+      filledSlots: 1,
+      status: 'active',
+      startDate: '2026-11-15',
+      endDate: '2026-12-20',
+      applicationDeadline: '2026-12-05',
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'profiles', 'seed_creator_aria'), {
+      uid: 'seed_creator_aria',
+      username: 'ariachen_eth',
+      displayName: 'Aria Chen',
+      avatarUrl: CREATOR_ARIA_AVATAR,
+      country: 'Singapore',
+      showCountry: true,
+      bio: 'Protocol researcher dissecting Layer-2 rollups, MEV architecture, and tokenomics for institutional and builder audiences.',
+      xUrl: 'https://x.com/ariachen_eth',
+      youtubeUrl: 'https://youtube.com/@ariachen',
+      portfolioUrl: 'https://ariachen.example.org',
+      specialty: 'Protocol Research & X Threads',
+      reviewedAudienceSize: 84500,
+      lastReviewedAt: serverTimestamp(),
+      creatorScore: 8420,
+      weeklyScore: 1940,
+      monthlyScore: 5210,
+      verifiedViews: 412000,
+      verifiedEngagement: 19400,
+      completedCampaigns: 9,
+      isPublic: true,
+      verificationStatus: 'approved',
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'profiles', 'seed_creator_marcus'), {
+      uid: 'seed_creator_marcus',
+      username: 'marcus_onchain',
+      displayName: 'Marcus Vance',
+      avatarUrl: CREATOR_MARCUS_AVATAR,
+      country: 'United Kingdom',
+      showCountry: true,
+      bio: 'Technical video producer creating deep-dive protocol walkthroughs, developer tooling benchmarks, and DeFi security breakdowns.',
+      xUrl: 'https://x.com/marcus_onchain',
+      youtubeUrl: 'https://youtube.com/@marcusonchain',
+      portfolioUrl: 'https://marcusonchain.example.org',
+      specialty: 'Technical Video & Walkthroughs',
+      reviewedAudienceSize: 61200,
+      lastReviewedAt: serverTimestamp(),
+      creatorScore: 6890,
+      weeklyScore: 1510,
+      monthlyScore: 4180,
+      verifiedViews: 328000,
+      verifiedEngagement: 14850,
+      completedCampaigns: 7,
+      isPublic: true,
+      verificationStatus: 'approved',
+      updatedAt: serverTimestamp(),
+    });
+
+    const logId = makeId('log');
+    batch.set(doc(db, 'adminLogs', logId), {
+      logId,
+      actorUid: adminUid,
+      actorEmail: adminEmail,
+      action: 'SEED_INITIAL_DATA',
+      targetCollection: 'platformSettings',
+      targetId: 'global',
+      reason: 'Seeded baseline projects, active campaigns, and initial creator profiles',
+      createdAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'seed');
+  }
+}

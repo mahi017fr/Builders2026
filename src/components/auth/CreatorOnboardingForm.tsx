@@ -1,0 +1,615 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  ExternalLink,
+  Link2,
+} from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
+import { useAuth } from '../../context/AuthContext';
+import { submitCreatorApplication } from '../../services/firestoreService';
+import { creatorApplicationSchema, normalizeXHandle } from '../../lib/validation';
+import { CreatorApplication } from '../../types/builders';
+import { useToast } from '../ui/Primitives';
+
+interface CreatorOnboardingFormProps {
+  onSubmitted?: () => void;
+  onSignIn?: () => void;
+}
+
+const cleanInputClass =
+  'w-full rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 transition-colors focus:outline-none focus:border-amber-400/80 focus:ring-1 focus:ring-amber-400/20';
+
+const cleanLabelClass =
+  'block text-xs font-medium tracking-[0.01em] text-zinc-400';
+
+const COMMON_COUNTRIES = [
+  'United States',
+  'United Kingdom',
+  'Singapore',
+  'Bangladesh',
+  'India',
+  'United Arab Emirates',
+  'Germany',
+  'Canada',
+  'Australia',
+  'Japan',
+  'South Korea',
+  'Indonesia',
+  'Vietnam',
+  'Nigeria',
+  'Brazil',
+  'France',
+  'Netherlands',
+  'Switzerland',
+];
+
+export function CreatorOnboardingForm({
+  onSubmitted,
+  onSignIn,
+}: CreatorOnboardingFormProps) {
+  const {
+    firebaseUser,
+    creatorApplication,
+    signInWithGoogle,
+    resendVerificationEmail,
+    refreshUserRecords,
+    logout,
+  } = useAuth();
+  const { showToast } = useToast();
+
+  const [fullName, setFullName] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [displayNameTouched, setDisplayNameTouched] = useState(false);
+  const [email, setEmail] = useState('');
+
+  const [xInput, setXInput] = useState('');
+  const [xConnected, setXConnected] = useState(false);
+  const [username, setUsername] = useState('');
+  const [usernameTouched, setUsernameTouched] = useState(false);
+
+  const [telegram, setTelegram] = useState('');
+  const [country, setCountry] = useState('');
+  const [audienceSummary, setAudienceSummary] = useState('');
+  const [estimatedFollowers, setEstimatedFollowers] = useState('');
+  const [portfolioLinksText, setPortfolioLinksText] = useState('');
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
+
+  useEffect(() => {
+    if (creatorApplication) {
+      setFullName((prev) => prev || creatorApplication.fullName || '');
+      setDisplayName((prev) => prev || creatorApplication.displayName || '');
+      setEmail((prev) => prev || creatorApplication.email || firebaseUser?.email || '');
+      setUsername((prev) => prev || creatorApplication.username || '');
+      setCountry((prev) => prev || creatorApplication.country || '');
+      setTelegram((prev) => prev || creatorApplication.telegram || '');
+      setAudienceSummary((prev) => prev || creatorApplication.audienceSummary || '');
+      setEstimatedFollowers((prev) =>
+        prev ||
+        (creatorApplication.estimatedFollowers !== undefined
+          ? String(creatorApplication.estimatedFollowers)
+          : '')
+      );
+      setPortfolioLinksText((prev) =>
+        prev || (creatorApplication.portfolioLinks || []).join('\n')
+      );
+      const handle =
+        creatorApplication.xUsername ||
+        normalizeXHandle(creatorApplication.xUrl || '');
+      if (handle) {
+        setXInput((prev) => prev || handle.replace(/^@+/, ''));
+        setXConnected(true);
+      }
+    } else if (firebaseUser) {
+      setEmail((prev) => prev || firebaseUser.email || '');
+      setFullName((prev) => prev || firebaseUser.displayName || '');
+      setDisplayName((prev) => prev || firebaseUser.displayName || '');
+    }
+  }, [creatorApplication, firebaseUser]);
+
+  const handleFullNameChange = (val: string) => {
+    setFullName(val);
+    if (!displayNameTouched) {
+      setDisplayName(val);
+    }
+  };
+
+  const normalizedXHandle = normalizeXHandle(xInput);
+  const resolvedXUrl = normalizedXHandle ? `https://x.com/${normalizedXHandle}` : '';
+
+  const handleXChange = (val: string) => {
+    setXInput(val);
+    setXConnected(false);
+    const cleaned = normalizeXHandle(val);
+    if (!usernameTouched && cleaned.length >= 3) {
+      setUsername(cleaned.toLowerCase());
+    }
+  };
+
+  const handleConnectX = () => {
+    if (!normalizedXHandle || normalizedXHandle.length < 2) {
+      setErrors((prev) => ({
+        ...prev,
+        xUrl: 'Enter a valid X handle (e.g. alex_web3).',
+      }));
+      return;
+    }
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next.xUrl;
+      return next;
+    });
+    setXInput(normalizedXHandle);
+    setXConnected(true);
+    if (!usernameTouched && normalizedXHandle.length >= 3) {
+      setUsername(normalizedXHandle.toLowerCase());
+    }
+    showToast({
+      type: 'success',
+      title: `X handle @${normalizedXHandle} connected`,
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError(null);
+
+    const portfolioLinks = portfolioLinksText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const effectiveDisplayName = (displayName || fullName).trim();
+    const effectiveUsername = (
+      username ||
+      normalizedXHandle ||
+      fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_')
+    )
+      .trim()
+      .toLowerCase();
+
+    const formattedTelegram = telegram.trim()
+      ? telegram.trim().startsWith('@') || telegram.trim().startsWith('http')
+        ? telegram.trim()
+        : `@${telegram.trim()}`
+      : '';
+
+    const parsed = creatorApplicationSchema.safeParse({
+      email: (email || firebaseUser?.email || '').trim(),
+      fullName: fullName.trim(),
+      displayName: effectiveDisplayName,
+      username: effectiveUsername,
+      avatarUrl: firebaseUser?.photoURL || '',
+      country: country.trim(),
+      bio: '',
+      xUsername: normalizedXHandle ? `@${normalizedXHandle}` : '',
+      xUrl: resolvedXUrl,
+      discord: '',
+      telegram: formattedTelegram,
+      audienceSummary: audienceSummary.trim(),
+      estimatedFollowers: estimatedFollowers.trim() === '' ? 0 : estimatedFollowers,
+      experience: '',
+      portfolioLinks,
+      reason: '',
+    });
+
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] || 'form');
+        if (!errs[key]) errs[key] = issue.message;
+      }
+      setErrors(errs);
+      showToast({
+        type: 'error',
+        title: 'Please check highlighted fields',
+        description: Object.values(errs)[0],
+      });
+      return;
+    }
+
+    setErrors({});
+    setIsBusy(true);
+    try {
+      let activeUser = firebaseUser;
+      if (!activeUser) {
+        activeUser = await signInWithGoogle();
+      }
+
+      if (!activeUser?.emailVerified) {
+        setSubmitError(
+          'Your account email is not verified yet. Open the verification link sent to your inbox, then click Confirm.'
+        );
+        setIsBusy(false);
+        return;
+      }
+
+      // Check existing application state for this UID before writing
+      let existingApp = creatorApplication;
+      if (!existingApp) {
+        const snap = await getDoc(doc(db, 'creatorApplications', activeUser.uid));
+        if (snap.exists()) {
+          existingApp = snap.data() as CreatorApplication;
+        }
+      }
+
+      if (existingApp?.status === 'approved') {
+        showToast({ type: 'success', title: 'Creator profile already approved' });
+        onSubmitted?.();
+        return;
+      }
+
+      if (existingApp?.status === 'pending') {
+        showToast({
+          type: 'info',
+          title: 'Application already under 24-hour review',
+        });
+        onSubmitted?.();
+        return;
+      }
+
+      const isResubmit = Boolean(
+        existingApp &&
+          (existingApp.status === 'rejected' ||
+            existingApp.status === 'revision_requested')
+      );
+
+      await submitCreatorApplication(
+        activeUser.uid,
+        {
+          email: parsed.data.email || activeUser.email || undefined,
+          fullName: parsed.data.fullName,
+          displayName: parsed.data.displayName,
+          username: parsed.data.username,
+          avatarUrl: activeUser.photoURL || undefined,
+          country: parsed.data.country,
+          xUsername: parsed.data.xUsername || undefined,
+          xUrl: parsed.data.xUrl,
+          telegram: parsed.data.telegram || undefined,
+          audienceSummary: parsed.data.audienceSummary,
+          estimatedFollowers: parsed.data.estimatedFollowers,
+          portfolioLinks: parsed.data.portfolioLinks,
+        },
+        isResubmit
+      );
+      showToast({
+        type: 'success',
+        title: 'Profile submitted',
+        description: 'Your 24-hour review countdown is now active.',
+      });
+      onSubmitted?.();
+    } catch (err: any) {
+      const msg =
+        err?.message || 'Unable to verify account and submit your application.';
+      setSubmitError(msg);
+      showToast({
+        type: 'error',
+        title: 'Submission failed',
+        description: msg,
+      });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Crisp Architectural Header */}
+      <div className="space-y-1.5">
+        <h2 className="font-display text-3xl font-semibold text-white tracking-[-0.025em]">
+          Create Your Creator Profile
+        </h2>
+        <p className="text-sm text-zinc-400">
+          Submit your channels and creator identity to start the 24-hour review.
+        </p>
+      </div>
+
+      {/* Form Inputs Directly on Pure Black */}
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="creator-fullName" className={cleanLabelClass}>
+              Full Name <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-fullName"
+              type="text"
+              value={fullName}
+              onChange={(e) => handleFullNameChange(e.target.value)}
+              placeholder="Alex Rivera"
+              className={cleanInputClass}
+              required
+            />
+            {errors.fullName && <p className="text-xs text-rose-400">{errors.fullName}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="creator-email" className={cleanLabelClass}>
+              Email <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="alex@domain.com"
+              className={cleanInputClass}
+              required
+            />
+            {errors.email && <p className="text-xs text-rose-400">{errors.email}</p>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="creator-username" className={cleanLabelClass}>
+              Username <span className="text-amber-400">*</span>
+            </label>
+            <div className="flex items-center rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20 px-3.5 transition-colors">
+              <span className="text-sm text-zinc-600 pr-1.5 select-none">@</span>
+              <input
+                id="creator-username"
+                type="text"
+                value={username}
+                onChange={(e) => {
+                  setUsernameTouched(true);
+                  setUsername(e.target.value.toLowerCase());
+                }}
+                placeholder="alex_web3"
+                className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
+                required
+              />
+            </div>
+            {errors.username && <p className="text-xs text-rose-400">{errors.username}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="creator-displayName" className={cleanLabelClass}>
+              Display Name <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-displayName"
+              type="text"
+              value={displayName}
+              onChange={(e) => {
+                setDisplayNameTouched(true);
+                setDisplayName(e.target.value);
+              }}
+              placeholder="Alex Rivera"
+              className={cleanInputClass}
+              required
+            />
+            {errors.displayName && (
+              <p className="text-xs text-rose-400">{errors.displayName}</p>
+            )}
+          </div>
+        </div>
+
+        {/* X Connect / X Username */}
+        <div className="space-y-1.5">
+          <label htmlFor="creator-x" className={cleanLabelClass}>
+            X Account <span className="text-amber-400">*</span>
+          </label>
+          <div className="flex items-center gap-2">
+            <div className="flex-1 flex items-center rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20 pl-3.5 pr-1.5 transition-colors">
+              <span className="text-sm text-zinc-600 pr-1.5 select-none">@</span>
+              <input
+                id="creator-x"
+                type="text"
+                value={xInput.replace(/^@+/, '')}
+                onChange={(e) => handleXChange(e.target.value)}
+                placeholder="alex_web3"
+                className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
+                required
+              />
+              <button
+                type="button"
+                onClick={handleConnectX}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  xConnected
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-white hover:bg-zinc-200 text-zinc-950'
+                }`}
+              >
+                {xConnected ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Connected</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="w-3.5 h-3.5" />
+                    <span>Connect X</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {resolvedXUrl && (
+              <a
+                href={resolvedXUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open X profile"
+                className="rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-amber-400/40 p-2.5 text-zinc-400 hover:text-amber-300 transition-colors shrink-0"
+              >
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            )}
+          </div>
+          {errors.xUrl && <p className="text-xs text-rose-400">{errors.xUrl}</p>}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="creator-telegram" className={cleanLabelClass}>
+              Telegram <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-telegram"
+              type="text"
+              value={telegram}
+              onChange={(e) => setTelegram(e.target.value)}
+              placeholder="@alex_tg"
+              className={cleanInputClass}
+              required
+            />
+            {errors.telegram && <p className="text-xs text-rose-400">{errors.telegram}</p>}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="creator-country" className={cleanLabelClass}>
+              Country <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-country"
+              type="text"
+              list="builders-country-list"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              placeholder="Singapore"
+              className={cleanInputClass}
+              required
+            />
+            <datalist id="builders-country-list">
+              {COMMON_COUNTRIES.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+            {errors.country && <p className="text-xs text-rose-400">{errors.country}</p>}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label htmlFor="creator-audience" className={cleanLabelClass}>
+              Content Focus <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-audience"
+              type="text"
+              value={audienceSummary}
+              onChange={(e) => setAudienceSummary(e.target.value)}
+              placeholder="DeFi Research, L2 Threads"
+              className={cleanInputClass}
+              required
+            />
+            {errors.audienceSummary && (
+              <p className="text-xs text-rose-400">{errors.audienceSummary}</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="creator-followers" className={cleanLabelClass}>
+              Followers <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-followers"
+              type="number"
+              min={0}
+              value={estimatedFollowers}
+              onChange={(e) => setEstimatedFollowers(e.target.value)}
+              placeholder="5000"
+              className={`${cleanInputClass} font-mono tabular-nums`}
+              required
+            />
+            {errors.estimatedFollowers && (
+              <p className="text-xs text-rose-400">{errors.estimatedFollowers}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label htmlFor="creator-portfolio" className={cleanLabelClass}>
+            Portfolio / Sample Post (optional)
+          </label>
+          <input
+            id="creator-portfolio"
+            type="text"
+            value={portfolioLinksText}
+            onChange={(e) => setPortfolioLinksText(e.target.value)}
+            placeholder="https://x.com/handle/status/123456"
+            className={cleanInputClass}
+          />
+          {errors.portfolioLinks && (
+            <p className="text-xs text-rose-400">{errors.portfolioLinks}</p>
+          )}
+        </div>
+      </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-lg bg-rose-950/35 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{submitError}</span>
+          </span>
+          {firebaseUser && !firebaseUser.emailVerified && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void refreshUserRecords()}
+                className="rounded bg-white hover:bg-zinc-200 text-zinc-950 px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => void resendVerificationEmail()}
+                className="text-xs text-zinc-300 underline cursor-pointer"
+              >
+                Resend
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="pt-2 space-y-3">
+        <button
+          type="submit"
+          disabled={isBusy}
+          className="w-full rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm py-3 px-5 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+        >
+          <span>
+            {isBusy
+              ? 'Submitting...'
+              : creatorApplication
+              ? 'Resubmit & Start 24h Review'
+              : 'Submit & Start 24h Review'}
+          </span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center justify-center">
+          {firebaseUser ? (
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+            >
+              Sign out ({firebaseUser.email})
+            </button>
+          ) : (
+            onSignIn && (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+              >
+                Already have an account? Sign in
+              </button>
+            )
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}

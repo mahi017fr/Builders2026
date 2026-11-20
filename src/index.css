@@ -1,0 +1,270 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Manrope', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #050507;
+    color: #F4F4F5;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth compositor-only marquee animations for circular creator showcases */
+@keyframes builders-scroll-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes builders-scroll-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes builders-scroll-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-creator-up {
+  animation: builders-scroll-up 26s linear infinite;
+}
+
+.animate-creator-down {
+  animation: builders-scroll-down 28s linear infinite;
+}
+
+.animate-creator-left {
+  animation: builders-scroll-left 24s linear infinite;
+}
+
+.creator-marquee-group:hover .animate-creator-up,
+.creator-marquee-group:hover .animate-creator-down,
+.creator-marquee-group:hover .animate-creator-left {
+  animation-play-state: paused;
+}
+
+/* Subtle architectural glitch animations for hero backdrop and BUILDERS logo */
+@keyframes builders-logo-jitter {
+  0%, 91%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  92.5% {
+    transform: translate3d(-1.5px, 0, 0);
+  }
+  94% {
+    transform: translate3d(1.5px, 0.5px, 0);
+  }
+  95.5% {
+    transform: translate3d(-1px, 0, 0);
+  }
+  97% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes builders-logo-slice-a {
+  0%, 91%, 97.5%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  92% {
+    opacity: 0.55;
+    transform: translate3d(3px, -0.5px, 0);
+  }
+  94% {
+    opacity: 0.35;
+    transform: translate3d(-2.5px, 0, 0);
+  }
+  96% {
+    opacity: 0.45;
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+@keyframes builders-logo-slice-b {
+  0%, 91.5%, 97.5%, 100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  92.5% {
+    opacity: 0.5;
+    transform: translate3d(-3px, 0.5px, 0);
+  }
+  94.5% {
+    opacity: 0.3;
+    transform: translate3d(2px, 0, 0);
+  }
+  96.5% {
+    opacity: 0.4;
+    transform: translate3d(-1.5px, 0, 0);
+  }
+}
+
+@keyframes builders-bg-streak-a {
+  0%, 84%, 90%, 100% {
+    opacity: 0;
+    transform: translate3d(-8%, 0, 0);
+  }
+  85.5% {
+    opacity: 0.55;
+    transform: translate3d(4%, 0, 0);
+  }
+  87.5% {
+    opacity: 0.25;
+    transform: translate3d(-3%, 0, 0);
+  }
+  89% {
+    opacity: 0.45;
+    transform: translate3d(6%, 0, 0);
+  }
+}
+
+@keyframes builders-bg-streak-b {
+  0%, 52%, 58%, 100% {
+    opacity: 0;
+    transform: translate3d(6%, 0, 0);
+  }
+  53.5% {
+    opacity: 0.45;
+    transform: translate3d(-5%, 0, 0);
+  }
+  55.5% {
+    opacity: 0.2;
+    transform: translate3d(3%, 0, 0);
+  }
+  57% {
+    opacity: 0.4;
+    transform: translate3d(-4%, 0, 0);
+  }
+}
+
+@keyframes builders-tile-flicker {
+  0%, 78%, 84%, 100% {
+    opacity: 0.2;
+  }
+  79.5% {
+    opacity: 0.85;
+  }
+  81% {
+    opacity: 0.15;
+  }
+  82.5% {
+    opacity: 0.7;
+  }
+}
+
+.animate-logo-jitter {
+  animation: builders-logo-jitter 6.5s steps(1, end) infinite;
+}
+
+.animate-logo-slice-a {
+  animation: builders-logo-slice-a 6.5s steps(1, end) infinite;
+}
+
+.animate-logo-slice-b {
+  animation: builders-logo-slice-b 6.5s steps(1, end) infinite;
+}
+
+.animate-bg-streak-a {
+  animation: builders-bg-streak-a 7.5s steps(1, end) infinite;
+}
+
+.animate-bg-streak-b {
+  animation: builders-bg-streak-b 9s steps(1, end) infinite;
+}
+
+.animate-tile-flicker {
+  animation: builders-tile-flicker 8s steps(1, end) infinite;
+}
+
+@keyframes builders-text-shine {
+  0%, 52% {
+    background-position: 140% 0;
+  }
+  88%, 100% {
+    background-position: -120% 0;
+  }
+}
+
+.hero-text-shine {
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    transparent 42%,
+    rgba(255, 255, 255, 0.78) 49%,
+    rgba(253, 224, 71, 0.55) 52%,
+    transparent 58%,
+    transparent 100%
+  );
+  background-size: 240% 100%;
+  background-position: 140% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: builders-text-shine 6.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-creator-up,
+  .animate-creator-down,
+  .animate-creator-left,
+  .animate-logo-jitter,
+  .animate-logo-slice-a,
+  .animate-logo-slice-b,
+  .animate-bg-streak-a,
+  .animate-bg-streak-b,
+  .animate-tile-flicker {
+    animation: none;
+  }
+
+  .hero-text-shine {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Custom scrollbar matching black & golden theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050507;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272A;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #D97706;
+}
