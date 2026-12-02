@@ -1,1 +1,351 @@
-Ly8gQlVJTERFUlMg4oCUIGRhaWx5IFggc3RhdHMgc3luYyBmb3IgdmVyaWZpZWQgY3JlYXRvcnMuCi8vIFVzYWdlOiBub2RlIHNjcmlwdHMvc3luYy1jcmVhdG9yLXN0YXRzLm1qcyBbLS1oYW5kbGVzIGEsYl0KLy8gICAtLWhhbmRsZXMgb3ZlcnJpZGVzIHRoZSBGaXJlc3RvcmUgY3JlYXRvciBsaXN0ICh0ZXN0IG9ubHkpLgovLyBSZWFkcyBldmVyeSBhcHByb3ZlZCwgcHVibGljIGNyZWF0b3IgcHJvZmlsZSBmcm9tIEZpcmVzdG9yZSB0aHJvdWdoIHRoZQovLyBwdWJsaWMgUkVTVCBBUEkgKHNhbWUgcHJvamVjdCB0aGUgc2l0ZSB1c2VzKSwgZmV0Y2hlcyBlYWNoIGNyZWF0b3IncyBYCi8vIGZvbGxvd2VycyArIGxhc3QtNy1kYXlzIHZpZXdzL2VuZ2FnZW1lbnQgZnJvbSB0aGUgc2FtZSBmcmVlIHB1YmxpYwovLyBtaXJyb3JzIGFzIHRoZSBYIHByb2ZpbGUgdHJhY2tlciAoVnhUd2l0dGVyLCB0aGVuIEZ4VHdpdHRlciB2Miwgd2l0aAovLyBzeW5kaWNhdGlvbiBhcyBhIHBvc3QgZmFsbGJhY2spLCBhbmQgd3JpdGVzIHB1YmxpYy9jcmVhdG9yLXN0YXRzLmpzb24uCi8vIFRoZSBzaXRlIHJlYWRzIHRoYXQgZmlsZSBmb3IgdGhlIFZlcmlmaWVkIENyZWF0b3JzIHNwb3RsaWdodCBzdGF0cy4KLy8gTmV2ZXIgaW52ZW50cyBhIG51bWJlcjogYSBmYWlsZWQgZmV0Y2gga2VlcHMgdGhlIGxhc3QgZ29vZCB2YWx1ZSBmb3IKLy8gdGhhdCBjcmVhdG9yLCBhbmQgYSBtZXRyaWMgd2l0aCBubyByZWFsIGRhdGEgYXQgYWxsIHN0YXlzIG51bGwuCi8vIFJ1biBieSAuZ2l0aHViL3dvcmtmbG93cy9jcmVhdG9yLXN0YXRzLnltbCBldmVyeSAyNCBob3Vycy4KCmltcG9ydCB7IHJlYWRGaWxlLCB3cml0ZUZpbGUsIG1rZGlyIH0gZnJvbSAibm9kZTpmcy9wcm9taXNlcyI7CmltcG9ydCB7IGV4aXN0c1N5bmMgfSBmcm9tICJub2RlOmZzIjsKCi8vIEZpcmViYXNlIHdlYiBjb25maWcgaXMgY2xpZW50LXB1YmxpYyBieSBkZXNpZ24gYW5kIGFscmVhZHkgbGl2ZXMgaW4gdGhlCi8vIHJlcG8gKGZpcmViYXNlLWFwcGxldC1jb25maWcuanNvbik7IHRoZSBzY3JpcHQgcmVhZHMgaXQgaW5zdGVhZCBvZgovLyBkdXBsaWNhdGluZyB0aGUga2V5IGhlcmUuCmNvbnN0IEZJUkVCQVNFX0NPTkZJRyA9IEpTT04ucGFyc2UoCiAgYXdhaXQgcmVhZEZpbGUobmV3IFVSTCgiLi4vZmlyZWJhc2UtYXBwbGV0LWNvbmZpZy5qc29uIiwgaW1wb3J0Lm1ldGEudXJsKSwgInV0ZjgiKQopOwpjb25zdCBQUk9KRUNUX0lEID0gRklSRUJBU0VfQ09ORklHLnByb2plY3RJZDsKY29uc3QgREFUQUJBU0VfSUQgPSBGSVJFQkFTRV9DT05GSUcuZmlyZXN0b3JlRGF0YWJhc2VJZDsKY29uc3QgQVBJX0tFWSA9IEZJUkVCQVNFX0NPTkZJRy5hcGlLZXk7CmNvbnN0IE9VVF9QQVRIID0gbmV3IFVSTCgiLi4vcHVibGljL2NyZWF0b3Itc3RhdHMuanNvbiIsIGltcG9ydC5tZXRhLnVybCkucGF0aG5hbWU7CmNvbnN0IFVBID0geyAiVXNlci1BZ2VudCI6ICJidWlsZGVycy1jcmVhdG9yLXN0YXRzLzEuMCAoZnJlZSBwdWJsaWMgdHJhY2tlcikiIH07CmNvbnN0IHNsZWVwID0gKG1zKSA9PiBuZXcgUHJvbWlzZSgocikgPT4gc2V0VGltZW91dChyLCBtcykpOwpjb25zdCBXRUVLX01TID0gNyAqIDI0ICogMzYwMCAqIDEwMDA7Cgphc3luYyBmdW5jdGlvbiBmZXRjaEpzb24odXJsLCB0aW1lb3V0TXMgPSAyNTAwMCwgaGVhZGVycyA9IFVBKSB7CiAgY29uc3QgY3RybCA9IG5ldyBBYm9ydENvbnRyb2xsZXIoKTsKICBjb25zdCB0ID0gc2V0VGltZW91dCgoKSA9PiBjdHJsLmFib3J0KCksIHRpbWVvdXRNcyk7CiAgdHJ5IHsKICAgIGNvbnN0IHJlcyA9IGF3YWl0IGZldGNoKHVybCwgeyBoZWFkZXJzLCBzaWduYWw6IGN0cmwuc2lnbmFsIH0pOwogICAgY29uc3QgdGV4dCA9IGF3YWl0IHJlcy50ZXh0KCk7CiAgICBpZiAoIXJlcy5vaykgcmV0dXJuIHsgb2s6IGZhbHNlLCBzdGF0dXM6IHJlcy5zdGF0dXMgfTsKICAgIHRyeSB7CiAgICAgIHJldHVybiB7IG9rOiB0cnVlLCBzdGF0dXM6IHJlcy5zdGF0dXMsIGpzb246IEpTT04ucGFyc2UodGV4dCkgfTsKICAgIH0gY2F0Y2ggewogICAgICByZXR1cm4geyBvazogZmFsc2UsIHN0YXR1czogcmVzLnN0YXR1cyB9OwogICAgfQogIH0gY2F0Y2ggewogICAgcmV0dXJuIHsgb2s6IGZhbHNlLCBzdGF0dXM6IDAgfTsKICB9IGZpbmFsbHkgewogICAgY2xlYXJUaW1lb3V0KHQpOwogIH0KfQoKYXN5bmMgZnVuY3Rpb24gZmV0Y2hXaXRoUmV0cnkodXJsLCB0cmllcyA9IDIsIHBhdXNlTXMgPSAzMDAwKSB7CiAgbGV0IGxhc3QgPSBudWxsOwogIGZvciAobGV0IGkgPSAwOyBpIDwgdHJpZXM7IGkrKykgewogICAgbGFzdCA9IGF3YWl0IGZldGNoSnNvbih1cmwpOwogICAgaWYgKGxhc3Qub2spIHJldHVybiBsYXN0OwogICAgaWYgKGkgPCB0cmllcyAtIDEpIGF3YWl0IHNsZWVwKHBhdXNlTXMpOwogIH0KICByZXR1cm4gbGFzdDsKfQoKLy8gLS0tLSBGaXJlc3RvcmU6IGFwcHJvdmVkLCBwdWJsaWMgY3JlYXRvciBwcm9maWxlcyAocHVibGljIHJlYWQpIC0tLS0KZnVuY3Rpb24gcGFyc2VEb2MoZG9jKSB7CiAgY29uc3QgZiA9IGRvYy5maWVsZHMgfHwge307CiAgY29uc3Qgc3RyID0gKGspID0+IChmW2tdICYmIHR5cGVvZiBmW2tdLnN0cmluZ1ZhbHVlID09PSAic3RyaW5nIiA/IGZba10uc3RyaW5nVmFsdWUgOiAiIik7CiAgY29uc3QgYm9vbCA9IChrKSA9PiBmW2tdICYmIGZba10uYm9vbGVhblZhbHVlID09PSB0cnVlOwogIGNvbnN0IG51bSA9IChrKSA9PiAoZltrXSAmJiBmW2tdLmludGVnZXJWYWx1ZSAhPT0gdW5kZWZpbmVkID8gTnVtYmVyKGZba10uaW50ZWdlclZhbHVlKSA6IG51bGwpOwogIHJldHVybiB7CiAgICB1aWQ6IHN0cigidWlkIiksCiAgICB1c2VybmFtZTogc3RyKCJ1c2VybmFtZSIpLnRvTG93ZXJDYXNlKCksCiAgICBkaXNwbGF5TmFtZTogc3RyKCJkaXNwbGF5TmFtZSIpLAogICAgdmVyaWZpY2F0aW9uU3RhdHVzOiBzdHIoInZlcmlmaWNhdGlvblN0YXR1cyIpLAogICAgaXNQdWJsaWM6IGJvb2woImlzUHVibGljIiksCiAgICByZXZpZXdlZEF1ZGllbmNlU2l6ZTogbnVtKCJyZXZpZXdlZEF1ZGllbmNlU2l6ZSIpLAogIH07Cn0KCmFzeW5jIGZ1bmN0aW9uIGZldGNoQXBwcm92ZWRDcmVhdG9ycygpIHsKICBjb25zdCBjcmVhdG9ycyA9IFtdOwogIGxldCBwYWdlVG9rZW4gPSAiIjsKICBmb3IgKGxldCBwYWdlID0gMDsgcGFnZSA8IDU7IHBhZ2UrKykgewogICAgY29uc3QgdXJsID0KICAgICAgYGh0dHBzOi8vZmlyZXN0b3JlLmdvb2dsZWFwaXMuY29tL3YxL3Byb2plY3RzLyR7UFJPSkVDVF9JRH0vZGF0YWJhc2VzLyR7REFUQUJBU0VfSUR9L2RvY3VtZW50cy9wcm9maWxlc2AgKwogICAgICBgP3BhZ2VTaXplPTEwMCZrZXk9JHtBUElfS0VZfWAgKwogICAgICAocGFnZVRva2VuID8gYCZwYWdlVG9rZW49JHtlbmNvZGVVUklDb21wb25lbnQocGFnZVRva2VuKX1gIDogIiIpOwogICAgY29uc3QgcmVzID0gYXdhaXQgZmV0Y2hKc29uKHVybCk7CiAgICBpZiAoIXJlcy5vaykgewogICAgICAvLyBOZXR3b3JrL0FQSSBmYWlsdXJlIChub3QgIm5vIGNyZWF0b3JzIik6IHNpZ25hbCBmYWlsdXJlIHNvIHRoZQogICAgICAvLyBjYWxsZXIgY2FuIGZhbGwgYmFjayB0byB0aGUgcHJldmlvdXMgc25hcHNob3QncyBoYW5kbGVzIGluc3RlYWQKICAgICAgLy8gb2Ygd2lwaW5nIHRoZSBmaWxlIHdpdGggYW4gZW1wdHkgbGlzdC4KICAgICAgcmV0dXJuIHsgY3JlYXRvcnM6IG51bGwsIG9rOiBmYWxzZSB9OwogICAgfQogICAgZm9yIChjb25zdCBkb2Mgb2YgcmVzLmpzb24uZG9jdW1lbnRzIHx8IFtdKSB7CiAgICAgIGNvbnN0IGMgPSBwYXJzZURvYyhkb2MpOwogICAgICBpZiAoYy51c2VybmFtZSAmJiBjLnZlcmlmaWNhdGlvblN0YXR1cyA9PT0gImFwcHJvdmVkIiAmJiBjLmlzUHVibGljKSB7CiAgICAgICAgY3JlYXRvcnMucHVzaChjKTsKICAgICAgfQogICAgfQogICAgcGFnZVRva2VuID0gcmVzLmpzb24ubmV4dFBhZ2VUb2tlbiB8fCAiIjsKICAgIGlmICghcGFnZVRva2VuKSBicmVhazsKICB9CiAgcmV0dXJuIHsgY3JlYXRvcnMsIG9rOiB0cnVlIH07Cn0KCi8vIC0tLS0gWCBtaXJyb3JzIChzYW1lIG9yZGVyIGFzIHRoZSBYIHByb2ZpbGUgdHJhY2tlciBza2lsbCkgLS0tLQpmdW5jdGlvbiBwYXJzZVZ4UHJvZmlsZShkLCBoYW5kbGUpIHsKICBpZiAoIWQgfHwgdHlwZW9mIGQuZm9sbG93ZXJzX2NvdW50ICE9PSAibnVtYmVyIikgcmV0dXJuIG51bGw7CiAgcmV0dXJuIHsgdXNlcm5hbWU6IChkLnNjcmVlbl9uYW1lIHx8IGhhbmRsZSkudG9Mb3dlckNhc2UoKSwgZm9sbG93ZXJzOiBkLmZvbGxvd2Vyc19jb3VudCB9Owp9CgpmdW5jdGlvbiBwYXJzZUZ4UHJvZmlsZShkLCBoYW5kbGUpIHsKICBjb25zdCB1ID0gZCAmJiBkLnVzZXI7CiAgaWYgKCF1IHx8IHR5cGVvZiB1LmZvbGxvd2VycyAhPT0gIm51bWJlciIpIHJldHVybiBudWxsOwogIHJldHVybiB7IHVzZXJuYW1lOiAodS5zY3JlZW5fbmFtZSB8fCBoYW5kbGUpLnRvTG93ZXJDYXNlKCksIGZvbGxvd2VyczogdS5mb2xsb3dlcnMgfTsKfQoKYXN5bmMgZnVuY3Rpb24gZmV0Y2hQcm9maWxlKGhhbmRsZSkgewogIGNvbnN0IHZ4ID0gYXdhaXQgZmV0Y2hXaXRoUmV0cnkoYGh0dHBzOi8vYXBpLnZ4dHdpdHRlci5jb20vJHtlbmNvZGVVUklDb21wb25lbnQoaGFuZGxlKX1gKTsKICBpZiAodngub2spIHsKICAgIGNvbnN0IHAgPSBwYXJzZVZ4UHJvZmlsZSh2eC5qc29uLCBoYW5kbGUpOwogICAgaWYgKHApIHJldHVybiB7IHByb2ZpbGU6IHAsIHNvdXJjZTogIlZ4VHdpdHRlciIgfTsKICB9CiAgYXdhaXQgc2xlZXAoMjAwMCk7CiAgY29uc3QgZnggPSBhd2FpdCBmZXRjaFdpdGhSZXRyeShgaHR0cHM6Ly9hcGkuZnh0d2l0dGVyLmNvbS8yL3Byb2ZpbGUvJHtlbmNvZGVVUklDb21wb25lbnQoaGFuZGxlKX1gKTsKICBpZiAoZngub2spIHsKICAgIGNvbnN0IHAgPSBwYXJzZUZ4UHJvZmlsZShmeC5qc29uLCBoYW5kbGUpOwogICAgaWYgKHApIHJldHVybiB7IHByb2ZpbGU6IHAsIHNvdXJjZTogIkZ4VHdpdHRlciB2MiIgfTsKICB9CiAgcmV0dXJuIHsgcHJvZmlsZTogbnVsbCwgc291cmNlOiBudWxsIH07Cn0KCmZ1bmN0aW9uIHBhcnNlRnhTdGF0dXNlcyhkLCBoYW5kbGUpIHsKICBpZiAoIWQgfHwgIUFycmF5LmlzQXJyYXkoZC5yZXN1bHRzKSkgcmV0dXJuIG51bGw7CiAgY29uc3Qgc2VlbiA9IG5ldyBTZXQoKTsKICBjb25zdCBvd24gPSBbXTsKICBmb3IgKGNvbnN0IHIgb2YgZC5yZXN1bHRzKSB7CiAgICBpZiAoIXIgfHwgIXIuYXV0aG9yIHx8IFN0cmluZyhyLmF1dGhvci5zY3JlZW5fbmFtZSB8fCAiIikudG9Mb3dlckNhc2UoKSAhPT0gaGFuZGxlLnRvTG93ZXJDYXNlKCkpIGNvbnRpbnVlOwogICAgaWYgKHNlZW4uaGFzKFN0cmluZyhyLmlkKSkpIGNvbnRpbnVlOwogICAgc2Vlbi5hZGQoU3RyaW5nKHIuaWQpKTsKICAgIG93bi5wdXNoKHIpOwogIH0KICByZXR1cm4gb3duLm1hcCgocikgPT4gKHsKICAgIGNyZWF0ZWRUaW1lc3RhbXA6IHIuY3JlYXRlZF90aW1lc3RhbXAgfHwgMCwKICAgIHZpZXdzOiB0eXBlb2Ygci52aWV3cyA9PT0gIm51bWJlciIgPyByLnZpZXdzIDogbnVsbCwKICAgIGxpa2VzOiByLmxpa2VzID8/IG51bGwsCiAgICByZXBsaWVzOiByLnJlcGxpZXMgPz8gbnVsbCwKICAgIHJlcG9zdHM6IHIucmVwb3N0cyA/PyBudWxsLAogIH0pKTsKfQoKZnVuY3Rpb24gcGFyc2VTeW5kaWNhdGlvbihodG1sKSB7CiAgY29uc3QgbSA9IGh0bWwubWF0Y2goLzxzY3JpcHQgaWQ9Il9fTkVYVF9EQVRBX18iIHR5cGU9ImFwcGxpY2F0aW9uXC9qc29uIj4oLio/KTxcL3NjcmlwdD4vcyk7CiAgaWYgKCFtKSByZXR1cm4gbnVsbDsKICBsZXQgZGF0YTsKICB0cnkgewogICAgZGF0YSA9IEpTT04ucGFyc2UobVsxXSk7CiAgfSBjYXRjaCB7CiAgICByZXR1cm4gbnVsbDsKICB9CiAgY29uc3QgZW50cmllcyA9IGRhdGE/LnByb3BzPy5wYWdlUHJvcHM/LnRpbWVsaW5lPy5lbnRyaWVzIHx8IFtdOwogIGNvbnN0IHBvc3RzID0gW107CiAgY29uc3Qgc2VlbiA9IG5ldyBTZXQoKTsKICBmb3IgKGNvbnN0IGUgb2YgZW50cmllcykgewogICAgY29uc3QgdCA9IGU/LmNvbnRlbnQ/LnR3ZWV0OwogICAgaWYgKCF0IHx8ICF0LmlkX3N0ciB8fCBzZWVuLmhhcyhTdHJpbmcodC5pZF9zdHIpKSkgY29udGludWU7CiAgICBzZWVuLmFkZChTdHJpbmcodC5pZF9zdHIpKTsKICAgIGNvbnN0IGNyZWF0ZWQgPSBEYXRlLnBhcnNlKHQuY3JlYXRlZF9hdCk7CiAgICBpZiAoIU51bWJlci5pc0Zpbml0ZShjcmVhdGVkKSkgY29udGludWU7CiAgICBwb3N0cy5wdXNoKHsKICAgICAgY3JlYXRlZFRpbWVzdGFtcDogTWF0aC5mbG9vcihjcmVhdGVkIC8gMTAwMCksCiAgICAgIHZpZXdzOiB0eXBlb2YgdC52aWV3X2NvdW50ID09PSAibnVtYmVyIiA/IHQudmlld19jb3VudCA6IG51bGwsCiAgICAgIGxpa2VzOiB0LmZhdm9yaXRlX2NvdW50ID8/IG51bGwsCiAgICAgIHJlcGxpZXM6IHQucmVwbHlfY291bnQgPz8gbnVsbCwKICAgICAgcmVwb3N0czogdC5yZXR3ZWV0X2NvdW50ID8/IG51bGwsCiAgICB9KTsKICB9CiAgcmV0dXJuIHBvc3RzOwp9Cgphc3luYyBmdW5jdGlvbiBmZXRjaFBvc3RzKGhhbmRsZSkgewogIGNvbnN0IGZ4ID0gYXdhaXQgZmV0Y2hXaXRoUmV0cnkoCiAgICBgaHR0cHM6Ly9hcGkuZnh0d2l0dGVyLmNvbS8yL3Byb2ZpbGUvJHtlbmNvZGVVUklDb21wb25lbnQoaGFuZGxlKX0vc3RhdHVzZXNgLAogICAgMywKICAgIDEwMDAwCiAgKTsKICBpZiAoZngub2spIHsKICAgIGNvbnN0IHBvc3RzID0gcGFyc2VGeFN0YXR1c2VzKGZ4Lmpzb24sIGhhbmRsZSk7CiAgICBpZiAocG9zdHMpIHJldHVybiB7IHBvc3RzLCBzb3VyY2U6ICJGeFR3aXR0ZXIgdjIgc3RhdHVzZXMiIH07CiAgfQogIGF3YWl0IHNsZWVwKDUwMDApOwogIGZvciAoY29uc3QgaG9zdCBvZiBbInN5bmRpY2F0aW9uLnR3aXR0ZXIuY29tIiwgInN5bmRpY2F0aW9uLnguY29tIl0pIHsKICAgIGNvbnN0IHVybCA9IGBodHRwczovLyR7aG9zdH0vc3J2L3RpbWVsaW5lLXByb2ZpbGUvc2NyZWVuLW5hbWUvJHtlbmNvZGVVUklDb21wb25lbnQoaGFuZGxlKX1gOwogICAgY29uc3QgY3RybCA9IG5ldyBBYm9ydENvbnRyb2xsZXIoKTsKICAgIGNvbnN0IHQgPSBzZXRUaW1lb3V0KCgpID0+IGN0cmwuYWJvcnQoKSwgMjUwMDApOwogICAgdHJ5IHsKICAgICAgY29uc3QgcmVzID0gYXdhaXQgZmV0Y2godXJsLCB7IGhlYWRlcnM6IHsgLi4uVUEsIEFjY2VwdDogInRleHQvaHRtbCIgfSwgc2lnbmFsOiBjdHJsLnNpZ25hbCB9KTsKICAgICAgY29uc3QgaHRtbCA9IGF3YWl0IHJlcy50ZXh0KCk7CiAgICAgIGlmIChyZXMub2spIHsKICAgICAgICBjb25zdCBwb3N0cyA9IHBhcnNlU3luZGljYXRpb24oaHRtbCk7CiAgICAgICAgaWYgKHBvc3RzICYmIHBvc3RzLmxlbmd0aCA+IDApIHJldHVybiB7IHBvc3RzLCBzb3VyY2U6IGBYIHN5bmRpY2F0aW9uICgke2hvc3R9KWAgfTsKICAgICAgfSBlbHNlIHsKICAgICAgICBhd2FpdCBzbGVlcCg2MDAwMCk7CiAgICAgIH0KICAgIH0gY2F0Y2ggewogICAgICAvLyBUcnkgdGhlIG5leHQgaG9zdC4KICAgIH0gZmluYWxseSB7CiAgICAgIGNsZWFyVGltZW91dCh0KTsKICAgIH0KICAgIGF3YWl0IHNsZWVwKDUwMDApOwogIH0KICByZXR1cm4geyBwb3N0czogbnVsbCwgc291cmNlOiBudWxsIH07Cn0KCmZ1bmN0aW9uIHRvdGFsczdkKHBvc3RzLCBub3dNcykgewogIGNvbnN0IGluV2luZG93ID0gcG9zdHMuZmlsdGVyKChwKSA9PiBub3dNcyAtIHAuY3JlYXRlZFRpbWVzdGFtcCAqIDEwMDAgPD0gV0VFS19NUyk7CiAgY29uc3Qgc3VtID0gKGtleSkgPT4KICAgIGluV2luZG93LnJlZHVjZSgoYSwgcCkgPT4gYSArICh0eXBlb2YgcFtrZXldID09PSAibnVtYmVyIiA/IHBba2V5XSA6IDApLCAwKTsKICBjb25zdCBjb3VudGVkID0gKGtleSkgPT4gaW5XaW5kb3cuZmlsdGVyKChwKSA9PiB0eXBlb2YgcFtrZXldID09PSAibnVtYmVyIikubGVuZ3RoOwogIHJldHVybiB7CiAgICBwb3N0czogaW5XaW5kb3cubGVuZ3RoLAogICAgdmlld3M6IGNvdW50ZWQoInZpZXdzIikgPyBzdW0oInZpZXdzIikgOiBudWxsLAogICAgZW5nYWdlbWVudDoKICAgICAgY291bnRlZCgibGlrZXMiKSArIGNvdW50ZWQoInJlcGxpZXMiKSArIGNvdW50ZWQoInJlcG9zdHMiKSA+IDAKICAgICAgICA/IHN1bSgibGlrZXMiKSArIHN1bSgicmVwbGllcyIpICsgc3VtKCJyZXBvc3RzIikKICAgICAgICA6IG51bGwsCiAgfTsKfQoKYXN5bmMgZnVuY3Rpb24gbWFpbigpIHsKICBjb25zdCBhcmdzID0gcHJvY2Vzcy5hcmd2LnNsaWNlKDIpOwogIGNvbnN0IGhhbmRsZXNBcmcgPSBhcmdzLmZpbmQoKGEpID0+IGEuc3RhcnRzV2l0aCgiLS1oYW5kbGVzPSIpKTsKICBjb25zdCBub3dJc28gPSBuZXcgRGF0ZSgpLnRvSVNPU3RyaW5nKCk7CiAgY29uc3Qgbm93TXMgPSBEYXRlLm5vdygpOwoKICAvLyBMb2FkIHRoZSBwcmV2aW91cyBzbmFwc2hvdCBmaXJzdDogYSBmYWlsZWQgRmlyZXN0b3JlIHJlYWQgZmFsbHMgYmFjawogIC8vIHRvIGl0cyBoYW5kbGVzIGluc3RlYWQgb2Ygd2lwaW5nIHRoZSBmaWxlLCBhbmQgYSBmYWlsZWQgWCBmZXRjaCBrZWVwcwogIC8vIGl0cyBsYXN0LWdvb2QgbnVtYmVycy4KICBsZXQgcHJldmlvdXMgPSB7IGNyZWF0b3JzOiBbXSB9OwogIGlmIChleGlzdHNTeW5jKE9VVF9QQVRIKSkgewogICAgdHJ5IHsKICAgICAgcHJldmlvdXMgPSBKU09OLnBhcnNlKGF3YWl0IHJlYWRGaWxlKE9VVF9QQVRILCAidXRmOCIpKTsKICAgIH0gY2F0Y2ggewogICAgICBwcmV2aW91cyA9IHsgY3JlYXRvcnM6IFtdIH07CiAgICB9CiAgfQogIGNvbnN0IHByZXZCeU5hbWUgPSBuZXcgTWFwKAogICAgKHByZXZpb3VzLmNyZWF0b3JzIHx8IFtdKS5tYXAoKGMpID0+IFtTdHJpbmcoYy51c2VybmFtZSB8fCAiIikudG9Mb3dlckNhc2UoKSwgY10pCiAgKTsKCiAgbGV0IGNyZWF0b3JzOwogIGlmIChoYW5kbGVzQXJnKSB7CiAgICBjcmVhdG9ycyA9IGhhbmRsZXNBcmcKICAgICAgLnNsaWNlKCItLWhhbmRsZXM9Ii5sZW5ndGgpCiAgICAgIC5zcGxpdCgiLCIpCiAgICAgIC5tYXAoKGgpID0+IGgudHJpbSgpLnRvTG93ZXJDYXNlKCkpCiAgICAgIC5maWx0ZXIoQm9vbGVhbikKICAgICAgLm1hcCgodXNlcm5hbWUpID0+ICh7IHVzZXJuYW1lLCBkaXNwbGF5TmFtZTogdXNlcm5hbWUsIHJldmlld2VkQXVkaWVuY2VTaXplOiBudWxsIH0pKTsKICAgIGNvbnNvbGUubG9nKGBUZXN0IG1vZGU6IHRyYWNraW5nICR7Y3JlYXRvcnMubGVuZ3RofSBoYW5kbGUocyk6ICR7Y3JlYXRvcnMubWFwKChjKSA9PiBjLnVzZXJuYW1lKS5qb2luKCIsICIpfWApOwogIH0gZWxzZSB7CiAgICBjb25zdCByZWFkID0gYXdhaXQgZmV0Y2hBcHByb3ZlZENyZWF0b3JzKCk7CiAgICBpZiAocmVhZC5vaykgewogICAgICBjcmVhdG9ycyA9IHJlYWQuY3JlYXRvcnM7CiAgICAgIGNvbnNvbGUubG9nKGBBcHByb3ZlZCBwdWJsaWMgY3JlYXRvcnMgaW4gRmlyZXN0b3JlOiAke2NyZWF0b3JzLmxlbmd0aH1gKTsKICAgIH0gZWxzZSB7CiAgICAgIC8vIEZpcmVzdG9yZSByZWFkIGZhaWxlZDoga2VlcCB0cmFja2luZyB0aGUgcHJldmlvdXMgc25hcHNob3QncwogICAgICAvLyBoYW5kbGVzIGluc3RlYWQgb2Ygd2lwaW5nIHRoZSBmaWxlLgogICAgICBjb25zdCBwcmV2SGFuZGxlcyA9IChwcmV2aW91cy5jcmVhdG9ycyB8fCBbXSkKICAgICAgICAubWFwKChjKSA9PiBTdHJpbmcoYy51c2VybmFtZSB8fCAiIikudG9Mb3dlckNhc2UoKSkKICAgICAgICAuZmlsdGVyKEJvb2xlYW4pOwogICAgICBjcmVhdG9ycyA9IHByZXZIYW5kbGVzLm1hcCgodXNlcm5hbWUpID0+ICh7CiAgICAgICAgdXNlcm5hbWUsCiAgICAgICAgZGlzcGxheU5hbWU6IHVzZXJuYW1lLAogICAgICAgIHJldmlld2VkQXVkaWVuY2VTaXplOiBudWxsLAogICAgICB9KSk7CiAgICAgIGNvbnNvbGUubG9nKAogICAgICAgIGBGaXJlc3RvcmUgcHJvZmlsZXMgcmVhZCBmYWlsZWQ7IGZhbGxpbmcgYmFjayB0byAke2NyZWF0b3JzLmxlbmd0aH0gaGFuZGxlKHMpIGZyb20gdGhlIHByZXZpb3VzIHNuYXBzaG90LmAKICAgICAgKTsKICAgIH0KICB9CgoKICBjb25zdCByZXN1bHRzID0gW107CiAgZm9yIChjb25zdCBjcmVhdG9yIG9mIGNyZWF0b3JzKSB7CiAgICBjb25zdCBrZXkgPSBjcmVhdG9yLnVzZXJuYW1lLnRvTG93ZXJDYXNlKCk7CiAgICBjb25zdCBwcmV2ID0gcHJldkJ5TmFtZS5nZXQoa2V5KSB8fCBudWxsOwogICAgY29uc3QgZW50cnkgPSB7CiAgICAgIHVzZXJuYW1lOiBrZXksCiAgICAgIGRpc3BsYXlOYW1lOiBjcmVhdG9yLmRpc3BsYXlOYW1lIHx8IHByZXY/LmRpc3BsYXlOYW1lIHx8IGtleSwKICAgICAgZm9sbG93ZXJzOiBudWxsLAogICAgICB2aWV3czdkOiBudWxsLAogICAgICBlbmdhZ2VtZW50N2Q6IG51bGwsCiAgICAgIGZldGNoZWRBdDogbm93SXNvLAogICAgICBzb3VyY2U6IG51bGwsCiAgICB9OwoKICAgIGNvbnN0IHByb2YgPSBhd2FpdCBmZXRjaFByb2ZpbGUoa2V5KTsKICAgIGlmIChwcm9mLnByb2ZpbGUpIHsKICAgICAgZW50cnkuZm9sbG93ZXJzID0gcHJvZi5wcm9maWxlLmZvbGxvd2VyczsKICAgICAgZW50cnkuc291cmNlID0gcHJvZi5zb3VyY2U7CiAgICB9IGVsc2UgaWYgKHByZXYgJiYgdHlwZW9mIHByZXYuZm9sbG93ZXJzID09PSAibnVtYmVyIikgewogICAgICBlbnRyeS5mb2xsb3dlcnMgPSBwcmV2LmZvbGxvd2VyczsgLy8gbGFzdCBnb29kLCBuZXZlciBpbnZlbnQKICAgICAgZW50cnkuc291cmNlID0gcHJldi5zb3VyY2UgfHwgImxhc3QgZ29vZCI7CiAgICB9CgogICAgY29uc3QgcG9zdHNSZXMgPSBhd2FpdCBmZXRjaFBvc3RzKGtleSk7CiAgICBpZiAocG9zdHNSZXMucG9zdHMgJiYgcG9zdHNSZXMucG9zdHMubGVuZ3RoID4gMCkgewogICAgICBjb25zdCB0ID0gdG90YWxzN2QocG9zdHNSZXMucG9zdHMsIG5vd01zKTsKICAgICAgZW50cnkudmlld3M3ZCA9IHQudmlld3M7CiAgICAgIGVudHJ5LmVuZ2FnZW1lbnQ3ZCA9IHQuZW5nYWdlbWVudDsKICAgIH0gZWxzZSBpZiAocHJldikgewogICAgICBlbnRyeS52aWV3czdkID0gdHlwZW9mIHByZXYudmlld3M3ZCA9PT0gIm51bWJlciIgPyBwcmV2LnZpZXdzN2QgOiBudWxsOwogICAgICBlbnRyeS5lbmdhZ2VtZW50N2QgPSB0eXBlb2YgcHJldi5lbmdhZ2VtZW50N2QgPT09ICJudW1iZXIiID8gcHJldi5lbmdhZ2VtZW50N2QgOiBudWxsOwogICAgfQoKICAgIHJlc3VsdHMucHVzaChlbnRyeSk7CiAgICBjb25zb2xlLmxvZygKICAgICAgYCR7a2V5fTogZm9sbG93ZXJzPSR7ZW50cnkuZm9sbG93ZXJzID8/ICI/In0gdmlld3M3ZD0ke2VudHJ5LnZpZXdzN2QgPz8gIj8ifSBlbmdhZ2VtZW50N2Q9JHtlbnRyeS5lbmdhZ2VtZW50N2QgPz8gIj8ifSAoJHtlbnRyeS5zb3VyY2UgfHwgIm5vIHNvdXJjZSJ9KWAKICAgICk7CiAgICBhd2FpdCBzbGVlcCg0MDAwKTsgLy8gc3BhY2UgcmVxdWVzdHMgb3V0OyBidXJzdHMgdHJpZ2dlciByYXRlIGxpbWl0cwogIH0KCiAgY29uc3Qgd2l0aEZvbGxvd2VycyA9IHJlc3VsdHMuZmlsdGVyKChyKSA9PiB0eXBlb2Ygci5mb2xsb3dlcnMgPT09ICJudW1iZXIiKTsKICBjb25zdCB3aXRoVmlld3MgPSByZXN1bHRzLmZpbHRlcigocikgPT4gdHlwZW9mIHIudmlld3M3ZCA9PT0gIm51bWJlciIpOwogIGNvbnN0IHdpdGhFbmdhZ2VtZW50ID0gcmVzdWx0cy5maWx0ZXIoKHIpID0+IHR5cGVvZiByLmVuZ2FnZW1lbnQ3ZCA9PT0gIm51bWJlciIpOwogIGNvbnN0IHRvdGFscyA9IHsKICAgIHRvdGFsRm9sbG93ZXJzOiB3aXRoRm9sbG93ZXJzLmxlbmd0aAogICAgICA/IHdpdGhGb2xsb3dlcnMucmVkdWNlKChhLCByKSA9PiBhICsgci5mb2xsb3dlcnMsIDApCiAgICAgIDogbnVsbCwKICAgIHdlZWtseVZpZXdzOiB3aXRoVmlld3MubGVuZ3RoID8gd2l0aFZpZXdzLnJlZHVjZSgoYSwgcikgPT4gYSArIHIudmlld3M3ZCwgMCkgOiBudWxsLAogICAgYXZnV2Vla2x5RW5nYWdlbWVudDogd2l0aEVuZ2FnZW1lbnQubGVuZ3RoCiAgICAgID8gTWF0aC5yb3VuZCgKICAgICAgICAgIHdpdGhFbmdhZ2VtZW50LnJlZHVjZSgoYSwgcikgPT4gYSArIHIuZW5nYWdlbWVudDdkLCAwKSAvIHdpdGhFbmdhZ2VtZW50Lmxlbmd0aAogICAgICAgICkKICAgICAgOiBudWxsLAogIH07CgogIGNvbnN0IG91dCA9IHsKICAgIHVwZGF0ZWRBdDogbm93SXNvLAogICAgc291cmNlOiAieC10cmFja2VkIiwKICAgIG5vdGU6ICJGcmVlIHB1YmxpYyBYIHNvdXJjZXMgb25seS4gTWlzc2luZyB2YWx1ZXMgYXJlIG51bGwsIG5ldmVyIHplcm8tZmlsbGVkLiIsCiAgICB0b3RhbHMsCiAgICBjcmVhdG9yczogcmVzdWx0cywKICB9OwogIGF3YWl0IG1rZGlyKG5ldyBVUkwoIi4uL3B1YmxpYyIsIGltcG9ydC5tZXRhLnVybCkucGF0aG5hbWUsIHsgcmVjdXJzaXZlOiB0cnVlIH0pOwogIGF3YWl0IHdyaXRlRmlsZShPVVRfUEFUSCwgSlNPTi5zdHJpbmdpZnkob3V0LCBudWxsLCAyKSArICJcbiIsICJ1dGY4Iik7CiAgY29uc29sZS5sb2coYFdyb3RlICR7T1VUX1BBVEh9YCk7CiAgY29uc29sZS5sb2coYFRvdGFsczogJHtKU09OLnN0cmluZ2lmeSh0b3RhbHMpfWApOwp9CgptYWluKCkuY2F0Y2goKGVycikgPT4gewogIGNvbnNvbGUuZXJyb3IoZXJyKTsKICBwcm9jZXNzLmV4aXQoMSk7Cn0pOwo=
+// BUILDERS — daily X stats sync for verified creators.
+// Usage: node scripts/sync-creator-stats.mjs [--handles a,b]
+//   --handles overrides the Firestore creator list (test only).
+// Reads every approved, public creator profile from Firestore through the
+// public REST API (same project the site uses), fetches each creator's X
+// followers + last-7-days views/engagement from the same free public
+// mirrors as the X profile tracker (VxTwitter, then FxTwitter v2, with
+// syndication as a post fallback), and writes public/creator-stats.json.
+// The site reads that file for the Verified Creators spotlight stats.
+// Never invents a number: a failed fetch keeps the last good value for
+// that creator, and a metric with no real data at all stays null.
+// Run by .github/workflows/creator-stats.yml every 24 hours.
+
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+
+// Firebase web config is client-public by design and already lives in the
+// repo (firebase-applet-config.json); the script reads it instead of
+// duplicating the key here.
+const FIREBASE_CONFIG = JSON.parse(
+  await readFile(new URL("../firebase-applet-config.json", import.meta.url), "utf8")
+);
+const PROJECT_ID = FIREBASE_CONFIG.projectId;
+const DATABASE_ID = FIREBASE_CONFIG.firestoreDatabaseId;
+const API_KEY = FIREBASE_CONFIG.apiKey;
+const OUT_PATH = new URL("../public/creator-stats.json", import.meta.url).pathname;
+const UA = { "User-Agent": "builders-creator-stats/1.0 (free public tracker)" };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+
+async function fetchJson(url, timeoutMs = 25000, headers = UA) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers, signal: ctrl.signal });
+    const text = await res.text();
+    if (!res.ok) return { ok: false, status: res.status };
+    try {
+      return { ok: true, status: res.status, json: JSON.parse(text) };
+    } catch {
+      return { ok: false, status: res.status };
+    }
+  } catch {
+    return { ok: false, status: 0 };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function fetchWithRetry(url, tries = 2, pauseMs = 3000) {
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    last = await fetchJson(url);
+    if (last.ok) return last;
+    if (i < tries - 1) await sleep(pauseMs);
+  }
+  return last;
+}
+
+// ---- Firestore: approved, public creator profiles (public read) ----
+function parseDoc(doc) {
+  const f = doc.fields || {};
+  const str = (k) => (f[k] && typeof f[k].stringValue === "string" ? f[k].stringValue : "");
+  const bool = (k) => f[k] && f[k].booleanValue === true;
+  const num = (k) => (f[k] && f[k].integerValue !== undefined ? Number(f[k].integerValue) : null);
+  return {
+    uid: str("uid"),
+    username: str("username").toLowerCase(),
+    displayName: str("displayName"),
+    verificationStatus: str("verificationStatus"),
+    isPublic: bool("isPublic"),
+    reviewedAudienceSize: num("reviewedAudienceSize"),
+  };
+}
+
+async function fetchApprovedCreators() {
+  const creators = [];
+  let pageToken = "";
+  for (let page = 0; page < 5; page++) {
+    const url =
+      `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/profiles` +
+      `?pageSize=100&key=${API_KEY}` +
+      (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "");
+    const res = await fetchJson(url);
+    if (!res.ok) {
+      // Network/API failure (not "no creators"): signal failure so the
+      // caller can fall back to the previous snapshot's handles instead
+      // of wiping the file with an empty list.
+      return { creators: null, ok: false };
+    }
+    for (const doc of res.json.documents || []) {
+      const c = parseDoc(doc);
+      if (c.username && c.verificationStatus === "approved" && c.isPublic) {
+        creators.push(c);
+      }
+    }
+    pageToken = res.json.nextPageToken || "";
+    if (!pageToken) break;
+  }
+  return { creators, ok: true };
+}
+
+// ---- X mirrors (same order as the X profile tracker skill) ----
+function parseVxProfile(d, handle) {
+  if (!d || typeof d.followers_count !== "number") return null;
+  return { username: (d.screen_name || handle).toLowerCase(), followers: d.followers_count };
+}
+
+function parseFxProfile(d, handle) {
+  const u = d && d.user;
+  if (!u || typeof u.followers !== "number") return null;
+  return { username: (u.screen_name || handle).toLowerCase(), followers: u.followers };
+}
+
+async function fetchProfile(handle) {
+  const vx = await fetchWithRetry(`https://api.vxtwitter.com/${encodeURIComponent(handle)}`);
+  if (vx.ok) {
+    const p = parseVxProfile(vx.json, handle);
+    if (p) return { profile: p, source: "VxTwitter" };
+  }
+  await sleep(2000);
+  const fx = await fetchWithRetry(`https://api.fxtwitter.com/2/profile/${encodeURIComponent(handle)}`);
+  if (fx.ok) {
+    const p = parseFxProfile(fx.json, handle);
+    if (p) return { profile: p, source: "FxTwitter v2" };
+  }
+  return { profile: null, source: null };
+}
+
+function parseFxStatuses(d, handle) {
+  if (!d || !Array.isArray(d.results)) return null;
+  const seen = new Set();
+  const own = [];
+  for (const r of d.results) {
+    if (!r || !r.author || String(r.author.screen_name || "").toLowerCase() !== handle.toLowerCase()) continue;
+    if (seen.has(String(r.id))) continue;
+    seen.add(String(r.id));
+    own.push(r);
+  }
+  return own.map((r) => ({
+    createdTimestamp: r.created_timestamp || 0,
+    views: typeof r.views === "number" ? r.views : null,
+    likes: r.likes ?? null,
+    replies: r.replies ?? null,
+    reposts: r.reposts ?? null,
+  }));
+}
+
+function parseSyndication(html) {
+  const m = html.match(/<script id="__NEXT_DATA__" type="application\/json">(.*?)<\/script>/s);
+  if (!m) return null;
+  let data;
+  try {
+    data = JSON.parse(m[1]);
+  } catch {
+    return null;
+  }
+  const entries = data?.props?.pageProps?.timeline?.entries || [];
+  const posts = [];
+  const seen = new Set();
+  for (const e of entries) {
+    const t = e?.content?.tweet;
+    if (!t || !t.id_str || seen.has(String(t.id_str))) continue;
+    seen.add(String(t.id_str));
+    const created = Date.parse(t.created_at);
+    if (!Number.isFinite(created)) continue;
+    posts.push({
+      createdTimestamp: Math.floor(created / 1000),
+      views: typeof t.view_count === "number" ? t.view_count : null,
+      likes: t.favorite_count ?? null,
+      replies: t.reply_count ?? null,
+      reposts: t.retweet_count ?? null,
+    });
+  }
+  return posts;
+}
+
+async function fetchPosts(handle) {
+  const fx = await fetchWithRetry(
+    `https://api.fxtwitter.com/2/profile/${encodeURIComponent(handle)}/statuses`,
+    3,
+    10000
+  );
+  if (fx.ok) {
+    const posts = parseFxStatuses(fx.json, handle);
+    if (posts) return { posts, source: "FxTwitter v2 statuses" };
+  }
+  await sleep(5000);
+  for (const host of ["syndication.twitter.com", "syndication.x.com"]) {
+    const url = `https://${host}/srv/timeline-profile/screen-name/${encodeURIComponent(handle)}`;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const res = await fetch(url, { headers: { ...UA, Accept: "text/html" }, signal: ctrl.signal });
+      const html = await res.text();
+      if (res.ok) {
+        const posts = parseSyndication(html);
+        if (posts && posts.length > 0) return { posts, source: `X syndication (${host})` };
+      } else {
+        await sleep(60000);
+      }
+    } catch {
+      // Try the next host.
+    } finally {
+      clearTimeout(t);
+    }
+    await sleep(5000);
+  }
+  return { posts: null, source: null };
+}
+
+function totals7d(posts, nowMs) {
+  const inWindow = posts.filter((p) => nowMs - p.createdTimestamp * 1000 <= WEEK_MS);
+  const sum = (key) =>
+    inWindow.reduce((a, p) => a + (typeof p[key] === "number" ? p[key] : 0), 0);
+  const counted = (key) => inWindow.filter((p) => typeof p[key] === "number").length;
+  return {
+    posts: inWindow.length,
+    views: counted("views") ? sum("views") : null,
+    engagement:
+      counted("likes") + counted("replies") + counted("reposts") > 0
+        ? sum("likes") + sum("replies") + sum("reposts")
+        : null,
+  };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const handlesArg = args.find((a) => a.startsWith("--handles="));
+  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+
+  // Load the previous snapshot first: a failed Firestore read falls back
+  // to its handles instead of wiping the file, and a failed X fetch keeps
+  // its last-good numbers.
+  let previous = { creators: [] };
+  if (existsSync(OUT_PATH)) {
+    try {
+      previous = JSON.parse(await readFile(OUT_PATH, "utf8"));
+    } catch {
+      previous = { creators: [] };
+    }
+  }
+  const prevByName = new Map(
+    (previous.creators || []).map((c) => [String(c.username || "").toLowerCase(), c])
+  );
+
+  let creators;
+  if (handlesArg) {
+    creators = handlesArg
+      .slice("--handles=".length)
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean)
+      .map((username) => ({ username, displayName: username, reviewedAudienceSize: null }));
+    console.log(`Test mode: tracking ${creators.length} handle(s): ${creators.map((c) => c.username).join(", ")}`);
+  } else {
+    const read = await fetchApprovedCreators();
+    if (read.ok) {
+      creators = read.creators;
+      console.log(`Approved public creators in Firestore: ${creators.length}`);
+    } else {
+      // Firestore read failed: keep tracking the previous snapshot's
+      // handles instead of wiping the file.
+      const prevHandles = (previous.creators || [])
+        .map((c) => String(c.username || "").toLowerCase())
+        .filter(Boolean);
+      creators = prevHandles.map((username) => ({
+        username,
+        displayName: username,
+        reviewedAudienceSize: null,
+      }));
+      console.log(
+        `Firestore profiles read failed; falling back to ${creators.length} handle(s) from the previous snapshot.`
+      );
+    }
+  }
+
+
+  const results = [];
+  for (const creator of creators) {
+    const key = creator.username.toLowerCase();
+    const prev = prevByName.get(key) || null;
+    const entry = {
+      username: key,
+      displayName: creator.displayName || prev?.displayName || key,
+      followers: null,
+      views7d: null,
+      engagement7d: null,
+      fetchedAt: nowIso,
+      source: null,
+    };
+
+    const prof = await fetchProfile(key);
+    if (prof.profile) {
+      entry.followers = prof.profile.followers;
+      entry.source = prof.source;
+    } else if (prev && typeof prev.followers === "number") {
+      entry.followers = prev.followers; // last good, never invent
+      entry.source = prev.source || "last good";
+    }
+
+    const postsRes = await fetchPosts(key);
+    if (postsRes.posts && postsRes.posts.length > 0) {
+      const t = totals7d(postsRes.posts, nowMs);
+      entry.views7d = t.views;
+      entry.engagement7d = t.engagement;
+    } else if (prev) {
+      entry.views7d = typeof prev.views7d === "number" ? prev.views7d : null;
+      entry.engagement7d = typeof prev.engagement7d === "number" ? prev.engagement7d : null;
+    }
+
+    results.push(entry);
+    console.log(
+      `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} (${entry.source || "no source"})`
+    );
+    await sleep(4000); // space requests out; bursts trigger rate limits
+  }
+
+  const withFollowers = results.filter((r) => typeof r.followers === "number");
+  const withViews = results.filter((r) => typeof r.views7d === "number");
+  const withEngagement = results.filter((r) => typeof r.engagement7d === "number");
+  const totals = {
+    totalFollowers: withFollowers.length
+      ? withFollowers.reduce((a, r) => a + r.followers, 0)
+      : null,
+    weeklyViews: withViews.length ? withViews.reduce((a, r) => a + r.views7d, 0) : null,
+    avgWeeklyEngagement: withEngagement.length
+      ? Math.round(
+          withEngagement.reduce((a, r) => a + r.engagement7d, 0) / withEngagement.length
+        )
+      : null,
+  };
+
+  const out = {
+    updatedAt: nowIso,
+    source: "x-tracked",
+    note: "Free public X sources only. Missing values are null, never zero-filled.",
+    totals,
+    creators: results,
+  };
+  await mkdir(new URL("../public", import.meta.url).pathname, { recursive: true });
+  await writeFile(OUT_PATH, JSON.stringify(out, null, 2) + "\n", "utf8");
+  console.log(`Wrote ${OUT_PATH}`);
+  console.log(`Totals: ${JSON.stringify(totals)}`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
