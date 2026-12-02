@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import { AppRoute, Campaign, CampaignApplication, CreatorProfile } from '../types/builders';
 import {
   applyToCampaign,
@@ -7,9 +7,14 @@ import {
   fetchPublicCampaigns,
   fetchPublicProfiles,
 } from '../services/firestoreService';
+import {
+  SAMPLE_CAMPAIGNS,
+  SAMPLE_CREATORS,
+} from '../lib/demoData';
 import { formatNumberCompact } from '../lib/validation';
 import { useAuth } from '../context/AuthContext';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
+import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import {
   Button,
   FormField,
@@ -59,6 +64,18 @@ export function HomePage({
     Boolean(firebaseUser?.emailVerified) &&
     creatorProfile?.verificationStatus === 'approved';
 
+  /* Featured section shows the top 3 campaigns that are running right
+     now: live (active) campaigns first, ending soonest on top, then
+     upcoming ones fill any remaining slots. */
+  const featuredCampaigns = useMemo(() => {
+    const rank = (c: Campaign) =>
+      c.status === 'active' ? 0 : c.status === 'upcoming' ? 1 : 2;
+    return [...campaigns]
+      .sort((a, b) => rank(a) - rank(b) || a.endDate.localeCompare(b.endDate))
+      .slice(0, 3);
+  }, [campaigns]);
+
+
   useEffect(() => {
     let mounted = true;
     async function load() {
@@ -68,12 +85,17 @@ export function HomePage({
           fetchPublicProfiles({ pageSize: 12, sortBy: 'creatorScore' }),
         ]);
         if (!mounted) return;
-        setCampaigns(campRes.items);
-        setCreators(profRes.items);
+        if (campRes.items.length === 0 && profRes.items.length === 0) {
+          setCampaigns(SAMPLE_CAMPAIGNS);
+          setCreators(SAMPLE_CREATORS);
+        } else {
+          setCampaigns(campRes.items.length > 0 ? campRes.items : SAMPLE_CAMPAIGNS);
+          setCreators(profRes.items.length > 0 ? profRes.items : SAMPLE_CREATORS);
+        }
       } catch {
         if (!mounted) return;
-        setCampaigns([]);
-        setCreators([]);
+        setCampaigns(SAMPLE_CAMPAIGNS);
+        setCreators(SAMPLE_CREATORS);
       }
     }
     void load();
@@ -141,6 +163,17 @@ export function HomePage({
       return;
     }
 
+    if (camp.createdBy === 'system_seed') {
+      showToast({
+        type: 'info',
+        title: 'Showcase program preview',
+        description:
+          'Publish live campaigns from Admin Console to accept live creator applications.',
+      });
+      onSelectCampaign(camp);
+      return;
+    }
+
     setApplyingCampaign(camp);
     setApplyPitch('');
   };
@@ -193,14 +226,14 @@ export function HomePage({
   return (
     <div className="bg-[#050507]">
       {/* Hero Section — Classic Architectural Grid & Golden Orbital Horizon */}
-      <section className="relative overflow-hidden bg-[#030305]">
-        {/* Subtle Architectural Grid Backdrop with Radial Vignette */}
+      <section className="relative overflow-hidden bg-[#020203]">
+        {/* Very Faint Architectural Grid Backdrop with Radial Vignette */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(255, 255, 255, 0.016) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.016) 1px, transparent 1px)',
             backgroundSize: '72px 72px',
             maskImage:
               'radial-gradient(ellipse 85% 75% at 50% 42%, black 35%, transparent 85%)',
@@ -209,36 +242,40 @@ export function HomePage({
           }}
         />
 
-        {/* Faint CRT Scanline Texture & Subtle Architectural Glitch Tiles */}
+        {/* Subtle Glitch & Shine Box Tiles + Line Streaks */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
         >
+          {/* Architectural Grid Box Objects with Glitch + Diagonal Shine */}
+          <div className="hero-box-glitch absolute top-[18%] left-[14%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" />
           <div
-            className="absolute inset-0 opacity-40"
-            style={{
-              backgroundImage:
-                'repeating-linear-gradient(to bottom, transparent 0px, transparent 3px, rgba(250, 204, 21, 0.015) 3px, rgba(250, 204, 21, 0.015) 4px)',
-            }}
+            className="hero-box-glitch absolute top-[36%] left-[24%] w-[72px] h-[72px] bg-amber-400/[0.028] border border-amber-400/[0.08]"
+            style={{ animationDelay: '-2.2s' }}
+          />
+          <div
+            className="hero-box-glitch absolute top-[24%] right-[18%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]"
+            style={{ animationDelay: '-3.8s' }}
+          />
+          <div
+            className="hero-box-glitch absolute top-[48%] right-[26%] w-[72px] h-[72px] bg-amber-400/[0.025] border border-amber-400/[0.07]"
+            style={{ animationDelay: '-1.3s' }}
           />
 
-          <div className="absolute top-[18%] left-[14%] w-[72px] h-[72px] bg-white/[0.03] animate-tile-flicker" />
+          {/* Horizontal & Vertical Line Objects with Glitch + Subtle Shine */}
+          <div className="animate-bg-streak-a hero-line-shine absolute top-[28%] left-[10%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" />
           <div
-            className="absolute top-[36%] left-[24%] w-[72px] h-[72px] bg-amber-400/[0.04] animate-tile-flicker"
-            style={{ animationDelay: '-2.6s' }}
+            className="animate-bg-streak-b hero-line-shine absolute top-[54%] right-[12%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent"
+            style={{ animationDelay: '-1.8s' }}
           />
           <div
-            className="absolute top-[24%] right-[18%] w-[72px] h-[72px] bg-white/[0.03] animate-tile-flicker"
-            style={{ animationDelay: '-4.2s' }}
+            className="animate-line-v-glitch absolute top-[20%] left-[24%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent"
+            style={{ animationDelay: '-1.1s' }}
           />
           <div
-            className="absolute top-[48%] right-[26%] w-[72px] h-[72px] bg-amber-400/[0.035] animate-tile-flicker"
-            style={{ animationDelay: '-1.4s' }}
+            className="animate-line-v-glitch absolute top-[26%] right-[22%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent"
+            style={{ animationDelay: '-3.9s' }}
           />
-
-          {/* Subtle horizontal background glitch streaks */}
-          <div className="animate-bg-streak-a absolute top-[28%] left-[10%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/35 to-transparent" />
-          <div className="animate-bg-streak-b absolute top-[54%] right-[12%] w-40 sm:w-64 h-[2px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
         </div>
 
         {/* Main Centered Hero Content */}
@@ -378,7 +415,7 @@ export function HomePage({
               Partnership with
             </p>
             <div
-              className="creator-marquee-group mt-5 overflow-hidden"
+              className="mt-5 overflow-hidden w-full"
               style={{
                 maskImage:
                   'linear-gradient(to right, transparent, black 12%, black 88%, transparent)',
@@ -386,11 +423,16 @@ export function HomePage({
                   'linear-gradient(to right, transparent, black 12%, black 88%, transparent)',
               }}
             >
-              <div className="animate-creator-left flex w-max items-center">
-                {[...HERO_PARTNERS, ...HERO_PARTNERS].map((partner, idx) => (
+              <div className="animate-partner-marquee flex w-max items-center">
+                {[
+                  ...HERO_PARTNERS,
+                  ...HERO_PARTNERS,
+                  ...HERO_PARTNERS,
+                  ...HERO_PARTNERS,
+                ].map((partner, idx) => (
                   <span
                     key={`${partner}-${idx}`}
-                    className="px-7 sm:px-11 font-display text-base sm:text-lg font-bold tracking-[0.22em] uppercase text-white/30 hover:text-white/55 transition-colors whitespace-nowrap select-none"
+                    className="px-7 sm:px-11 font-display text-base sm:text-lg font-bold tracking-[0.22em] uppercase text-white/40 hover:text-white/70 transition-colors whitespace-nowrap select-none shrink-0"
                   >
                     {partner}
                   </span>
@@ -403,189 +445,36 @@ export function HomePage({
 
       {/* Featured Creator Programs — Overlapping Giant Typography & Frosted Liquid Glass Cards */}
       <section className="relative overflow-hidden bg-[#000000] py-16 sm:py-24">
-        <div className="max-w-[1640px] mx-auto px-4 sm:px-6 relative">
+        <div className="max-w-[1920px] mx-auto px-3 sm:px-4 relative">
 
           {/* Quiet Section Label */}
-          <p className="relative z-10 text-center text-xs sm:text-sm font-medium tracking-[0.04em] text-zinc-400 mb-3">
-            Featured Creator Programs
-          </p>
+          <div className="relative z-10 text-center">
+            <p className="text-xs sm:text-sm font-medium tracking-[0.18em] uppercase text-zinc-400">
+              Featured Creator Programs
+            </p>
+          </div>
 
-          {/* Giant Metallic Display Heading Overlapping Behind Top Glass Edge */}
+          {/* Giant Overlapping Section Title */}
           <h2
-            className="relative z-0 text-center font-display font-bold tracking-[-0.045em] leading-[0.98] select-none bg-gradient-to-b from-white via-zinc-100 to-zinc-300/90 bg-clip-text text-transparent -mb-3 sm:-mb-4 lg:-mb-6"
+            className="relative z-0 text-center font-display font-bold bg-gradient-to-b from-white via-zinc-100 to-zinc-300/90 bg-clip-text text-transparent -mb-3 sm:-mb-4 lg:-mb-6 leading-none tracking-[-0.02em]"
             style={{ fontSize: 'clamp(4.25rem, 13.5vw, 10.25rem)' }}
           >
             Programs
           </h2>
 
           {/* 3 Frosted Liquid-Glass Program Cards */}
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-            {campaigns.slice(0, 3).map((camp) => {
-              const remainingSpots = Math.max(0, camp.maxSlots - camp.filledSlots);
-              const todayStr = new Date().toISOString().slice(0, 10);
-              const deadlinePassed = camp.applicationDeadline < todayStr;
-              const existingApp = myApplications[camp.campaignId];
-              const isOpenForApply =
-                camp.status === 'active' && remainingSpots > 0 && !deadlinePassed;
-
-              const checklistRows = [
-                remainingSpots > 0
-                  ? `${remainingSpots} creator ${remainingSpots === 1 ? 'spot' : 'spots'} left`
-                  : '0 spots left (Full)',
-                camp.rewardTerms,
-                camp.status === 'active'
-                  ? 'Approved BUILDERS creators eligible'
-                  : 'Upcoming · Opening soon',
-                camp.summary,
-              ];
-
-              return (
-                <article
-                  key={camp.campaignId}
-                  className="group relative rounded-[24px] bg-[#060609]/60 backdrop-blur-2xl px-7 py-6 sm:px-8 sm:py-7 flex flex-col justify-between overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)] transition-transform duration-200 hover:-translate-y-0.5"
-                >
-                  {/* Clean Frosted Glass Edge Highlight */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[24px]"
-                    style={{
-                      padding: '1px',
-                      background:
-                        'linear-gradient(135deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.14) 100%)',
-                      WebkitMask:
-                        'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                      WebkitMaskComposite: 'xor',
-                      mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                      maskComposite: 'exclude',
-                    }}
-                  />
-
-                  {/* Subtle Top Glass Specular Sheen */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-8 top-0 h-16 bg-gradient-to-b from-white/[0.06] to-transparent blur-md"
-                  />
-
-                  <div className="relative z-10">
-                    {/* Hero Prize Pool & Campaign Name */}
-                    <div className="pt-2">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-400 mb-1.5">
-                        Total Reward Pool
-                      </p>
-                      <p className="font-display text-3xl sm:text-[38px] font-bold text-white tracking-[-0.03em] leading-none tabular-nums flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                        <span>
-                          {camp.rewardPool.toLocaleString()}
-                          <span className="text-lg sm:text-xl font-medium text-zinc-300 ml-1.5">
-                            {camp.currency}
-                          </span>
-                        </span>
-                        <span className="font-sans text-xs sm:text-[13px] font-normal text-zinc-400 tracking-normal">
-                          for {camp.maxSlots}{' '}
-                          {camp.maxSlots === 1 ? 'creator' : 'creators'}
-                        </span>
-                      </p>
-                      <h3 className="mt-2.5 text-sm font-medium text-zinc-300 line-clamp-1">
-                        {camp.title}
-                      </h3>
-                    </div>
-
-                    {/* Campaign Visual Image Slot */}
-                    <div className="relative mt-5 h-36 sm:h-40 w-full rounded-2xl overflow-hidden bg-white/[0.03] border border-white/[0.08]">
-                      <ResilientImage
-                        src={camp.bannerUrl}
-                        alt={camp.title}
-                        fallbackTitle={camp.projectName}
-                        className="w-full h-full object-cover opacity-90 group-hover:scale-[1.03] transition-transform duration-500"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060609]/70 via-transparent to-transparent"
-                      />
-                    </div>
-
-                    {/* Clean Horizontal Hairline Divider */}
-                    <div className="h-px w-full bg-white/[0.12] my-5" />
-
-                    {/* Key Program Highlights */}
-                    <ul className="space-y-3">
-                      {checklistRows.map((row, rowIdx) => (
-                        <li key={rowIdx} className="flex items-start gap-3">
-                          <span
-                            aria-hidden="true"
-                            className="w-5 h-5 rounded-full bg-white/[0.08] border border-white/[0.14] flex items-center justify-center shrink-0 mt-0.5"
-                          >
-                            <Check className="w-3 h-3 text-zinc-200 stroke-[2.25]" />
-                          </span>
-                          <span className="text-[13px] sm:text-[13.5px] text-zinc-300 leading-snug line-clamp-1">
-                            {row}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* Bottom Full-Pill CTA + Subtle End Date & Capacity */}
-                  <div className="relative z-10 mt-6 space-y-3">
-                    {existingApp ? (
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('dashboard')}
-                        className="w-full rounded-full py-3 px-5 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 bg-white/[0.1] hover:bg-white/[0.16] text-white border border-white/[0.18] transition-colors cursor-pointer"
-                      >
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                        <span className="capitalize">
-                          Applied · {existingApp.status}
-                        </span>
-                      </button>
-                    ) : !isOpenForApply ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectCampaign(camp)}
-                        className="w-full rounded-full py-3 px-5 text-xs sm:text-sm font-semibold bg-white hover:bg-zinc-200 text-zinc-950 shadow-[0_0_24px_rgba(255,255,255,0.16)] transition-colors cursor-pointer"
-                      >
-                        {camp.status === 'upcoming'
-                          ? 'Opens Soon · View Brief'
-                          : remainingSpots === 0
-                          ? 'Spots Full · View Brief'
-                          : deadlinePassed
-                          ? 'Deadline Passed'
-                          : 'View Details'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleQuickApplyClick(camp)}
-                        className="w-full rounded-full py-3 px-5 text-xs sm:text-sm font-semibold bg-white hover:bg-zinc-200 text-zinc-950 shadow-[0_0_24px_rgba(255,255,255,0.18)] transition-colors cursor-pointer"
-                      >
-                        {isApprovedCreator ? 'Apply Now' : 'Apply Program'}
-                      </button>
-                    )}
-
-                    <div className="flex items-center justify-between gap-3 pt-0.5 text-[11.5px] text-zinc-400/80">
-                      <span className="tabular-nums">Ends {camp.endDate}</span>
-                      <span className="tabular-nums">
-                        {remainingSpots > 0
-                          ? `${remainingSpots} ${remainingSpots === 1 ? 'spot' : 'spots'} left`
-                          : '0 spots left'}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onSelectCampaign(camp)}
-                      className="block w-full text-center text-[11.5px] text-zinc-500 hover:text-zinc-200 transition-colors cursor-pointer"
-                    >
-                      View full brief
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-            {campaigns.length === 0 && (
-              <p className="relative z-10 rounded-[24px] bg-[#060609]/60 backdrop-blur-2xl border border-white/[0.08] px-7 py-12 text-center text-sm text-zinc-400">
-                No campaigns yet
-              </p>
-            )}
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            {featuredCampaigns.map((camp) => (
+              <ProgramGlassCard
+                key={camp.campaignId}
+                campaign={camp}
+                existingApplication={myApplications[camp.campaignId]}
+                isApprovedCreator={isApprovedCreator}
+                onApply={handleQuickApplyClick}
+                onViewBrief={onSelectCampaign}
+                onOpenDashboard={() => onNavigate('dashboard')}
+              />
+            ))}
           </div>
 
           {/* Centered Bottom Action Pill */}
@@ -593,12 +482,13 @@ export function HomePage({
             <button
               type="button"
               onClick={() => onNavigate('programs')}
-              className="inline-flex items-center gap-2 rounded-full bg-[#0A0A0F]/90 hover:bg-white/[0.1] border border-white/[0.14] px-5 py-2 text-xs sm:text-sm font-medium text-zinc-200 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs sm:text-sm px-6 py-3 shadow-[0_0_24px_rgba(255,255,255,0.16)] transition-colors cursor-pointer"
             >
               <span>View all creator programs</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
+
         </div>
       </section>
 
@@ -717,11 +607,6 @@ export function HomePage({
                   </div>
                 </button>
               ))}
-              {creators.length === 0 && (
-                <p className="rounded-xl bg-[#0D0D11] border border-white/[0.08] p-4 text-sm text-zinc-400">
-                  No creators yet
-                </p>
-              )}
             </div>
 
             <button
@@ -803,13 +688,6 @@ export function HomePage({
                       </td>
                     </tr>
                   ))}
-                  {creators.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="py-8 px-4 text-center text-sm text-zinc-400">
-                        No creators yet
-                      </td>
-                    </tr>
-                  )}
                 </tbody>
               </table>
             </div>

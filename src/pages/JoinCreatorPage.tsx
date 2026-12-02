@@ -26,7 +26,7 @@ export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps
   return (
     <div className="min-h-screen bg-[#000000] text-zinc-100 grid grid-cols-1 lg:grid-cols-12">
       {/* Left Side — Luminous Halftone Dot-Matrix Light-Wave Panel with Top-Left BUILDERS Logo */}
-      <aside className="relative lg:col-span-5 bg-[#020204] flex flex-col justify-between px-8 sm:px-12 lg:px-14 py-10 lg:py-12 overflow-hidden">
+      <aside className="join-panel relative lg:col-span-5 bg-[#020204] flex flex-col justify-between px-8 sm:px-12 lg:px-14 py-10 lg:py-12 overflow-hidden">
         {/* Layer 1: Underlying Soft Light Waves (Warm Cream-Gold, White-Gold & Subtle Cool Slate) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           {/* Upper-right sweeping luminous white-gold wave */}

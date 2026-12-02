@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { ArrowUpRight, Menu, Moon, Sun, X } from 'lucide-react';
 import { AppRoute } from '../../types/builders';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { Button } from '../ui/Primitives';
 
 interface NavbarProps {
@@ -12,6 +13,7 @@ interface NavbarProps {
 
 export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
   const { firebaseUser, isAdmin, unreadCount } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems: { label: string; route: AppRoute }[] = [
@@ -30,23 +32,52 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-3.5 pb-2 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none">
       <div className="max-w-5xl mx-auto rounded-full bg-[#000000] border border-white/[0.08] px-2.5 sm:px-3 py-2 flex items-center justify-between gap-6 shadow-[0_14px_40px_rgba(0,0,0,0.85)] pointer-events-auto">
-        {/* Zone 1: Emblem + BUILDERS Wordmark */}
+        {/* Zone 1: Golden Four-Square Emblem + BUILDERS Wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="inline-flex items-center gap-2.5 pl-1 pr-2 py-0.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+          className="inline-flex items-center gap-2.5 pl-2.5 pr-2 py-1 rounded-full whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
         >
-          <span
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 34 34"
+            fill="none"
             aria-hidden="true"
-            className="w-9 h-9 inline-flex items-center justify-center shrink-0"
+            className="shrink-0"
           >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <rect x="0" y="0" width="6" height="6" rx="1" fill="#FACC15" />
-              <rect x="8" y="0" width="6" height="6" rx="1" fill="#FACC15" />
-              <rect x="0" y="8" width="6" height="6" rx="1" fill="#FACC15" />
-              <rect x="8" y="8" width="6" height="6" rx="1" fill="#FACC15" />
-            </svg>
-          </span>
+            <defs>
+              <linearGradient id="navBuildersGold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FDE047" />
+                <stop offset="55%" stopColor="#FACC15" />
+                <stop offset="100%" stopColor="#D97706" />
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="15" height="15" rx="1.5" fill="url(#navBuildersGold)" />
+            <rect
+              x="19"
+              y="0"
+              width="15"
+              height="15"
+              rx="1.5"
+              fill="#FACC15"
+              fillOpacity="0.35"
+              stroke="#FACC15"
+              strokeWidth="1.2"
+            />
+            <rect
+              x="0"
+              y="19"
+              width="15"
+              height="15"
+              rx="1.5"
+              fill="#FACC15"
+              fillOpacity="0.35"
+              stroke="#FACC15"
+              strokeWidth="1.2"
+            />
+            <rect x="19" y="19" width="15" height="15" rx="1.5" fill="url(#navBuildersGold)" />
+          </svg>
           <span className="font-display text-base font-bold tracking-tight text-white">
             BUILDERS
           </span>
@@ -76,8 +107,21 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
           })}
         </nav>
 
-        {/* Zone 3: Capsule CTA button with circular arrow badge */}
-        <div className="hidden md:flex items-center shrink-0">
+        {/* Zone 3: Theme toggle + capsule CTA button with circular arrow badge */}
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.08] inline-flex items-center justify-center text-zinc-200 hover:text-white transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-[18px] h-[18px]" />
+            ) : (
+              <Moon className="w-[18px] h-[18px]" />
+            )}
+          </button>
           {firebaseUser ? (
             <button
               type="button"
@@ -144,6 +188,19 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="w-full inline-flex items-center justify-between px-3 py-2.5 text-sm font-medium text-zinc-200 hover:bg-white/[0.06] rounded-xl"
+          >
+            <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+            {theme === 'dark' ? (
+              <Sun className="w-[18px] h-[18px] text-amber-400" />
+            ) : (
+              <Moon className="w-[18px] h-[18px] text-amber-400" />
+            )}
+          </button>
           <div className="pt-2 flex flex-col gap-2">
             {firebaseUser ? (
               <>

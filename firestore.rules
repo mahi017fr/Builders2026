@@ -37,13 +37,8 @@ service cloud.firestore {
       return isEmailVerified() && request.auth.token.email == 'mahimahi2009ma@gmail.com';
     }
 
-    function isLocalDevAdmin() {
-      // TEMPORARY LOCAL DEV BYPASS — remove before production deployment.
-      return true;
-    }
-
     function isAdmin() {
-      return isLocalDevAdmin() || isBootstrappedAdmin() || (
+      return isBootstrappedAdmin() || (
         isEmailVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }

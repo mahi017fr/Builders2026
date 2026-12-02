@@ -78,10 +78,6 @@ import {
   useToast,
 } from '../components/ui/Primitives';
 
-const ADMIN_USERNAME = import.meta.env.VITE_ADMIN_USERNAME || 'admin';
-const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'builders2026';
-const ADMIN_SESSION_KEY = 'builders_admin_session';
-
 type AdminTab =
   | 'overview'
   | 'creator_apps'
@@ -101,13 +97,6 @@ type AdminTab =
 export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const { firebaseUser, isAdmin, notifications } = useAuth();
   const { showToast } = useToast();
-
-  const [adminSession, setAdminSession] = useState(
-    () => sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true'
-  );
-  const [adminUsername, setAdminUsername] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [adminLoginError, setAdminLoginError] = useState('');
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [loading, setLoading] = useState(true);
@@ -129,27 +118,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     updatedBy: 'default',
     updatedAt: null,
   });
-
-  const hasAccess = isAdmin || adminSession;
-
-  const handleAdminLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (
-      adminUsername.trim() === ADMIN_USERNAME &&
-      adminPassword === ADMIN_PASSWORD
-    ) {
-      sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
-      setAdminSession(true);
-      setAdminLoginError('');
-      return;
-    }
-    setAdminLoginError('Invalid username or password.');
-  };
-
-  const handleAdminLogout = () => {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    setAdminSession(false);
-  };
 
   // Modals / Inline Forms
   const [reviewCreatorTarget, setReviewCreatorTarget] =
@@ -218,7 +186,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [settingsBusy, setSettingsBusy] = useState(false);
 
   const loadAll = async () => {
-    if (!hasAccess) return;
+    if (!isAdmin) return;
     setLoading(true);
     try {
       const [
@@ -286,65 +254,28 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   };
 
   useEffect(() => {
-    if (!hasAccess) return;
     void loadAll();
-  }, [hasAccess]);
+  }, [isAdmin]);
 
-  if (!hasAccess) {
+  if (!firebaseUser || !isAdmin) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md rounded-2xl bg-[#0B0B10] border border-white/[0.12] p-7 space-y-5 shadow-2xl">
-          <div className="space-y-2 text-center">
-            <ShieldCheck className="w-8 h-8 text-amber-400 mx-auto" />
-            <h1 className="font-display text-2xl font-bold text-white">
-              Administrator Login
-            </h1>
-            <p className="text-sm text-zinc-400">
-              Sign in with your BUILDERS administrator credentials.
-            </p>
-          </div>
-          <form onSubmit={handleAdminLogin} className="space-y-4">
-            <FormField label="Username" htmlFor="admin-login-username">
-              <input
-                id="admin-login-username"
-                type="text"
-                autoComplete="username"
-                value={adminUsername}
-                onChange={(e) => setAdminUsername(e.target.value)}
-                className={inputBaseClass}
-                placeholder="Username"
-              />
-            </FormField>
-            <FormField label="Password" htmlFor="admin-login-password">
-              <input
-                id="admin-login-password"
-                type="password"
-                autoComplete="current-password"
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                className={inputBaseClass}
-                placeholder="Password"
-              />
-            </FormField>
-            {adminLoginError && (
-              <p className="text-xs text-rose-400" role="alert">
-                {adminLoginError}
-              </p>
-            )}
-            <Button type="submit" className="w-full">
-              Sign in to Admin Console
-            </Button>
-          </form>
-          <Button variant="secondary" className="w-full" onClick={onBackToSite}>
-            Return to Platform
-          </Button>
-        </div>
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <ShieldCheck className="w-8 h-8 text-rose-400 mx-auto" />
+        <h1 className="font-display text-2xl font-bold text-white">
+          Administrator Access Required
+        </h1>
+        <p className="text-sm text-zinc-400">
+          This console is strictly restricted to verified BUILDERS administrators.
+        </p>
+        <Button variant="secondary" onClick={onBackToSite}>
+          Return to Platform
+        </Button>
       </div>
     );
   }
 
-  const adminUid = firebaseUser?.uid || 'admin_local';
-  const adminEmail = firebaseUser?.email || 'admin@builders';
+  const adminUid = firebaseUser.uid;
+  const adminEmail = firebaseUser.email || 'admin@builders';
 
   const handleSeedData = async () => {
     setSeeding(true);
@@ -611,20 +542,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       <div className="flex flex-col lg:flex-row gap-8">
         {/* Sidebar */}
         <aside className="lg:w-64 shrink-0 space-y-4">
-          <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-3">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-amber-400">Admin Console</p>
-              <p className="text-sm font-semibold text-white truncate">{adminEmail}</p>
-            </div>
-            {adminSession && !isAdmin && (
-              <button
-                type="button"
-                onClick={handleAdminLogout}
-                className="w-full rounded-lg border border-white/[0.12] px-3 py-1.5 text-xs text-zinc-300 hover:text-white hover:bg-white/[0.05] transition-colors"
-              >
-                Sign out
-              </button>
-            )}
+          <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-1">
+            <p className="text-xs font-medium text-amber-400">Admin Console</p>
+            <p className="text-sm font-semibold text-white truncate">{adminEmail}</p>
           </div>
           <nav aria-label="Admin navigation" className="space-y-1">
             {navItems.map((item) => {

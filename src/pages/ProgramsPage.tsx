@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Calendar, CheckCircle2, Search, Users } from 'lucide-react';
+import { ArrowLeft, Search } from 'lucide-react';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
-import { Campaign, CampaignStatus } from '../types/builders';
+import { Campaign, CampaignApplication, CampaignStatus } from '../types/builders';
 import {
   applyToCampaign,
+  fetchCreatorCampaignApplications,
   fetchPublicCampaigns,
   fetchApprovedSubmissionsForCampaignOrCreator,
 } from '../services/firestoreService';
 import { SAMPLE_CAMPAIGNS } from '../lib/demoData';
 import { useAuth } from '../context/AuthContext';
+import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import {
   Button,
   EmptyState,
@@ -33,7 +35,7 @@ export function ProgramsPage({
   onOpenAuth,
   onGoDashboard,
 }: ProgramsPageProps) {
-  const { firebaseUser, creatorProfile } = useAuth();
+  const { firebaseUser, creatorProfile, creatorApplication } = useAuth();
   const { showToast } = useToast();
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -45,10 +47,21 @@ export function ProgramsPage({
   const [loading, setLoading] = useState(true);
   const [isSample, setIsSample] = useState(false);
 
+  const [myApplications, setMyApplications] = useState<
+    Record<string, CampaignApplication>
+  >({});
+  const [applyingCampaign, setApplyingCampaign] = useState<Campaign | null>(null);
+  const [quickApplyMsg, setQuickApplyMsg] = useState('');
+  const [quickApplyBusy, setQuickApplyBusy] = useState(false);
+
   const [applyOpen, setApplyOpen] = useState(false);
   const [applyMsg, setApplyMsg] = useState('');
   const [applyBusy, setApplyBusy] = useState(false);
   const [approvedCount, setApprovedCount] = useState<number>(0);
+
+  const isApprovedCreator =
+    Boolean(firebaseUser?.emailVerified) &&
+    creatorProfile?.verificationStatus === 'approved';
 
   const loadCampaigns = async (reset = true) => {
     if (reset) setLoading(true);
@@ -90,6 +103,125 @@ export function ProgramsPage({
       .then((subs) => setApprovedCount(subs.length))
       .catch(() => setApprovedCount(0));
   }, [selectedCampaign]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!firebaseUser) {
+      setMyApplications({});
+      return;
+    }
+    fetchCreatorCampaignApplications(firebaseUser.uid)
+      .then((apps) => {
+        if (!mounted) return;
+        const map: Record<string, CampaignApplication> = {};
+        for (const a of apps) {
+          map[a.campaignId] = a;
+        }
+        setMyApplications(map);
+      })
+      .catch(() => {
+        if (mounted) setMyApplications({});
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [firebaseUser]);
+
+  const handleQuickApplyClick = (camp: Campaign) => {
+    if (!firebaseUser) {
+      showToast({
+        type: 'info',
+        title: 'Sign in required',
+        description: 'Sign in with an approved creator account to apply.',
+      });
+      onOpenAuth('login');
+      return;
+    }
+
+    if (!firebaseUser.emailVerified) {
+      showToast({
+        type: 'error',
+        title: 'Email verification required',
+        description: 'Verify your email address before applying to campaigns.',
+      });
+      return;
+    }
+
+    if (!isApprovedCreator) {
+      showToast({
+        type: 'info',
+        title:
+          creatorApplication?.status === 'pending'
+            ? 'Creator review in progress'
+            : 'Approved creator account required',
+        description:
+          creatorApplication?.status === 'pending'
+            ? 'Only approved creators can apply. Your 24-hour verification review is active.'
+            : 'Complete your creator onboarding and wait for admin approval before applying.',
+      });
+      onGoDashboard();
+      return;
+    }
+
+    if (camp.createdBy === 'system_seed') {
+      showToast({
+        type: 'info',
+        title: 'Showcase program preview',
+        description:
+          'Publish live campaigns from Admin Console to accept live creator applications.',
+      });
+      onSelectCampaign(camp);
+      return;
+    }
+
+    setApplyingCampaign(camp);
+    setQuickApplyMsg('');
+  };
+
+  const handleSubmitQuickApply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!applyingCampaign || !creatorProfile || !isApprovedCreator) return;
+    setQuickApplyBusy(true);
+    try {
+      const appId = await applyToCampaign({
+        campaign: applyingCampaign,
+        profile: creatorProfile,
+        message: quickApplyMsg.trim() || undefined,
+      });
+      setMyApplications((prev) => ({
+        ...prev,
+        [applyingCampaign.campaignId]: {
+          appId,
+          campaignId: applyingCampaign.campaignId,
+          campaignTitle: applyingCampaign.title,
+          creatorUid: creatorProfile.uid,
+          creatorName: creatorProfile.displayName,
+          creatorUsername: creatorProfile.username,
+          creatorAvatarUrl: creatorProfile.avatarUrl,
+          message: quickApplyMsg.trim() || undefined,
+          portfolioSnapshot: creatorProfile.portfolioUrl || creatorProfile.xUrl,
+          status: 'pending',
+          createdAt: null,
+          updatedAt: null,
+        },
+      }));
+      showToast({
+        type: 'success',
+        title: 'Application submitted',
+        description: `Applied to ${applyingCampaign.title}. Track status in your dashboard.`,
+      });
+      setApplyingCampaign(null);
+      setQuickApplyMsg('');
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Unable to submit application',
+        description: err?.message || 'Check eligibility and slot availability.',
+      });
+    } finally {
+      setQuickApplyBusy(false);
+    }
+  };
 
   const filtered = campaigns.filter((c) => {
     const q = searchQuery.trim().toLowerCase();
@@ -355,157 +487,174 @@ export function ProgramsPage({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <h1 className="font-display text-3xl font-bold text-white tracking-tight">
-            Creator Programs
-          </h1>
-          <p className="text-sm text-zinc-400 max-w-2xl">
-            Browse verified Web3 campaign briefs, reward pools, and creator slot
-            availability.
-          </p>
-          {isSample && (
-            <p className="text-xs text-amber-400">
-              Sample showcase programs shown. Sign in as admin to publish live campaigns.
+    <div className="bg-[#000000] min-h-screen">
+      <div className="max-w-[1920px] mx-auto px-3 sm:px-4 py-12 space-y-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-3xl font-bold text-white tracking-tight">
+              Creator Programs
+            </h1>
+            <p className="text-sm text-zinc-400 max-w-2xl">
+              Browse verified Web3 campaign briefs, reward pools, and creator slot
+              availability.
             </p>
-          )}
+            {isSample && (
+              <p className="text-xs text-amber-400">
+                Sample showcase programs shown. Sign in as admin to publish live campaigns.
+              </p>
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* Filters Toolbar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#111115] border border-white/[0.08] rounded-lg w-fit">
-          {(['all', 'active', 'upcoming', 'completed'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                statusFilter === st
-                  ? 'bg-white text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-100'
-              }`}
+        {/* Filters Toolbar */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#0B0B10] border border-white/[0.08] rounded-lg w-fit">
+            {(['all', 'active', 'upcoming', 'completed'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-white text-zinc-950'
+                    : 'text-zinc-400 hover:text-zinc-100'
+                }`}
+              >
+                {st === 'all' ? 'All Programs' : st.charAt(0).toUpperCase() + st.slice(1)}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search campaigns or projects..."
+                aria-label="Search campaigns"
+                className={`${inputBaseClass} pl-9 sm:w-64`}
+              />
+            </div>
+
+            <select
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              aria-label="Filter by platform"
+              className={`${inputBaseClass} sm:w-40`}
             >
-              {st === 'all' ? 'All Programs' : st.charAt(0).toUpperCase() + st.slice(1)}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search campaigns or projects..."
-              aria-label="Search campaigns"
-              className={`${inputBaseClass} pl-9 sm:w-64`}
-            />
+              <option value="all">All Platforms</option>
+              <option value="X">X (Twitter)</option>
+              <option value="YouTube">YouTube</option>
+              <option value="Substack">Substack</option>
+              <option value="Discord">Discord</option>
+              <option value="Telegram">Telegram</option>
+            </select>
           </div>
-
-          <select
-            value={platformFilter}
-            onChange={(e) => setPlatformFilter(e.target.value)}
-            aria-label="Filter by platform"
-            className={`${inputBaseClass} sm:w-40`}
-          >
-            <option value="all">All Platforms</option>
-            <option value="X">X (Twitter)</option>
-            <option value="YouTube">YouTube</option>
-            <option value="Substack">Substack</option>
-            <option value="Discord">Discord</option>
-            <option value="Telegram">Telegram</option>
-          </select>
         </div>
+
+        {loading ? (
+          <LoadingRows count={4} />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="No matching programs"
+            description="Adjust your status or platform filter to explore other BUILDERS campaigns."
+            actionLabel="Reset Filters"
+            onAction={() => {
+              setStatusFilter('all');
+              setPlatformFilter('all');
+              setSearchQuery('');
+            }}
+          />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+              {filtered.map((camp) => (
+                <ProgramGlassCard
+                  key={camp.campaignId}
+                  campaign={camp}
+                  existingApplication={myApplications[camp.campaignId]}
+                  isApprovedCreator={isApprovedCreator}
+                  onApply={handleQuickApplyClick}
+                  onViewBrief={onSelectCampaign}
+                  onOpenDashboard={onGoDashboard}
+                />
+              ))}
+            </div>
+
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <Button variant="secondary" onClick={() => void loadCampaigns(false)}>
+                  Load More Programs
+                </Button>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      {loading ? (
-        <LoadingRows count={4} />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="No matching programs"
-          description="Adjust your status or platform filter to explore other BUILDERS campaigns."
-          actionLabel="Reset Filters"
-          onAction={() => {
-            setStatusFilter('all');
-            setPlatformFilter('all');
-            setSearchQuery('');
-          }}
-        />
-      ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((camp) => {
-              const remaining = Math.max(0, camp.maxSlots - camp.filledSlots);
-              return (
-                <article
-                  key={camp.campaignId}
-                  className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-hidden flex flex-col justify-between hover:border-white/20 transition-colors"
-                >
-                  <div>
-                    <div className="aspect-[16/9] w-full border-b border-white/[0.06]">
-                      <ResilientImage
-                        src={camp.bannerUrl}
-                        alt={camp.title}
-                        className="w-full h-full object-cover"
-                        fallbackTitle={camp.projectName}
-                      />
-                    </div>
-                    <div className="p-5 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-zinc-400 truncate">
-                          {camp.projectName} · {camp.platforms.join(' / ')}
-                        </span>
-                        <StatusLabel status={camp.status} />
-                      </div>
-                      <h2 className="font-display text-lg font-semibold text-white leading-snug">
-                        {camp.title}
-                      </h2>
-                      <p className="text-sm text-zinc-400 line-clamp-2 leading-relaxed">
-                        {camp.summary}
-                      </p>
-                    </div>
-                  </div>
+      {/* Quick Apply Modal for Approved Creators */}
+      {applyingCampaign && isApprovedCreator && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="programs-quick-apply-title"
+        >
+          <form
+            onSubmit={handleSubmitQuickApply}
+            className="w-full max-w-lg rounded-xl bg-[#0B0B10] border border-white/[0.12] p-6 space-y-5 shadow-2xl"
+          >
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-amber-300">
+                {applyingCampaign.projectName} ·{' '}
+                {applyingCampaign.rewardPool.toLocaleString()}{' '}
+                {applyingCampaign.currency} Prize Pool
+              </p>
+              <h3
+                id="programs-quick-apply-title"
+                className="font-display text-xl font-semibold text-white"
+              >
+                Apply to {applyingCampaign.title}
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Applying as verified creator @{creatorProfile?.username}. One
+                application per creator per program.
+              </p>
+            </div>
 
-                  <div className="px-5 pb-5 pt-4 border-t border-white/[0.06] space-y-3">
-                    <div className="flex items-center justify-between text-xs text-zinc-400">
-                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                        <Users className="w-3.5 h-3.5 text-zinc-500" />
-                        {remaining}/{camp.maxSlots} slots open
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                        <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-                        {camp.applicationDeadline}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="font-mono text-sm font-semibold text-white tabular-nums">
-                        {camp.rewardPool.toLocaleString()} {camp.currency}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onSelectCampaign(camp)}
-                      >
-                        View Brief
-                      </Button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+            <FormField
+              label="Content Angle or Proposal (optional)"
+              htmlFor="programs-apply-pitch"
+              hint="Briefly share your proposed thread, video, or distribution plan."
+            >
+              <textarea
+                id="programs-apply-pitch"
+                rows={4}
+                maxLength={1000}
+                value={quickApplyMsg}
+                onChange={(e) => setQuickApplyMsg(e.target.value)}
+                placeholder="Outline your planned format, target angles, and prior ecosystem coverage..."
+                className={inputBaseClass}
+              />
+            </FormField>
 
-          {hasMore && (
-            <div className="flex justify-center pt-4">
-              <Button variant="secondary" onClick={() => void loadCampaigns(false)}>
-                Load More Programs
+            <div className="flex items-center justify-end gap-3 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setApplyingCampaign(null)}
+                disabled={quickApplyBusy}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={quickApplyBusy}>
+                {quickApplyBusy ? 'Submitting...' : 'Submit Application'}
               </Button>
             </div>
-          )}
-        </>
+          </form>
+        </div>
       )}
     </div>
   );

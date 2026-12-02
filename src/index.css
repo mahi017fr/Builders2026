@@ -64,9 +64,15 @@
   animation: builders-scroll-left 24s linear infinite;
 }
 
+.animate-partner-marquee {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: builders-scroll-left 20s linear infinite;
+}
+
 .creator-marquee-group:hover .animate-creator-up,
-.creator-marquee-group:hover .animate-creator-down,
-.creator-marquee-group:hover .animate-creator-left {
+.creator-marquee-group:hover .animate-creator-down {
   animation-play-state: paused;
 }
 
@@ -128,55 +134,122 @@
 }
 
 @keyframes builders-bg-streak-a {
-  0%, 84%, 90%, 100% {
-    opacity: 0;
-    transform: translate3d(-8%, 0, 0);
+  0%, 74%, 86%, 100% {
+    opacity: 0.14;
+    transform: translate3d(0, 0, 0);
   }
-  85.5% {
-    opacity: 0.55;
-    transform: translate3d(4%, 0, 0);
+  75.5% {
+    opacity: 0.85;
+    transform: translate3d(10px, 0, 0);
   }
-  87.5% {
+  77% {
     opacity: 0.25;
-    transform: translate3d(-3%, 0, 0);
+    transform: translate3d(-7px, 0, 0);
   }
-  89% {
-    opacity: 0.45;
-    transform: translate3d(6%, 0, 0);
+  79% {
+    opacity: 0.9;
+    transform: translate3d(6px, 0, 0);
+  }
+  81% {
+    opacity: 0.2;
+    transform: translate3d(-4px, 0, 0);
+  }
+  83% {
+    opacity: 0.65;
+    transform: translate3d(3px, 0, 0);
   }
 }
 
 @keyframes builders-bg-streak-b {
-  0%, 52%, 58%, 100% {
-    opacity: 0;
-    transform: translate3d(6%, 0, 0);
+  0%, 44%, 56%, 100% {
+    opacity: 0.12;
+    transform: translate3d(0, 0, 0);
   }
-  53.5% {
-    opacity: 0.45;
-    transform: translate3d(-5%, 0, 0);
+  45.5% {
+    opacity: 0.75;
+    transform: translate3d(-10px, 0, 0);
   }
-  55.5% {
+  47.5% {
     opacity: 0.2;
-    transform: translate3d(3%, 0, 0);
+    transform: translate3d(7px, 0, 0);
   }
-  57% {
-    opacity: 0.4;
-    transform: translate3d(-4%, 0, 0);
+  49.5% {
+    opacity: 0.85;
+    transform: translate3d(-6px, 0, 0);
+  }
+  52% {
+    opacity: 0.3;
+    transform: translate3d(4px, 0, 0);
   }
 }
 
-@keyframes builders-tile-flicker {
-  0%, 78%, 84%, 100% {
+@keyframes builders-box-glitch {
+  0%, 72%, 82%, 100% {
+    opacity: 0.35;
+    transform: translate3d(0, 0, 0);
+  }
+  73.5% {
+    opacity: 0.95;
+    transform: translate3d(-2px, 0, 0);
+  }
+  75% {
     opacity: 0.2;
+    transform: translate3d(2px, 0, 0);
+  }
+  77% {
+    opacity: 0.9;
+    transform: translate3d(-1px, 0, 0);
   }
   79.5% {
-    opacity: 0.85;
+    opacity: 0.45;
+    transform: translate3d(1px, 0, 0);
   }
-  81% {
-    opacity: 0.15;
+}
+
+@keyframes builders-box-shine {
+  0%, 45% {
+    transform: translate3d(-140%, -140%, 0) rotate(25deg);
+    opacity: 0;
   }
-  82.5% {
-    opacity: 0.7;
+  60% {
+    opacity: 0.75;
+  }
+  78%, 100% {
+    transform: translate3d(150%, 150%, 0) rotate(25deg);
+    opacity: 0;
+  }
+}
+
+@keyframes builders-line-shine {
+  0%, 35% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  55% {
+    opacity: 0.95;
+  }
+  75%, 100% {
+    transform: translate3d(160%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes builders-line-v-glitch {
+  0%, 60%, 72%, 100% {
+    opacity: 0.14;
+    transform: translate3d(0, 0, 0);
+  }
+  62% {
+    opacity: 0.8;
+    transform: translate3d(0, -6px, 0);
+  }
+  64% {
+    opacity: 0.22;
+    transform: translate3d(0, 5px, 0);
+  }
+  67% {
+    opacity: 0.75;
+    transform: translate3d(0, -3px, 0);
   }
 }
 
@@ -193,15 +266,59 @@
 }
 
 .animate-bg-streak-a {
-  animation: builders-bg-streak-a 7.5s steps(1, end) infinite;
+  animation: builders-bg-streak-a 6s steps(1, end) infinite;
 }
 
 .animate-bg-streak-b {
-  animation: builders-bg-streak-b 9s steps(1, end) infinite;
+  animation: builders-bg-streak-b 7.2s steps(1, end) infinite;
 }
 
-.animate-tile-flicker {
-  animation: builders-tile-flicker 8s steps(1, end) infinite;
+.animate-line-v-glitch {
+  animation: builders-line-v-glitch 6.8s steps(1, end) infinite;
+}
+
+.hero-box-glitch {
+  position: relative;
+  overflow: hidden;
+  animation: builders-box-glitch 6s steps(1, end) infinite;
+}
+
+.hero-box-glitch::after {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    90deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(250, 204, 21, 0.18) 54%,
+    transparent 75%
+  );
+  animation: builders-box-shine 5.6s ease-in-out infinite;
+  animation-delay: inherit;
+  pointer-events: none;
+}
+
+.hero-line-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-line-shine::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    transparent 100%
+  );
+  animation: builders-line-shine 4.8s ease-in-out infinite;
+  animation-delay: inherit;
+  pointer-events: none;
 }
 
 @keyframes builders-text-shine {
@@ -231,25 +348,6 @@
   animation: builders-text-shine 6.5s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-creator-up,
-  .animate-creator-down,
-  .animate-creator-left,
-  .animate-logo-jitter,
-  .animate-logo-slice-a,
-  .animate-logo-slice-b,
-  .animate-bg-streak-a,
-  .animate-bg-streak-b,
-  .animate-tile-flicker {
-    animation: none;
-  }
-
-  .hero-text-shine {
-    animation: none;
-    opacity: 0;
-  }
-}
-
 /* Custom scrollbar matching black & golden theme */
 ::-webkit-scrollbar {
   width: 6px;
@@ -267,4 +365,331 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #D97706;
+}
+
+/* ============ Light (white) theme ============
+   The whole site is built dark-first with hard-coded dark surfaces
+   (bg-[#050507], bg-[#111115], text-zinc-*, white/[0.08] fills …).
+   Instead of rewriting every component, light mode remaps those
+   utilities to light values under `html.light`, so the layout, copy
+   and amber accent stay exactly the same — only the colours flip.
+   The theme is toggled from the navbar (ThemeContext) and remembered
+   in localStorage. Elements that must stay dark in both modes
+   (modal dim overlays bg-black/75, image fades, the Join page's
+   black dot-matrix panel) use different classes and are untouched. */
+
+html.light {
+  background-color: #fafafa;
+  color: #18181b;
+}
+
+html.light body {
+  background-color: #fafafa !important;
+  color: #18181b;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #f4f4f5;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+}
+
+/* Page + card surfaces */
+html.light .bg-\[\#050507\] {
+  background-color: #fafafa;
+}
+html.light .bg-\[\#020203\],
+html.light .bg-\[\#020204\] {
+  background-color: #fafafa;
+}
+html.light .bg-black {
+  background-color: #fafafa;
+}
+html.light .bg-\[\#000000\] {
+  background-color: #ffffff;
+}
+html.light .bg-\[\#09090B\] {
+  background-color: #ffffff;
+}
+/* Glass program cards: translucent dark over white reads grey — make them white glass */
+html.light .bg-\[\#060609\],
+html.light .bg-\[\#060609\]\/60 {
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+/* Translucent dark secondary button (hero "Join the community") */
+html.light .bg-\[\#0B0B10\]\/90 {
+  background-color: rgba(255, 255, 255, 0.9);
+}
+html.light .bg-\[\#111115\],
+html.light .bg-\[\#09090D\],
+html.light .bg-\[\#0D0D11\],
+html.light .bg-\[\#0B0B10\],
+html.light .bg-\[\#0A0A0D\],
+html.light .bg-\[\#0D0D12\],
+html.light .bg-\[\#0B0B0F\],
+html.light .bg-\[\#0A0A0F\],
+html.light .bg-\[\#121217\],
+html.light .bg-\[\#16161C\],
+html.light .bg-\[\#14141A\],
+html.light .bg-\[\#191920\] {
+  background-color: #ffffff;
+}
+
+/* Translucent white fills become translucent black fills */
+html.light .bg-white\/\[0\.02\] {
+  background-color: rgba(0, 0, 0, 0.03);
+}
+html.light .bg-white\/\[0\.03\] {
+  background-color: rgba(0, 0, 0, 0.04);
+}
+html.light .bg-white\/\[0\.04\] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+html.light .bg-white\/\[0\.06\] {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+html.light .bg-white\/\[0\.08\] {
+  background-color: rgba(0, 0, 0, 0.07);
+}
+html.light .bg-white\/\[0\.1\] {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+html.light .bg-white\/\[0\.12\] {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+html.light .bg-white\/\[0\.14\] {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+html.light .bg-white\/\[0\.16\] {
+  background-color: rgba(0, 0, 0, 0.14);
+}
+html.light .hover\:bg-white\/\[0\.06\]:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+html.light .hover\:bg-white\/\[0\.14\]:hover {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+html.light .hover\:bg-white\/\[0\.16\]:hover {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+
+/* Solid white (primary buttons, badges) becomes solid dark */
+html.light .bg-white {
+  background-color: #18181b;
+}
+html.light .hover\:bg-zinc-200:hover {
+  background-color: #3f3f46;
+}
+
+/* Text */
+html.light .text-white {
+  color: #18181b;
+}
+html.light .hover\:text-white:hover {
+  color: #18181b;
+}
+html.light .text-zinc-100 {
+  color: #18181b;
+}
+html.light .text-zinc-200 {
+  color: #27272a;
+}
+html.light .text-zinc-300 {
+  color: #3f3f46;
+}
+html.light .text-zinc-400 {
+  color: #52525b;
+}
+html.light .text-zinc-500 {
+  color: #71717a;
+}
+html.light .text-zinc-600 {
+  color: #52525b;
+}
+html.light .text-zinc-950 {
+  color: #fafafa;
+}
+html.light .placeholder\:text-zinc-600::placeholder {
+  color: #a1a1aa;
+}
+
+/* Amber text needs darkening on white for readability */
+html.light .text-amber-300,
+html.light .text-amber-400 {
+  color: #b45309;
+}
+html.light .text-amber-200 {
+  color: #92400e;
+}
+
+/* White text on the rose danger button stays white */
+html.light .bg-rose-600\/90.text-white,
+html.light .bg-rose-500.text-white {
+  color: #ffffff;
+}
+
+/* Faded white text (partner marquee) becomes faded black text */
+html.light .text-white\/40 {
+  color: rgba(0, 0, 0, 0.45);
+}
+html.light .text-white\/70 {
+  color: rgba(0, 0, 0, 0.7);
+}
+
+/* The golden horizon SVG has a solid black foreground path — flip it to page white */
+html.light svg path[fill="#000000"] {
+  fill: #fafafa;
+}
+
+/* Borders */
+html.light .border-white\/\[0\.05\] {
+  border-color: rgba(0, 0, 0, 0.08);
+}
+html.light .border-white\/\[0\.06\] {
+  border-color: rgba(0, 0, 0, 0.1);
+}
+html.light .border-white\/\[0\.08\] {
+  border-color: rgba(0, 0, 0, 0.12);
+}
+html.light .border-white\/\[0\.1\] {
+  border-color: rgba(0, 0, 0, 0.14);
+}
+html.light .border-white\/\[0\.12\] {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+html.light .border-white\/\[0\.14\] {
+  border-color: rgba(0, 0, 0, 0.18);
+}
+html.light .border-white\/\[0\.18\] {
+  border-color: rgba(0, 0, 0, 0.22);
+}
+html.light .border-\[\#0D0D11\] {
+  border-color: #e4e4e7;
+}
+html.light .border-white {
+  border-color: #18181b;
+}
+
+/* Dark-tinted status badges become light tints */
+html.light .bg-rose-950\/40,
+html.light .bg-rose-950\/35 {
+  background-color: rgba(254, 226, 226, 0.8);
+}
+html.light .bg-emerald-950\/40 {
+  background-color: rgba(209, 250, 229, 0.8);
+}
+
+/* LIVE badge (program cards): emerald text needs darkening on white */
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857;
+}
+html.light .bg-emerald-500\/15 {
+  background-color: rgba(16, 185, 129, 0.12);
+}
+html.light .border-emerald-400\/30 {
+  border-color: rgba(4, 120, 87, 0.35);
+}
+
+/* Program cards: in the black theme the gold/amber accents are white;
+   the white theme keeps its amber accents (overrides below). */
+.card-logo-tile {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+.card-accent-text {
+  color: #ffffff;
+}
+.card-accent-icon {
+  color: rgba(255, 255, 255, 0.8);
+}
+.card-accent-fill {
+  background-color: #ffffff;
+}
+html.light .card-logo-tile {
+  background-color: rgba(251, 191, 36, 0.1);
+  border-color: rgba(180, 83, 9, 0.3);
+  color: #b45309;
+}
+html.light .card-accent-text {
+  color: #b45309;
+}
+html.light .card-accent-icon {
+  color: rgba(180, 83, 9, 0.8);
+}
+html.light .card-accent-fill {
+  background-color: #f59e0b;
+}
+
+/* Gradients: navbar fade, hero gradient text, empty-state panel */
+html.light header.bg-gradient-to-b {
+  background-image: linear-gradient(
+    to bottom,
+    #fafafa,
+    rgba(250, 250, 250, 0.92),
+    transparent
+  );
+}
+html.light .from-white {
+  --tw-gradient-from: #18181b;
+}
+html.light .via-zinc-200 {
+  --tw-gradient-via: #52525b;
+}
+html.light .via-zinc-100 {
+  --tw-gradient-via: #3f3f46;
+}
+html.light .from-\[\#181822\] {
+  --tw-gradient-from: #f4f4f5;
+}
+html.light .via-\[\#121218\] {
+  --tw-gradient-via: #fafafa;
+}
+html.light .to-\[\#0B0B0F\] {
+  --tw-gradient-to: #ffffff;
+}
+
+/* Hero shine effects use white light on dark — darken them for light mode */
+html.light .hero-text-shine {
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    transparent 42%,
+    rgba(0, 0, 0, 0.22) 49%,
+    rgba(217, 119, 6, 0.35) 52%,
+    transparent 58%,
+    transparent 100%
+  );
+}
+html.light .hero-line-shine::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 50%,
+    transparent 100%
+  );
+}
+
+/* Exception: the Join page's left panel is a deliberate dark panel
+   (its black comes from inline radial gradients, not classes), so it
+   stays dark in light mode — and its text stays light. Placed last so
+   it wins over the surface/text remaps above. */
+html.light .join-panel {
+  background-color: #020204 !important;
+  color: #f4f4f5;
+}
+html.light .join-panel .text-white,
+html.light .join-panel .text-zinc-100,
+html.light .join-panel .text-zinc-200,
+html.light .join-panel .text-zinc-300,
+html.light .join-panel .text-zinc-400,
+html.light .join-panel .text-zinc-500 {
+  color: #e4e4e7;
+}
+html.light .join-panel .hover\:text-white:hover {
+  color: #ffffff;
 }
