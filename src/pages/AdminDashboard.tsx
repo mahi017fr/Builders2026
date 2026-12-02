@@ -47,7 +47,9 @@ import {
   SubmissionStatus,
   UserAccount,
 } from '../types/builders';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   adminDeleteCampaign,
   adminFetchCollection,
@@ -99,7 +101,7 @@ type AdminTab =
   | 'audit';
 
 export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
-  const { firebaseUser, isAdmin, notifications } = useAuth();
+  const { firebaseUser, isAdmin, notifications, signInEmail } = useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -191,6 +193,12 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [settingsForm, setSettingsForm] = useState(DEFAULT_PLATFORM_SETTINGS);
   const [settingsBusy, setSettingsBusy] = useState(false);
 
+  // Admin email + password sign-in shown on the gate.
+  const [adminLoginEmail, setAdminLoginEmail] = useState(BOOTSTRAPPED_ADMIN_EMAIL);
+  const [adminLoginPassword, setAdminLoginPassword] = useState('');
+  const [adminLoginBusy, setAdminLoginBusy] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState('');
+
   const loadAll = async () => {
     if (!isAdmin) return;
     setLoading(true);
@@ -263,19 +271,100 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     void loadAll();
   }, [isAdmin]);
 
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = adminLoginEmail.trim();
+    const password = adminLoginPassword;
+    if (!email || !password) {
+      setAdminLoginError('Email and password are both required.');
+      return;
+    }
+    setAdminLoginError('');
+    setAdminLoginBusy(true);
+    try {
+      await signInEmail(email, password);
+    } catch (err: any) {
+      // First-time admin setup: no email/password account exists yet in Firebase Auth.
+      // Create it on the spot when the password matches the admin email (the setup
+      // rule for this console), so the admin can sign in without touching the
+      // Firebase console. Any other password just shows a wrong-password error,
+      // so a typo can never lock in the wrong password.
+      const isMissingAccount =
+        err?.code === 'auth/user-not-found' || err?.code === 'auth/invalid-credential';
+      if (email === BOOTSTRAPPED_ADMIN_EMAIL && password === email && isMissingAccount) {
+        try {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } catch (createErr: any) {
+          setAdminLoginError(
+            createErr?.code === 'auth/operation-not-allowed'
+              ? 'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
+              : 'Could not set up the admin account. Please try again.'
+          );
+        }
+      } else if (err?.code === 'auth/operation-not-allowed') {
+        setAdminLoginError(
+          'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
+        );
+      } else {
+        setAdminLoginError('Wrong email or password.');
+      }
+    } finally {
+      setAdminLoginBusy(false);
+    }
+  };
+
   if (!firebaseUser || !isAdmin) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
-        <ShieldCheck className="w-8 h-8 text-rose-400 mx-auto" />
-        <h1 className="font-display text-2xl font-bold text-white">
-          Administrator Access Required
-        </h1>
-        <p className="text-sm text-zinc-400">
-          This console is strictly restricted to verified BUILDERS administrators.
-        </p>
-        <Button variant="secondary" onClick={onBackToSite}>
-          Return to Platform
-        </Button>
+      <div className="max-w-md mx-auto px-4 py-20">
+        <form
+          onSubmit={handleAdminLogin}
+          className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4"
+        >
+          <div className="text-center space-y-2">
+            <ShieldCheck className="w-8 h-8 text-amber-400 mx-auto" />
+            <h1 className="font-display text-2xl font-bold text-white">
+              Admin Sign In
+            </h1>
+            <p className="text-sm text-zinc-400">
+              Sign in with the administrator email and password to open the console.
+            </p>
+          </div>
+          <FormField label="Admin Email">
+            <input
+              type="email"
+              required
+              value={adminLoginEmail}
+              onChange={(e) => setAdminLoginEmail(e.target.value)}
+              className={inputBaseClass}
+              autoComplete="username"
+            />
+          </FormField>
+          <FormField label="Password">
+            <input
+              type="password"
+              required
+              value={adminLoginPassword}
+              onChange={(e) => setAdminLoginPassword(e.target.value)}
+              className={inputBaseClass}
+              autoComplete="current-password"
+              placeholder="Password"
+            />
+          </FormField>
+          {adminLoginError && (
+            <p className="text-sm text-rose-400">{adminLoginError}</p>
+          )}
+          <Button type="submit" disabled={adminLoginBusy} className="w-full justify-center">
+            {adminLoginBusy ? 'Signing in...' : 'Sign In as Admin'}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onBackToSite}
+            className="w-full justify-center"
+          >
+            Return to Platform
+          </Button>
+        </form>
       </div>
     );
   }
