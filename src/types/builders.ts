@@ -1,1 +1,304 @@
-ZXhwb3J0IHR5cGUgVXNlclJvbGUgPSAnY3JlYXRvcicgfCAnYWRtaW4nOwpleHBvcnQgdHlwZSBBY2NvdW50U3RhdHVzID0gJ2FjdGl2ZScgfCAnc3VzcGVuZGVkJzsKZXhwb3J0IHR5cGUgQ3JlYXRvclZlcmlmaWNhdGlvblN0YXR1cyA9CiAgfCAnbm9uZScKICB8ICdwZW5kaW5nJwogIHwgJ2FwcHJvdmVkJwogIHwgJ3JlamVjdGVkJwogIHwgJ3JldmlzaW9uX3JlcXVlc3RlZCc7CgpleHBvcnQgdHlwZSBDYW1wYWlnblN0YXR1cyA9CiAgfCAnZHJhZnQnCiAgfCAndXBjb21pbmcnCiAgfCAnYWN0aXZlJwogIHwgJ3BhdXNlZCcKICB8ICdjb21wbGV0ZWQnCiAgfCAnY2FuY2VsbGVkJzsKCmV4cG9ydCB0eXBlIENhbXBhaWduQXBwbGljYXRpb25TdGF0dXMgPQogIHwgJ3BlbmRpbmcnCiAgfCAnYXBwcm92ZWQnCiAgfCAncmVqZWN0ZWQnCiAgfCAnd2l0aGRyYXduJzsKCmV4cG9ydCB0eXBlIFN1Ym1pc3Npb25TdGF0dXMgPQogIHwgJ3BlbmRpbmdfcmV2aWV3JwogIHwgJ2FwcHJvdmVkJwogIHwgJ3JlamVjdGVkJwogIHwgJ3JldmlzaW9uX3JlcXVlc3RlZCc7CgpleHBvcnQgdHlwZSBSZXdhcmRTdGF0dXMgPSAncGVuZGluZycgfCAnYXBwcm92ZWQnIHwgJ3BhaWQnIHwgJ2NhbmNlbGxlZCc7CgpleHBvcnQgdHlwZSBQcm9qZWN0QXBwbGljYXRpb25TdGF0dXMgPQogIHwgJ3BlbmRpbmcnCiAgfCAnaW5mb19yZXF1ZXN0ZWQnCiAgfCAnYXBwcm92ZWQnCiAgfCAncmVqZWN0ZWQnOwoKZXhwb3J0IHR5cGUgTGVhZGVyYm9hcmRQZXJpb2QgPSAnd2Vla2x5JyB8ICdtb250aGx5JyB8ICdhbGxfdGltZSc7CgpleHBvcnQgdHlwZSBBcHBSb3V0ZSA9CiAgfCAnaG9tZScKICB8ICdqb2luJwogIHwgJ3Byb2dyYW1zJwogIHwgJ3Byb2dyYW0tZGV0YWlsJwogIHwgJ2NyZWF0b3JzJwogIHwgJ2NyZWF0b3ItZGV0YWlsJwogIHwgJ2xlYWRlcmJvYXJkJwogIHwgJ3BhcnRuZXJzaGlwJwogIHwgJ2Fib3V0JwogIHwgJ3Rlcm1zJwogIHwgJ3ByaXZhY3knCiAgfCAnZGFzaGJvYXJkJwogIHwgJ2FkbWluJzsKCmV4cG9ydCBpbnRlcmZhY2UgVXNlckFjY291bnQgewogIHVpZDogc3RyaW5nOwogIGVtYWlsOiBzdHJpbmc7CiAgZGlzcGxheU5hbWU6IHN0cmluZzsKICBwaG90b1VSTD86IHN0cmluZzsKICByb2xlOiBVc2VyUm9sZTsKICBhY2NvdW50U3RhdHVzOiBBY2NvdW50U3RhdHVzOwogIGNyZWF0b3JTdGF0dXM6IENyZWF0b3JWZXJpZmljYXRpb25TdGF0dXM7CiAgY3JlYXRlZEF0OiBhbnk7CiAgdXBkYXRlZEF0OiBhbnk7Cn0KCmV4cG9ydCBpbnRlcmZhY2UgQ3JlYXRvclByb2ZpbGUgewogIHVpZDogc3RyaW5nOwogIHVzZXJuYW1lOiBzdHJpbmc7CiAgZGlzcGxheU5hbWU6IHN0cmluZzsKICBhdmF0YXJVcmw/OiBzdHJpbmc7CiAgY291bnRyeT86IHN0cmluZzsKICBzaG93Q291bnRyeTogYm9vbGVhbjsKICBiaW86IHN0cmluZzsKICB4VXJsOiBzdHJpbmc7CiAgZGlzY29yZD86IHN0cmluZzsKICB0ZWxlZ3JhbT86IHN0cmluZzsKICB5b3V0dWJlVXJsPzogc3RyaW5nOwogIHBvcnRmb2xpb1VybD86IHN0cmluZzsKICBzcGVjaWFsdHk/OiBzdHJpbmc7CiAgcmV2aWV3ZWRBdWRpZW5jZVNpemU/OiBudW1iZXI7CiAgbGFzdFJldmlld2VkQXQ/OiBhbnk7CiAgY3JlYXRvclNjb3JlOiBudW1iZXI7CiAgd2Vla2x5U2NvcmU6IG51bWJlcjsKICBtb250aGx5U2NvcmU6IG51bWJlcjsKICB2ZXJpZmllZFZpZXdzOiBudW1iZXI7CiAgdmVyaWZpZWRFbmdhZ2VtZW50OiBudW1iZXI7CiAgY29tcGxldGVkQ2FtcGFpZ25zOiBudW1iZXI7CiAgcGlubmVkPzogYm9vbGVhbjsKICBpc1B1YmxpYzogYm9vbGVhbjsKICB2ZXJpZmljYXRpb25TdGF0dXM6ICdhcHByb3ZlZCcgfCAnc3VzcGVuZGVkJzsKICB1cGRhdGVkQXQ6IGFueTsKfQoKZXhwb3J0IGludGVyZmFjZSBDcmVhdG9yQXBwbGljYXRpb24gewogIHVpZDogc3RyaW5nOwogIGVtYWlsPzogc3RyaW5nOwogIGZ1bGxOYW1lOiBzdHJpbmc7CiAgZGlzcGxheU5hbWU6IHN0cmluZzsKICB1c2VybmFtZTogc3RyaW5nOwogIGF2YXRhclVybD86IHN0cmluZzsKICBjb3VudHJ5OiBzdHJpbmc7CiAgYmlvPzogc3RyaW5nOwogIHhVc2VybmFtZT86IHN0cmluZzsKICB4VXJsOiBzdHJpbmc7CiAgZGlzY29yZD86IHN0cmluZzsKICB0ZWxlZ3JhbT86IHN0cmluZzsKICB5b3V0dWJlVXJsPzogc3RyaW5nOwogIHBvcnRmb2xpb1VybD86IHN0cmluZzsKICBhdWRpZW5jZVN1bW1hcnk6IHN0cmluZzsKICBlc3RpbWF0ZWRGb2xsb3dlcnM6IG51bWJlcjsKICBleHBlcmllbmNlPzogc3RyaW5nOwogIHBvcnRmb2xpb0xpbmtzOiBzdHJpbmdbXTsKICByZWFzb24/OiBzdHJpbmc7CiAgc3RhdHVzOiAncGVuZGluZycgfCAnYXBwcm92ZWQnIHwgJ3JlamVjdGVkJyB8ICdyZXZpc2lvbl9yZXF1ZXN0ZWQnOwogIGFkbWluRmVlZGJhY2s/OiBzdHJpbmc7CiAgcmV2aWV3ZWRCeT86IHN0cmluZzsKICBjcmVhdGVkQXQ6IGFueTsKICB1cGRhdGVkQXQ6IGFueTsKfQoKZXhwb3J0IGludGVyZmFjZSBQcm9qZWN0IHsKICBwcm9qZWN0SWQ6IHN0cmluZzsKICBuYW1lOiBzdHJpbmc7CiAgd2Vic2l0ZTogc3RyaW5nOwogIGxvZ29Vcmw/OiBzdHJpbmc7CiAgeFVybD86IHN0cmluZzsKICBkaXNjb3JkPzogc3RyaW5nOwogIHRlbGVncmFtPzogc3RyaW5nOwogIGRlc2NyaXB0aW9uOiBzdHJpbmc7CiAgY2F0ZWdvcnk6IHN0cmluZzsKICBzdGF0dXM6ICdhY3RpdmUnIHwgJ2FyY2hpdmVkJzsKICBjcmVhdGVkQnk6IHN0cmluZzsKICBjcmVhdGVkQXQ6IGFueTsKICB1cGRhdGVkQXQ6IGFueTsKfQoKZXhwb3J0IGludGVyZmFjZSBQcm9qZWN0QXBwbGljYXRpb24gewogIGFwcGxpY2F0aW9uSWQ6IHN0cmluZzsKICBwcm9qZWN0TmFtZTogc3RyaW5nOwogIHdlYnNpdGU6IHN0cmluZzsKICBsb2dvVXJsPzogc3RyaW5nOwogIHhVcmw6IHN0cmluZzsKICBkaXNjb3JkPzogc3RyaW5nOwogIHRlbGVncmFtPzogc3RyaW5nOwogIGNvbnRhY3RFbWFpbDogc3RyaW5nOwogIGRlc2NyaXB0aW9uOiBzdHJpbmc7CiAgb2JqZWN0aXZlczogc3RyaW5nOwogIGJ1ZGdldFJhbmdlOiBzdHJpbmc7CiAgY3VycmVuY3k6IHN0cmluZzsKICB0aW1lbGluZTogc3RyaW5nOwogIHRhcmdldEF1ZGllbmNlOiBzdHJpbmc7CiAgZGVzaXJlZFBsYXRmb3Jtczogc3RyaW5nW107CiAgYWRkaXRpb25hbE5vdGVzPzogc3RyaW5nOwogIHN0YXR1czogUHJvamVjdEFwcGxpY2F0aW9uU3RhdHVzOwogIGFkbWluTm90ZXM/OiBzdHJpbmc7CiAgY29udmVydGVkUHJvamVjdElkPzogc3RyaW5nOwogIGNyZWF0ZWRBdDogYW55OwogIHVwZGF0ZWRBdDogYW55Owp9CgpleHBvcnQgaW50ZXJmYWNlIENhbXBhaWduIHsKICBjYW1wYWlnbklkOiBzdHJpbmc7CiAgcHJvamVjdElkOiBzdHJpbmc7CiAgcHJvamVjdE5hbWU6IHN0cmluZzsKICBwcm9qZWN0TG9nb1VybD86IHN0cmluZzsKICB0aXRsZTogc3RyaW5nOwogIHN1bW1hcnk6IHN0cmluZzsKICBnb2Fsczogc3RyaW5nOwogIGVsaWdpYmlsaXR5OiBzdHJpbmc7CiAgcmVxdWlyZW1lbnRzOiBzdHJpbmc7CiAgYmFubmVyVXJsPzogc3RyaW5nOwogIHJld2FyZFBvb2w6IG51bWJlcjsKICBjdXJyZW5jeTogc3RyaW5nOwogIHJld2FyZFRlcm1zOiBzdHJpbmc7CiAgcmV3YXJkRGlzdHJpYnV0aW9uPzogc3RyaW5nOwogIHBsYXRmb3Jtczogc3RyaW5nW107CiAgbWF4U2xvdHM6IG51bWJlcjsKICBmaWxsZWRTbG90czogbnVtYmVyOwogIHN0YXR1czogQ2FtcGFpZ25TdGF0dXM7CiAgcGlubmVkPzogYm9vbGVhbjsKICBzdGFydERhdGU6IHN0cmluZzsKICBlbmREYXRlOiBzdHJpbmc7CiAgYXBwbGljYXRpb25EZWFkbGluZTogc3RyaW5nOwogIGNyZWF0ZWRCeTogc3RyaW5nOwogIGNyZWF0ZWRBdDogYW55OwogIHVwZGF0ZWRBdDogYW55Owp9CgpleHBvcnQgaW50ZXJmYWNlIENhbXBhaWduQXBwbGljYXRpb24gewogIGFwcElkOiBzdHJpbmc7CiAgY2FtcGFpZ25JZDogc3RyaW5nOwogIGNhbXBhaWduVGl0bGU6IHN0cmluZzsKICBjcmVhdG9yVWlkOiBzdHJpbmc7CiAgY3JlYXRvck5hbWU6IHN0cmluZzsKICBjcmVhdG9yVXNlcm5hbWU6IHN0cmluZzsKICBjcmVhdG9yQXZhdGFyVXJsPzogc3RyaW5nOwogIG1lc3NhZ2U/OiBzdHJpbmc7CiAgcG9ydGZvbGlvU25hcHNob3Q/OiBzdHJpbmc7CiAgc3RhdHVzOiBDYW1wYWlnbkFwcGxpY2F0aW9uU3RhdHVzOwogIGFkbWluRmVlZGJhY2s/OiBzdHJpbmc7CiAgcmV2aWV3ZWRCeT86IHN0cmluZzsKICBjcmVhdGVkQXQ6IGFueTsKICB1cGRhdGVkQXQ6IGFueTsKfQoKZXhwb3J0IGludGVyZmFjZSBTdWJtaXNzaW9uSGlzdG9yeUVudHJ5IHsKICBzdGF0dXM6IFN1Ym1pc3Npb25TdGF0dXM7CiAgdGltZXN0YW1wOiBzdHJpbmc7CiAgYWN0b3I6IHN0cmluZzsKICBub3RlPzogc3RyaW5nOwp9CgpleHBvcnQgaW50ZXJmYWNlIFN1Ym1pc3Npb24gewogIHN1Ym1pc3Npb25JZDogc3RyaW5nOwogIGNhbXBhaWduSWQ6IHN0cmluZzsKICBjYW1wYWlnblRpdGxlOiBzdHJpbmc7CiAgY3JlYXRvclVpZDogc3RyaW5nOwogIGNyZWF0b3JOYW1lOiBzdHJpbmc7CiAgY3JlYXRvclVzZXJuYW1lOiBzdHJpbmc7CiAgcG9zdFVybDogc3RyaW5nOwogIHBsYXRmb3JtOiBzdHJpbmc7CiAgY2FwdGlvbj86IHN0cmluZzsKICBldmlkZW5jZVVybD86IHN0cmluZzsKICBzdGF0dXM6IFN1Ym1pc3Npb25TdGF0dXM7CiAgYWRtaW5GZWVkYmFjaz86IHN0cmluZzsKICBzdGF0dXNIaXN0b3J5OiBTdWJtaXNzaW9uSGlzdG9yeUVudHJ5W107CiAgdmVyaWZpZWRWaWV3czogbnVtYmVyOwogIHZlcmlmaWVkTGlrZXM6IG51bWJlcjsKICB2ZXJpZmllZENvbW1lbnRzOiBudW1iZXI7CiAgdmVyaWZpZWRTaGFyZXM6IG51bWJlcjsKICB2ZXJpZmllZENsaWNrczogbnVtYmVyOwogIHZlcmlmaWVkRW5nYWdlbWVudDogbnVtYmVyOwogIGNyZWF0ZWRBdDogYW55OwogIHVwZGF0ZWRBdDogYW55Owp9CgpleHBvcnQgaW50ZXJmYWNlIE1ldHJpY1JlY29yZCB7CiAgcmVjb3JkSWQ6IHN0cmluZzsKICBzdWJtaXNzaW9uSWQ6IHN0cmluZzsKICBjYW1wYWlnbklkOiBzdHJpbmc7CiAgY3JlYXRvclVpZDogc3RyaW5nOwogIHZpZXdzOiBudW1iZXI7CiAgbGlrZXM6IG51bWJlcjsKICBjb21tZW50czogbnVtYmVyOwogIHNoYXJlczogbnVtYmVyOwogIGNsaWNrczogbnVtYmVyOwogIGVuZ2FnZW1lbnRUb3RhbDogbnVtYmVyOwogIGVuZ2FnZW1lbnRSYXRlOiBudW1iZXI7CiAgcmVjb3JkZWREYXRlOiBzdHJpbmc7CiAgdmVyaWZpZWRCeTogc3RyaW5nOwogIG5vdGVzPzogc3RyaW5nOwogIGNyZWF0ZWRBdDogYW55Owp9CgpleHBvcnQgaW50ZXJmYWNlIFJld2FyZCB7CiAgcmV3YXJkSWQ6IHN0cmluZzsKICBjYW1wYWlnbklkOiBzdHJpbmc7CiAgY2FtcGFpZ25UaXRsZTogc3RyaW5nOwogIGNyZWF0b3JVaWQ6IHN0cmluZzsKICBjcmVhdG9yTmFtZTogc3RyaW5nOwogIGFtb3VudDogbnVtYmVyOwogIGN1cnJlbmN5OiBzdHJpbmc7CiAgdGVybXM/OiBzdHJpbmc7CiAgc3RhdHVzOiBSZXdhcmRTdGF0dXM7CiAgdHhSZWZlcmVuY2U/OiBzdHJpbmc7CiAgbm90ZXM/OiBzdHJpbmc7CiAgdXBkYXRlZEJ5OiBzdHJpbmc7CiAgY3JlYXRlZEF0OiBhbnk7CiAgdXBkYXRlZEF0OiBhbnk7Cn0KCmV4cG9ydCBpbnRlcmZhY2UgTm90aWZpY2F0aW9uSXRlbSB7CiAgbm90aWZpY2F0aW9uSWQ6IHN0cmluZzsKICByZWNpcGllbnRVaWQ6IHN0cmluZzsKICB0aXRsZTogc3RyaW5nOwogIG1lc3NhZ2U6IHN0cmluZzsKICBjYXRlZ29yeTogJ3ZlcmlmaWNhdGlvbicgfCAnY2FtcGFpZ24nIHwgJ3N1Ym1pc3Npb24nIHwgJ3Jld2FyZCcgfCAnc3lzdGVtJzsKICBsaW5rVmlldz86IHN0cmluZzsKICBpc1JlYWQ6IGJvb2xlYW47CiAgY3JlYXRlZEF0OiBhbnk7Cn0KCmV4cG9ydCBpbnRlcmZhY2UgQWRtaW5Mb2cgewogIGxvZ0lkOiBzdHJpbmc7CiAgYWN0b3JVaWQ6IHN0cmluZzsKICBhY3RvckVtYWlsOiBzdHJpbmc7CiAgYWN0aW9uOiBzdHJpbmc7CiAgdGFyZ2V0Q29sbGVjdGlvbjogc3RyaW5nOwogIHRhcmdldElkOiBzdHJpbmc7CiAgcmVhc29uPzogc3RyaW5nOwogIGNyZWF0ZWRBdDogYW55Owp9CgpleHBvcnQgaW50ZXJmYWNlIFBsYXRmb3JtU2V0dGluZ3MgewogIHZpZXdXZWlnaHQ6IG51bWJlcjsKICBsaWtlV2VpZ2h0OiBudW1iZXI7CiAgY29tbWVudFdlaWdodDogbnVtYmVyOwogIHNoYXJlV2VpZ2h0OiBudW1iZXI7CiAgY2FtcGFpZ25Cb251czogbnVtYmVyOwogIGFsbG93UmVzdWJtaXNzaW9uOiBib29sZWFuOwogIHVwZGF0ZWRCeTogc3RyaW5nOwogIHVwZGF0ZWRBdDogYW55Owp9Cg==
+export type UserRole = 'creator' | 'admin';
+export type AccountStatus = 'active' | 'suspended';
+export type CreatorVerificationStatus =
+  | 'none'
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'revision_requested';
+
+export type CampaignStatus =
+  | 'draft'
+  | 'upcoming'
+  | 'active'
+  | 'paused'
+  | 'completed'
+  | 'cancelled';
+
+export type CampaignApplicationStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'withdrawn';
+
+export type SubmissionStatus =
+  | 'pending_review'
+  | 'approved'
+  | 'rejected'
+  | 'revision_requested';
+
+export type RewardStatus = 'pending' | 'approved' | 'paid' | 'cancelled';
+
+export type ProjectApplicationStatus =
+  | 'pending'
+  | 'info_requested'
+  | 'approved'
+  | 'rejected';
+
+export type LeaderboardPeriod = 'weekly' | 'monthly' | 'all_time';
+
+export type AppRoute =
+  | 'home'
+  | 'join'
+  | 'programs'
+  | 'program-detail'
+  | 'creators'
+  | 'creator-detail'
+  | 'leaderboard'
+  | 'partnership'
+  | 'about'
+  | 'terms'
+  | 'privacy'
+  | 'dashboard'
+  | 'admin';
+
+export interface UserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  role: UserRole;
+  accountStatus: AccountStatus;
+  creatorStatus: CreatorVerificationStatus;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CreatorProfile {
+  uid: string;
+  username: string;
+  displayName: string;
+  avatarUrl?: string;
+  country?: string;
+  showCountry: boolean;
+  bio: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  youtubeUrl?: string;
+  portfolioUrl?: string;
+  specialty?: string;
+  reviewedAudienceSize?: number;
+  lastReviewedAt?: any;
+  creatorScore: number;
+  weeklyScore: number;
+  monthlyScore: number;
+  verifiedViews: number;
+  verifiedEngagement: number;
+  completedCampaigns: number;
+  pinned?: boolean;
+  isPublic: boolean;
+  verificationStatus: 'approved' | 'suspended';
+  updatedAt: any;
+}
+
+export interface CreatorApplication {
+  uid: string;
+  email?: string;
+  fullName: string;
+  displayName: string;
+  username: string;
+  avatarUrl?: string;
+  country: string;
+  bio?: string;
+  xUsername?: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  youtubeUrl?: string;
+  portfolioUrl?: string;
+  audienceSummary: string;
+  estimatedFollowers: number;
+  experience?: string;
+  portfolioLinks: string[];
+  reason?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'revision_requested';
+  adminFeedback?: string;
+  reviewedBy?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Project {
+  projectId: string;
+  name: string;
+  website: string;
+  logoUrl?: string;
+  xUrl?: string;
+  discord?: string;
+  telegram?: string;
+  description: string;
+  category: string;
+  status: 'active' | 'archived';
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface ProjectApplication {
+  applicationId: string;
+  projectName: string;
+  website: string;
+  logoUrl?: string;
+  xUrl: string;
+  discord?: string;
+  telegram?: string;
+  contactEmail: string;
+  description: string;
+  objectives: string;
+  budgetRange: string;
+  currency: string;
+  timeline: string;
+  targetAudience: string;
+  desiredPlatforms: string[];
+  additionalNotes?: string;
+  status: ProjectApplicationStatus;
+  adminNotes?: string;
+  convertedProjectId?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface Campaign {
+  campaignId: string;
+  projectId: string;
+  projectName: string;
+  projectLogoUrl?: string;
+  title: string;
+  summary: string;
+  goals: string;
+  eligibility: string;
+  requirements: string;
+  bannerUrl?: string;
+  rewardPool: number;
+  currency: string;
+  rewardTerms: string;
+  rewardDistribution?: string;
+  platforms: string[];
+  maxSlots: number;
+  filledSlots: number;
+  status: CampaignStatus;
+  pinned?: boolean;
+  startDate: string;
+  endDate: string;
+  applicationDeadline: string;
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface CampaignApplication {
+  appId: string;
+  campaignId: string;
+  campaignTitle: string;
+  creatorUid: string;
+  creatorName: string;
+  creatorUsername: string;
+  creatorAvatarUrl?: string;
+  message?: string;
+  portfolioSnapshot?: string;
+  status: CampaignApplicationStatus;
+  adminFeedback?: string;
+  reviewedBy?: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface SubmissionHistoryEntry {
+  status: SubmissionStatus;
+  timestamp: string;
+  actor: string;
+  note?: string;
+}
+
+export interface Submission {
+  submissionId: string;
+  campaignId: string;
+  campaignTitle: string;
+  creatorUid: string;
+  creatorName: string;
+  creatorUsername: string;
+  postUrl: string;
+  platform: string;
+  caption?: string;
+  evidenceUrl?: string;
+  status: SubmissionStatus;
+  adminFeedback?: string;
+  statusHistory: SubmissionHistoryEntry[];
+  verifiedViews: number;
+  verifiedLikes: number;
+  verifiedComments: number;
+  verifiedShares: number;
+  verifiedClicks: number;
+  verifiedEngagement: number;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface MetricRecord {
+  recordId: string;
+  submissionId: string;
+  campaignId: string;
+  creatorUid: string;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  clicks: number;
+  engagementTotal: number;
+  engagementRate: number;
+  recordedDate: string;
+  verifiedBy: string;
+  notes?: string;
+  createdAt: any;
+}
+
+export interface Reward {
+  rewardId: string;
+  campaignId: string;
+  campaignTitle: string;
+  creatorUid: string;
+  creatorName: string;
+  amount: number;
+  currency: string;
+  terms?: string;
+  status: RewardStatus;
+  txReference?: string;
+  notes?: string;
+  updatedBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface NotificationItem {
+  notificationId: string;
+  recipientUid: string;
+  title: string;
+  message: string;
+  category: 'verification' | 'campaign' | 'submission' | 'reward' | 'system';
+  linkView?: string;
+  isRead: boolean;
+  createdAt: any;
+}
+
+export interface AdminLog {
+  logId: string;
+  actorUid: string;
+  actorEmail: string;
+  action: string;
+  targetCollection: string;
+  targetId: string;
+  reason?: string;
+  createdAt: any;
+}
+
+export interface PlatformSettings {
+  viewWeight: number;
+  likeWeight: number;
+  commentWeight: number;
+  shareWeight: number;
+  campaignBonus: number;
+  allowResubmission: boolean;
+  updatedBy: string;
+  updatedAt: any;
+}
