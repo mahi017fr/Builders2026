@@ -100,8 +100,23 @@ type AdminTab =
   | 'settings'
   | 'audit';
 
+/** Turn a raw Firestore error (JSON with auth info) into a readable message. */
+function friendlyFirestoreError(err: any): string {
+  const raw = err?.message || '';
+  if (raw.includes('Missing or insufficient permissions')) {
+    return 'Firestore permission denied. If you signed in with email and password, verify your email first, then try again.';
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed.error || raw;
+  } catch {
+    return raw || 'Something went wrong.';
+  }
+}
+
 export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
-  const { firebaseUser, isAdmin, notifications, signInEmail } = useAuth();
+  const { firebaseUser, isAdmin, notifications, signInEmail, resendVerificationEmail, logout } =
+    useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -199,6 +214,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [adminLoginBusy, setAdminLoginBusy] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState('');
 
+  // Email verification step for the admin email/password account.
+  const [verifySent, setVerifySent] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
+
   const loadAll = async () => {
     if (!isAdmin) return;
     setLoading(true);
@@ -260,7 +280,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       showToast({
         type: 'error',
         title: 'Admin load error',
-        description: err?.message,
+        description: friendlyFirestoreError(err),
       });
     } finally {
       setLoading(false);
@@ -270,6 +290,30 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   useEffect(() => {
     void loadAll();
   }, [isAdmin]);
+
+  // Signed in as the admin email, but the email isn't verified yet. Firestore
+  // only grants admin access to verified accounts, so send the link once.
+  const needsEmailVerification =
+    Boolean(firebaseUser) &&
+    !isAdmin &&
+    firebaseUser?.email === BOOTSTRAPPED_ADMIN_EMAIL &&
+    !firebaseUser?.emailVerified;
+
+  useEffect(() => {
+    if (!needsEmailVerification || verifySent) return;
+    let cancelled = false;
+    void resendVerificationEmail()
+      .then(() => {
+        if (!cancelled) setVerifySent(true);
+      })
+      .catch(() => {
+        if (!cancelled)
+          setVerifyError('Could not send the verification email. Try the button below.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsEmailVerification, verifySent]);
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -313,7 +357,50 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     }
   };
 
-  if (!firebaseUser || !isAdmin) {
+  const handleSendVerification = async () => {
+    setVerifyError('');
+    setVerifyBusy(true);
+    try {
+      await resendVerificationEmail();
+      setVerifySent(true);
+      showToast({
+        type: 'success',
+        title: 'Verification email sent',
+        description: 'Check your inbox and click the link.',
+      });
+    } catch (err: any) {
+      setVerifyError('Could not send the verification email. Please try again.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  const handleCheckVerified = async () => {
+    setVerifyError('');
+    setVerifyBusy(true);
+    try {
+      await auth.currentUser?.reload();
+      await auth.currentUser?.getIdToken(true);
+      if (auth.currentUser?.emailVerified) {
+        showToast({
+          type: 'success',
+          title: 'Email verified',
+          description: 'Reloading the console...',
+        });
+        window.location.reload();
+      } else {
+        setVerifyError(
+          'Still not verified — click the link in your inbox first, then try again.'
+        );
+      }
+    } catch {
+      setVerifyError('Could not check yet — please try again.');
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
+
+  if (!firebaseUser) {
     return (
       <div className="max-w-md mx-auto px-4 py-20">
         <form
@@ -369,6 +456,83 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     );
   }
 
+  if (!isAdmin) {
+    if (needsEmailVerification) {
+      return (
+        <div className="max-w-md mx-auto px-4 py-20">
+          <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4 text-center">
+            <ShieldCheck className="w-8 h-8 text-amber-400 mx-auto" />
+            <h1 className="font-display text-2xl font-bold text-white">
+              Verify Your Email
+            </h1>
+            <p className="text-sm text-zinc-400">
+              You&apos;re signed in as {firebaseUser.email}, but the email isn&apos;t
+              verified yet. Firestore only gives admin access to verified accounts,
+              so campaign uploads and other admin actions stay blocked until you
+              verify.
+            </p>
+            <p className="text-sm text-zinc-400">
+              {verifySent
+                ? 'A verification link was sent to your inbox. Click it, then press the button below.'
+                : 'Press the button below to get a verification link in your inbox.'}
+            </p>
+            {verifyError && <p className="text-sm text-rose-400">{verifyError}</p>}
+            <Button
+              onClick={handleSendVerification}
+              disabled={verifyBusy}
+              className="w-full justify-center"
+            >
+              {verifyBusy
+                ? 'Sending...'
+                : verifySent
+                  ? 'Resend Verification Email'
+                  : 'Send Verification Email'}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={handleCheckVerified}
+              disabled={verifyBusy}
+              className="w-full justify-center"
+            >
+              I&apos;ve Verified — Open the Console
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onBackToSite}
+              className="w-full justify-center"
+            >
+              Return to Platform
+            </Button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="text-xs text-zinc-500 underline"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <ShieldCheck className="w-8 h-8 text-rose-400 mx-auto" />
+        <h1 className="font-display text-2xl font-bold text-white">
+          Administrator Access Required
+        </h1>
+        <p className="text-sm text-zinc-400">
+          You&apos;re signed in as {firebaseUser.email}, which is not an administrator
+          account. This console is strictly restricted to verified BUILDERS
+          administrators.
+        </p>
+        <Button variant="secondary" onClick={onBackToSite}>
+          Return to Platform
+        </Button>
+      </div>
+    );
+  }
+
   const adminUid = firebaseUser.uid;
   const adminEmail = firebaseUser.email || 'admin@builders';
 
@@ -382,7 +546,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       });
       await loadAll();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Seeding failed', description: err?.message });
+      showToast({ type: 'error', title: 'Seeding failed', description: friendlyFirestoreError(err) });
     } finally {
       setSeeding(false);
     }
@@ -405,7 +569,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setReviewCreatorFeedback('');
       await loadAll();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Action failed', description: err?.message });
+      showToast({ type: 'error', title: 'Action failed', description: friendlyFirestoreError(err) });
     }
   };
 
@@ -436,7 +600,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       });
       await loadAll();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Project save failed', description: err?.message });
+      showToast({ type: 'error', title: 'Project save failed', description: friendlyFirestoreError(err) });
     } finally {
       setProjBusy(false);
     }
@@ -510,7 +674,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       });
       await loadAll();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Campaign save failed', description: err?.message });
+      showToast({ type: 'error', title: 'Campaign save failed', description: friendlyFirestoreError(err) });
     } finally {
       setCampBusy(false);
     }
@@ -559,7 +723,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setSubFeedback('');
       await loadAll();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Review failed', description: err?.message });
+      showToast({ type: 'error', title: 'Review failed', description: friendlyFirestoreError(err) });
     } finally {
       setSubReviewBusy(false);
     }
@@ -594,7 +758,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       showToast({ type: 'success', title: 'Reward record saved' });
       await loadAll();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Reward error', description: err?.message });
+      showToast({ type: 'error', title: 'Reward error', description: friendlyFirestoreError(err) });
     } finally {
       setRewardBusy(false);
     }
@@ -1529,7 +1693,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                       showToast({
                                         type: 'error',
                                         title: 'Pin failed',
-                                        description: err?.message,
+                                        description: friendlyFirestoreError(err),
                                       });
                                     } finally {
                                       setPinBusyId(null);
@@ -1602,7 +1766,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         showToast({
                           type: 'error',
                           title: 'Delete failed',
-                          description: err?.message,
+                          description: friendlyFirestoreError(err),
                         });
                       }
                     }}
@@ -1669,7 +1833,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                         showToast({
                                           type: 'error',
                                           title: 'Approval failed',
-                                          description: err?.message,
+                                          description: friendlyFirestoreError(err),
                                         });
                                       }
                                     }}
