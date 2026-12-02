@@ -91,26 +91,8 @@
   }
 }
 
-.creators-spotlight-fade-left {
-  background: linear-gradient(to right, #020203, transparent);
-}
-
-.creators-spotlight-fade-right {
-  background: linear-gradient(to left, #020203, transparent);
-}
-
-/* Light theme: warm cream section like the reference */
-html.light .creators-spotlight {
-  background-color: #f6f1e7;
-}
-
-html.light .creators-spotlight-fade-left {
-  background: linear-gradient(to right, #f6f1e7, transparent);
-}
-
-html.light .creators-spotlight-fade-right {
-  background: linear-gradient(to left, #f6f1e7, transparent);
-}
+/* The spotlight section itself is cream in both themes (see the component);
+   only the marquee animation lives here. */
 
 /* Subtle architectural glitch animations for hero backdrop and BUILDERS logo */
 @keyframes builders-logo-jitter {
