@@ -1,1 +1,200 @@
-aW1wb3J0IFJlYWN0LCB7IHVzZU1lbW8gfSBmcm9tICdyZWFjdCc7CmltcG9ydCB7IEFycm93UmlnaHQsIEFycm93VXBSaWdodCwgQ2hlY2tDaXJjbGUyIH0gZnJvbSAnbHVjaWRlLXJlYWN0JzsKaW1wb3J0IHR5cGUgeyBBcHBSb3V0ZSwgQ3JlYXRvclByb2ZpbGUgfSBmcm9tICcuLi8uLi90eXBlcy9idWlsZGVycyc7CmltcG9ydCB0eXBlIHsgQ3JlYXRvclN0YXRzIH0gZnJvbSAnLi4vLi4vbGliL2NyZWF0b3JTdGF0cyc7CmltcG9ydCB7IGZvcm1hdE51bWJlckNvbXBhY3QgfSBmcm9tICcuLi8uLi9saWIvdmFsaWRhdGlvbic7CmltcG9ydCB7IFJlc2lsaWVudEltYWdlIH0gZnJvbSAnLi4vdWkvUHJpbWl0aXZlcyc7CgppbnRlcmZhY2UgVmVyaWZpZWRDcmVhdG9yc1Nwb3RsaWdodFByb3BzIHsKICBjcmVhdG9yczogQ3JlYXRvclByb2ZpbGVbXTsKICBzdGF0czogQ3JlYXRvclN0YXRzIHwgbnVsbDsKICBvblNlbGVjdENyZWF0b3I6IChjcmVhdG9yOiBDcmVhdG9yUHJvZmlsZSkgPT4gdm9pZDsKICBvbk5hdmlnYXRlOiAocm91dGU6IEFwcFJvdXRlKSA9PiB2b2lkOwp9CgpmdW5jdGlvbiBmb3JtYXRTdGF0KHZhbHVlOiBudW1iZXIgfCBudWxsKTogc3RyaW5nIHsKICByZXR1cm4gdmFsdWUgPT09IG51bGwgPyAn4oCUJyA6IGZvcm1hdE51bWJlckNvbXBhY3QodmFsdWUpOwp9CgpmdW5jdGlvbiBmb3JtYXRVcGRhdGVkQXQodXBkYXRlZEF0OiBzdHJpbmcgfCBudWxsKTogc3RyaW5nIHwgbnVsbCB7CiAgaWYgKCF1cGRhdGVkQXQpIHJldHVybiBudWxsOwogIGNvbnN0IGQgPSBuZXcgRGF0ZSh1cGRhdGVkQXQpOwogIGlmIChOdW1iZXIuaXNOYU4oZC5nZXRUaW1lKCkpKSByZXR1cm4gbnVsbDsKICByZXR1cm4gZC50b0xvY2FsZVN0cmluZygnZW4tVVMnLCB7CiAgICBtb250aDogJ3Nob3J0JywKICAgIGRheTogJ251bWVyaWMnLAogICAgaG91cjogJ251bWVyaWMnLAogICAgbWludXRlOiAnMi1kaWdpdCcsCiAgfSk7Cn0KCi8qKgogKiBWZXJpZmllZCBDcmVhdG9ycyBzcG90bGlnaHQuCiAqCiAqIFBpbm5lZCBjcmVhdG9ycyAoY2hvc2VuIGluIHRoZSBhZG1pbiBwYW5lbCkgbGVhZCB0aGUgc3RyaXA7IHdoZW4gbm90aGluZwogKiBpcyBwaW5uZWQgeWV0LCB0aGUgaGlnaGVzdC1zY29yZWQgdmVyaWZpZWQgY3JlYXRvcnMgZmlsbCBpdC4gVGhlIHN0cmlwIGlzCiAqIGFuIGFyYyDigJQgYmlnIGF0IGJvdGggZW5kcywgc21hbGxlciB0b3dhcmQgdGhlIG1pZGRsZSDigJQgYW5kIGl0IHNjcm9sbHMKICogZW5kbGVzc2x5IGZyb20gb25lIHNpZGUgdG8gdGhlIG90aGVyLCBwYXVzaW5nIG9uIGhvdmVyLgogKi8KZXhwb3J0IGZ1bmN0aW9uIFZlcmlmaWVkQ3JlYXRvcnNTcG90bGlnaHQoewogIGNyZWF0b3JzLAogIHN0YXRzLAogIG9uU2VsZWN0Q3JlYXRvciwKICBvbk5hdmlnYXRlLAp9OiBWZXJpZmllZENyZWF0b3JzU3BvdGxpZ2h0UHJvcHMpIHsKICBjb25zdCBzcG90bGlnaHQgPSB1c2VNZW1vKCgpID0+IHsKICAgIGNvbnN0IGFwcHJvdmVkID0gY3JlYXRvcnMuZmlsdGVyKChjKSA9PiBjLnZlcmlmaWNhdGlvblN0YXR1cyA9PT0gJ2FwcHJvdmVkJyk7CiAgICBjb25zdCBwaW5uZWQgPSBhcHByb3ZlZC5maWx0ZXIoKGMpID0+IGMucGlubmVkKTsKICAgIGNvbnN0IHJlc3QgPSBhcHByb3ZlZAogICAgICAuZmlsdGVyKChjKSA9PiAhYy5waW5uZWQpCiAgICAgIC5zb3J0KChhLCBiKSA9PiBiLmNyZWF0b3JTY29yZSAtIGEuY3JlYXRvclNjb3JlKTsKICAgIGNvbnN0IG9yZGVyZWQgPSBbLi4ucGlubmVkLCAuLi5yZXN0XS5zbGljZSgwLCAxMCk7CiAgICByZXR1cm4gb3JkZXJlZC5sZW5ndGggPiAwID8gb3JkZXJlZCA6IGNyZWF0b3JzLnNsaWNlKDAsIDYpOwogIH0sIFtjcmVhdG9yc10pOwoKICAvLyBPbmUgYXJjICJoYWxmIjogcmVwZWF0IHRoZSBsaXN0IHVudGlsIGl0IGlzIHdpZGUgZW5vdWdoIHRvIGZpbGwgdGhlCiAgLy8gdmlld3BvcnQsIHRoZW4gZHVwbGljYXRlIHRoZSBoYWxmIHNvIHRoZSAtNTAlIGxvb3AgaXMgc2VhbWxlc3MuCiAgY29uc3QgaGFsZiA9IHVzZU1lbW8oKCkgPT4gewogICAgaWYgKHNwb3RsaWdodC5sZW5ndGggPT09IDApIHJldHVybiBbXTsKICAgIGNvbnN0IG91dDogQ3JlYXRvclByb2ZpbGVbXSA9IFtdOwogICAgd2hpbGUgKG91dC5sZW5ndGggPCA4KSBvdXQucHVzaCguLi5zcG90bGlnaHQpOwogICAgcmV0dXJuIG91dC5zbGljZSgwLCBNYXRoLm1heCg4LCBzcG90bGlnaHQubGVuZ3RoKSk7CiAgfSwgW3Nwb3RsaWdodF0pOwoKICBjb25zdCB0cmFjayA9IHVzZU1lbW8oKCkgPT4gWy4uLmhhbGYsIC4uLmhhbGZdLCBbaGFsZl0pOwoKICAvLyBBcmM6IGNhcmRzIGdyb3cgYW5kIHJpc2UgdG93YXJkIGJvdGggZW5kcywgZGlwIHNtYWxsIGluIHRoZSBtaWRkbGUuCiAgY29uc3QgYXJjU3R5bGUgPSAoaW5kZXhJbkhhbGY6IG51bWJlcik6IFJlYWN0LkNTU1Byb3BlcnRpZXMgPT4gewogICAgY29uc3Qgb2Zmc2V0ID0gaW5kZXhJbkhhbGYgLSAoaGFsZi5sZW5ndGggLSAxKSAvIDI7CiAgICBjb25zdCBhYnMgPSBNYXRoLmFicyhvZmZzZXQpOwogICAgcmV0dXJuIHsKICAgICAgdHJhbnNmb3JtOiBgcm90YXRlWSgke29mZnNldCAqIDV9ZGVnKSB0cmFuc2xhdGVZKCR7LWFicyAqIDE0fXB4KSBzY2FsZSgkeygxICsgYWJzICogMC4wNSkudG9GaXhlZCgzKX0pYCwKICAgIH07CiAgfTsKCiAgY29uc3QgdXBkYXRlZExhYmVsID0gZm9ybWF0VXBkYXRlZEF0KHN0YXRzPy51cGRhdGVkQXQgPz8gbnVsbCk7CgogIHJldHVybiAoCiAgICA8c2VjdGlvbiBjbGFzc05hbWU9ImNyZWF0b3JzLXNwb3RsaWdodCByZWxhdGl2ZSBvdmVyZmxvdy1oaWRkZW4gYmctWyMwMjAyMDNdIHB5LTE2IHNtOnB5LTIwIGJvcmRlci10IGJvcmRlci13aGl0ZS9bMC4wNl0iPgogICAgICA8ZGl2IGNsYXNzTmFtZT0ibWF4LXctN3hsIG14LWF1dG8gcHgtNCBzbTpweC02IGxnOnB4LTggdGV4dC1jZW50ZXIiPgogICAgICAgIDxwIGNsYXNzTmFtZT0idGV4dC14cyBmb250LXNlbWlib2xkIHRyYWNraW5nLVswLjJlbV0gdXBwZXJjYXNlIHRleHQtYW1iZXItNDAwIj4KICAgICAgICAgIFZlcmlmaWVkIENyZWF0b3JzCiAgICAgICAgPC9wPgogICAgICAgIDxoMiBjbGFzc05hbWU9ImZvbnQtZGlzcGxheSB0ZXh0LTN4bCBzbTp0ZXh0LTR4bCBsZzp0ZXh0LVsyLjc1cmVtXSBmb250LWJvbGQgdGV4dC13aGl0ZSB0cmFja2luZy10aWdodCBsZWFkaW5nLXRpZ2h0IG10LTMiPgogICAgICAgICAgUmVhbCBjcmVhdG9ycy4gUmVhbCBhdWRpZW5jZXMuCiAgICAgICAgICA8YnIgY2xhc3NOYW1lPSJoaWRkZW4gc206YmxvY2siIC8+IFZlcmlmaWVkIGJ5IEJVSUxERVJTLgogICAgICAgIDwvaDI+CiAgICAgICAgPHAgY2xhc3NOYW1lPSJ0ZXh0LXNtIHNtOnRleHQtYmFzZSB0ZXh0LXppbmMtNDAwIGxlYWRpbmctcmVsYXhlZCBtYXgtdy0yeGwgbXgtYXV0byBtdC00Ij4KICAgICAgICAgIEV2ZXJ5IGZhY2UgaW4gdGhpcyBzcG90bGlnaHQgcGFzc2VkIG1hbnVhbCBwb3J0Zm9saW8sIGF1ZGllbmNlLWF1dGhlbnRpY2l0eQogICAgICAgICAgYW5kIGNvbnRlbnQgcmV2aWV3IOKAlCBhbmQgdGhlaXIgWCBudW1iZXJzIGFyZSB0cmFja2VkIGZyZXNoIGV2ZXJ5IGRheSwKICAgICAgICAgIG5ldmVyIGd1ZXNzZWQuCiAgICAgICAgPC9wPgogICAgICAgIDxkaXYgY2xhc3NOYW1lPSJmbGV4IGZsZXgtd3JhcCBpdGVtcy1jZW50ZXIganVzdGlmeS1jZW50ZXIgZ2FwLTMgbXQtNyI+CiAgICAgICAgICA8YnV0dG9uCiAgICAgICAgICAgIHR5cGU9ImJ1dHRvbiIKICAgICAgICAgICAgb25DbGljaz17KCkgPT4gb25OYXZpZ2F0ZSgnY3JlYXRvcnMnKX0KICAgICAgICAgICAgY2xhc3NOYW1lPSJpbmxpbmUtZmxleCBpdGVtcy1jZW50ZXIgZ2FwLTIgcm91bmRlZC1mdWxsIGJnLXdoaXRlIHB4LTUgcHktMi41IHRleHQtc20gZm9udC1zZW1pYm9sZCB0ZXh0LXppbmMtOTUwIGhvdmVyOmJnLXppbmMtMjAwIHRyYW5zaXRpb24tY29sb3JzIgogICAgICAgICAgPgogICAgICAgICAgICBCcm93c2UgY3JlYXRvciBkaXJlY3RvcnkKICAgICAgICAgICAgPEFycm93VXBSaWdodCBjbGFzc05hbWU9InctNCBoLTQiIC8+CiAgICAgICAgICA8L2J1dHRvbj4KICAgICAgICAgIDxidXR0b24KICAgICAgICAgICAgdHlwZT0iYnV0dG9uIgogICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiBvbk5hdmlnYXRlKCdqb2luJyl9CiAgICAgICAgICAgIGNsYXNzTmFtZT0iaW5saW5lLWZsZXggaXRlbXMtY2VudGVyIGdhcC0yIHJvdW5kZWQtZnVsbCBib3JkZXIgYm9yZGVyLXdoaXRlLzIwIHB4LTUgcHktMi41IHRleHQtc20gZm9udC1zZW1pYm9sZCB0ZXh0LXdoaXRlIGhvdmVyOmJvcmRlci1hbWJlci00MDAvNjAgaG92ZXI6dGV4dC1hbWJlci0zMDAgdHJhbnNpdGlvbi1jb2xvcnMiCiAgICAgICAgICA+CiAgICAgICAgICAgIEpvaW4gYXMgQ3JlYXRvcgogICAgICAgICAgICA8QXJyb3dSaWdodCBjbGFzc05hbWU9InctNCBoLTQiIC8+CiAgICAgICAgICA8L2J1dHRvbj4KICAgICAgICA8L2Rpdj4KICAgICAgPC9kaXY+CgogICAgICB7LyogQXJjIG1hcnF1ZWUg4oCUIHBpbm5lZCBjcmVhdG9ycywgYmlnIGF0IGJvdGggZW5kcywgc21hbGwgaW4gdGhlIG1pZGRsZSAqL30KICAgICAgPGRpdgogICAgICAgIGNsYXNzTmFtZT0iY3JlYXRvcnMtc3BvdGxpZ2h0LW1hcnF1ZWUgcmVsYXRpdmUgbXQtMTIgc206bXQtMTQgb3ZlcmZsb3ctaGlkZGVuIgogICAgICAgIHN0eWxlPXt7IHBlcnNwZWN0aXZlOiAnMTIwMHB4JyB9fQogICAgICA+CiAgICAgICAgPGRpdiBjbGFzc05hbWU9ImNyZWF0b3JzLXNwb3RsaWdodC10cmFjayBmbGV4IHctbWF4IGl0ZW1zLWVuZCBnYXAtNCBzbTpnYXAtNSBweS0xMCBweC0yIHdpbGwtY2hhbmdlLXRyYW5zZm9ybSI+CiAgICAgICAgICB7dHJhY2subWFwKChjcmVhdG9yLCBpKSA9PiB7CiAgICAgICAgICAgIGNvbnN0IGluSGFsZiA9IGkgJSBoYWxmLmxlbmd0aDsKICAgICAgICAgICAgY29uc3QgaGlkZGVuID0gaSA+PSBoYWxmLmxlbmd0aDsKICAgICAgICAgICAgcmV0dXJuICgKICAgICAgICAgICAgICA8YnV0dG9uCiAgICAgICAgICAgICAgICBrZXk9e2Ake2NyZWF0b3IudWlkfS0ke2l9YH0KICAgICAgICAgICAgICAgIHR5cGU9ImJ1dHRvbiIKICAgICAgICAgICAgICAgIGFyaWEtaGlkZGVuPXtoaWRkZW4gfHwgdW5kZWZpbmVkfQogICAgICAgICAgICAgICAgdGFiSW5kZXg9e2hpZGRlbiA/IC0xIDogMH0KICAgICAgICAgICAgICAgIG9uQ2xpY2s9eygpID0+IG9uU2VsZWN0Q3JlYXRvcihjcmVhdG9yKX0KICAgICAgICAgICAgICAgIGNsYXNzTmFtZT0iY3JlYXRvcnMtc3BvdGxpZ2h0LWNhcmQgZ3JvdXAgcmVsYXRpdmUgdy0zNiBzbTp3LTQ4IHNocmluay0wIG92ZXJmbG93LWhpZGRlbiByb3VuZGVkLTJ4bCB0ZXh0LWxlZnQgcmluZy0xIHJpbmctd2hpdGUvMTAgaG92ZXI6cmluZy1hbWJlci00MDAvNjAgdHJhbnNpdGlvbi1zaGFkb3cgZm9jdXM6b3V0bGluZS1ub25lIGZvY3VzLXZpc2libGU6cmluZy0yIGZvY3VzLXZpc2libGU6cmluZy1hbWJlci00MDAiCiAgICAgICAgICAgICAgICBzdHlsZT17YXJjU3R5bGUoaW5IYWxmKX0KICAgICAgICAgICAgICA+CiAgICAgICAgICAgICAgICA8UmVzaWxpZW50SW1hZ2UKICAgICAgICAgICAgICAgICAgc3JjPXtjcmVhdG9yLmF2YXRhclVybH0KICAgICAgICAgICAgICAgICAgYWx0PXtjcmVhdG9yLmRpc3BsYXlOYW1lfQogICAgICAgICAgICAgICAgICBmYWxsYmFja1RpdGxlPXtjcmVhdG9yLmRpc3BsYXlOYW1lfQogICAgICAgICAgICAgICAgICBjbGFzc05hbWU9ImFzcGVjdC1bMy80XSB3LWZ1bGwgb2JqZWN0LWNvdmVyIgogICAgICAgICAgICAgICAgLz4KICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPSJhYnNvbHV0ZSBpbnNldC14LTAgYm90dG9tLTAgYmctZ3JhZGllbnQtdG8tdCBmcm9tLWJsYWNrLzg1IHZpYS1ibGFjay80MCB0by10cmFuc3BhcmVudCBweC0zIHBiLTMgcHQtMTAiPgogICAgICAgICAgICAgICAgICA8cCBjbGFzc05hbWU9ImZsZXggaXRlbXMtY2VudGVyIGdhcC0xLjUgdGV4dC1zbSBmb250LXNlbWlib2xkIHRleHQtd2hpdGUgdHJ1bmNhdGUiPgogICAgICAgICAgICAgICAgICAgIHtjcmVhdG9yLmRpc3BsYXlOYW1lfQogICAgICAgICAgICAgICAgICAgIDxDaGVja0NpcmNsZTIgY2xhc3NOYW1lPSJ3LTMuNSBoLTMuNSB0ZXh0LWFtYmVyLTQwMCBzaHJpbmstMCIgLz4KICAgICAgICAgICAgICAgICAgPC9wPgogICAgICAgICAgICAgICAgICA8cCBjbGFzc05hbWU9InRleHQteHMgdGV4dC16aW5jLTMwMCB0cnVuY2F0ZSI+CiAgICAgICAgICAgICAgICAgICAgQHtjcmVhdG9yLnVzZXJuYW1lfQogICAgICAgICAgICAgICAgICA8L3A+CiAgICAgICAgICAgICAgICA8L2Rpdj4KICAgICAgICAgICAgICA8L2J1dHRvbj4KICAgICAgICAgICAgKTsKICAgICAgICAgIH0pfQogICAgICAgIDwvZGl2PgogICAgICAgIDxkaXYgY2xhc3NOYW1lPSJwb2ludGVyLWV2ZW50cy1ub25lIGFic29sdXRlIGluc2V0LXktMCBsZWZ0LTAgdy0xNiBzbTp3LTI4IGNyZWF0b3JzLXNwb3RsaWdodC1mYWRlLWxlZnQiIC8+CiAgICAgICAgPGRpdiBjbGFzc05hbWU9InBvaW50ZXItZXZlbnRzLW5vbmUgYWJzb2x1dGUgaW5zZXQteS0wIHJpZ2h0LTAgdy0xNiBzbTp3LTI4IGNyZWF0b3JzLXNwb3RsaWdodC1mYWRlLXJpZ2h0IiAvPgogICAgICA8L2Rpdj4KCiAgICAgIHsvKiBTdGF0cyDigJQgdHJhY2tlZCBmcm9tIFggZXZlcnkgMjRoLCB2ZXJpZmllZCBwcm9maWxlIHRvdGFscyBhcyBmYWxsYmFjayAqL30KICAgICAgPGRpdiBjbGFzc05hbWU9Im1heC13LTd4bCBteC1hdXRvIHB4LTQgc206cHgtNiBsZzpweC04IG10LTYgc206bXQtOCI+CiAgICAgICAgPGRpdiBjbGFzc05hbWU9ImdyaWQgZ3JpZC1jb2xzLTEgc206Z3JpZC1jb2xzLTMgZ2FwLTggc206Z2FwLTYgc206ZGl2aWRlLXggc206ZGl2aWRlLXdoaXRlL1swLjA4XSI+CiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT0idGV4dC1jZW50ZXIgc206dGV4dC1sZWZ0IHNtOnB4LTYgZmlyc3Q6cGwtMCI+CiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT0iZm9udC1kaXNwbGF5IHRleHQtMnhsIHNtOnRleHQtM3hsIGZvbnQtYm9sZCB0ZXh0LXdoaXRlIHRhYnVsYXItbnVtcyI+CiAgICAgICAgICAgICAge2Zvcm1hdFN0YXQoc3RhdHM/LnRvdGFscy5hdmdXZWVrbHlFbmdhZ2VtZW50ID8/IG51bGwpfQogICAgICAgICAgICA8L3A+CiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT0idGV4dC1zbSBmb250LXNlbWlib2xkIHRleHQtemluYy0xMDAgbXQtMiI+CiAgICAgICAgICAgICAgQXZlcmFnZSBXZWVrbHkgRW5nYWdlbWVudAogICAgICAgICAgICA8L3A+CiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT0idGV4dC14cyB0ZXh0LXppbmMtNDAwIGxlYWRpbmctcmVsYXhlZCBtdC0xIj4KICAgICAgICAgICAgICBNZWFuIGxpa2VzLCByZXBsaWVzIGFuZCByZXBvc3RzIGFjcm9zcyB2ZXJpZmllZCBjcmVhdG9ycyBvdmVyIHRoZQogICAgICAgICAgICAgIGxhc3QgNyBkYXlzLgogICAgICAgICAgICA8L3A+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPSJ0ZXh0LWNlbnRlciBzbTp0ZXh0LWxlZnQgc206cHgtNiI+CiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT0iZm9udC1kaXNwbGF5IHRleHQtMnhsIHNtOnRleHQtM3hsIGZvbnQtYm9sZCB0ZXh0LXdoaXRlIHRhYnVsYXItbnVtcyI+CiAgICAgICAgICAgICAge2Zvcm1hdFN0YXQoc3RhdHM/LnRvdGFscy50b3RhbEZvbGxvd2VycyA/PyBudWxsKX0KICAgICAgICAgICAgPC9wPgogICAgICAgICAgICA8cCBjbGFzc05hbWU9InRleHQtc20gZm9udC1zZW1pYm9sZCB0ZXh0LXppbmMtMTAwIG10LTIiPgogICAgICAgICAgICAgIFRvdGFsIENyZWF0b3IgRm9sbG93ZXJzCiAgICAgICAgICAgIDwvcD4KICAgICAgICAgICAgPHAgY2xhc3NOYW1lPSJ0ZXh0LXhzIHRleHQtemluYy00MDAgbGVhZGluZy1yZWxheGVkIG10LTEiPgogICAgICAgICAgICAgIENvbWJpbmVkIFggYXVkaWVuY2Ugb2YgZXZlcnkgdmVyaWZpZWQgY3JlYXRvciBpbiB0aGUgZGlyZWN0b3J5LgogICAgICAgICAgICA8L3A+CiAgICAgICAgICA8L2Rpdj4KICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPSJ0ZXh0LWNlbnRlciBzbTp0ZXh0LWxlZnQgc206cHgtNiBsYXN0OnByLTAiPgogICAgICAgICAgICA8cCBjbGFzc05hbWU9ImZvbnQtZGlzcGxheSB0ZXh0LTJ4bCBzbTp0ZXh0LTN4bCBmb250LWJvbGQgdGV4dC13aGl0ZSB0YWJ1bGFyLW51bXMiPgogICAgICAgICAgICAgIHtmb3JtYXRTdGF0KHN0YXRzPy50b3RhbHMud2Vla2x5Vmlld3MgPz8gbnVsbCl9CiAgICAgICAgICAgIDwvcD4KICAgICAgICAgICAgPHAgY2xhc3NOYW1lPSJ0ZXh0LXNtIGZvbnQtc2VtaWJvbGQgdGV4dC16aW5jLTEwMCBtdC0yIj4KICAgICAgICAgICAgICBXZWVrbHkgVmlld3MgUmF0ZQogICAgICAgICAgICA8L3A+CiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT0idGV4dC14cyB0ZXh0LXppbmMtNDAwIGxlYWRpbmctcmVsYXhlZCBtdC0xIj4KICAgICAgICAgICAgICBUb3RhbCB2aWV3cyBvbiB2ZXJpZmllZCBjcmVhdG9ycyZyc3F1bzsgcG9zdHMgb3ZlciB0aGUgbGFzdCA3IGRheXMuCiAgICAgICAgICAgIDwvcD4KICAgICAgICAgIDwvZGl2PgogICAgICAgIDwvZGl2PgogICAgICAgIDxwIGNsYXNzTmFtZT0idGV4dC1jZW50ZXIgdGV4dC1bMTFweF0gdGV4dC16aW5jLTUwMCBtdC02Ij4KICAgICAgICAgIHtzdGF0cz8uc291cmNlID09PSAneC10cmFja2VkJwogICAgICAgICAgICA/IGBUcmFja2VkIGZyb20gWCR7dXBkYXRlZExhYmVsID8gYCDCtyBVcGRhdGVkICR7dXBkYXRlZExhYmVsfWAgOiAnJ30gwrcgcmVmcmVzaGVzIGV2ZXJ5IDI0IGhvdXJzYAogICAgICAgICAgICA6ICdWZXJpZmllZCBwcm9maWxlIHRvdGFscyDCtyBYIHRyYWNraW5nIHJlZnJlc2hlcyBldmVyeSAyNCBob3Vycyd9CiAgICAgICAgPC9wPgogICAgICA8L2Rpdj4KICAgIDwvc2VjdGlvbj4KICApOwp9Cg==
+import React, { useMemo } from 'react';
+import { ArrowRight, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import type { AppRoute, CreatorProfile } from '../../types/builders';
+import type { CreatorStats } from '../../lib/creatorStats';
+import { formatNumberCompact } from '../../lib/validation';
+import { ResilientImage } from '../ui/Primitives';
+
+interface VerifiedCreatorsSpotlightProps {
+  creators: CreatorProfile[];
+  stats: CreatorStats | null;
+  onSelectCreator: (creator: CreatorProfile) => void;
+  onNavigate: (route: AppRoute) => void;
+}
+
+function formatStat(value: number | null): string {
+  return value === null ? '—' : formatNumberCompact(value);
+}
+
+function formatUpdatedAt(updatedAt: string | null): string | null {
+  if (!updatedAt) return null;
+  const d = new Date(updatedAt);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/**
+ * Verified Creators spotlight.
+ *
+ * Pinned creators (chosen in the admin panel) lead the strip; when nothing
+ * is pinned yet, the highest-scored verified creators fill it. The strip is
+ * an arc — big at both ends, smaller toward the middle — and it scrolls
+ * endlessly from one side to the other, pausing on hover.
+ */
+export function VerifiedCreatorsSpotlight({
+  creators,
+  stats,
+  onSelectCreator,
+  onNavigate,
+}: VerifiedCreatorsSpotlightProps) {
+  const spotlight = useMemo(() => {
+    const approved = creators.filter((c) => c.verificationStatus === 'approved');
+    const pinned = approved.filter((c) => c.pinned);
+    const rest = approved
+      .filter((c) => !c.pinned)
+      .sort((a, b) => b.creatorScore - a.creatorScore);
+    const ordered = [...pinned, ...rest].slice(0, 10);
+    return ordered.length > 0 ? ordered : creators.slice(0, 6);
+  }, [creators]);
+
+  // One arc "half": repeat the list until it is wide enough to fill the
+  // viewport, then duplicate the half so the -50% loop is seamless.
+  const half = useMemo(() => {
+    if (spotlight.length === 0) return [];
+    const out: CreatorProfile[] = [];
+    while (out.length < 8) out.push(...spotlight);
+    return out.slice(0, Math.max(8, spotlight.length));
+  }, [spotlight]);
+
+  const track = useMemo(() => [...half, ...half], [half]);
+
+  // Arc: cards grow and rise toward both ends, dip small in the middle.
+  const arcStyle = (indexInHalf: number): React.CSSProperties => {
+    const offset = indexInHalf - (half.length - 1) / 2;
+    const abs = Math.abs(offset);
+    return {
+      transform: `rotateY(${offset * 5}deg) translateY(${-abs * 14}px) scale(${(1 + abs * 0.05).toFixed(3)})`,
+    };
+  };
+
+  const updatedLabel = formatUpdatedAt(stats?.updatedAt ?? null);
+
+  return (
+    <section className="creators-spotlight relative overflow-hidden bg-[#020203] py-16 sm:py-20 border-t border-white/[0.06]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-400">
+          Verified Creators
+        </p>
+        <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-white tracking-tight leading-tight mt-3">
+          Real creators. Real audiences.
+          <br className="hidden sm:block" /> Verified by BUILDERS.
+        </h2>
+        <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-2xl mx-auto mt-4">
+          Every face in this spotlight passed manual portfolio, audience-authenticity
+          and content review — and their X numbers are tracked fresh every day,
+          never guessed.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-7">
+          <button
+            type="button"
+            onClick={() => onNavigate('creators')}
+            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 transition-colors"
+          >
+            Browse creator directory
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('join')}
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold text-white hover:border-amber-400/60 hover:text-amber-300 transition-colors"
+          >
+            Join as Creator
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Arc marquee — pinned creators, big at both ends, small in the middle */}
+      <div
+        className="creators-spotlight-marquee relative mt-12 sm:mt-14 overflow-hidden"
+        style={{ perspective: '1200px' }}
+      >
+        <div className="creators-spotlight-track flex w-max items-end gap-4 sm:gap-5 py-10 px-2 will-change-transform">
+          {track.map((creator, i) => {
+            const inHalf = i % half.length;
+            const hidden = i >= half.length;
+            return (
+              <button
+                key={`${creator.uid}-${i}`}
+                type="button"
+                aria-hidden={hidden || undefined}
+                tabIndex={hidden ? -1 : 0}
+                onClick={() => onSelectCreator(creator)}
+                className="creators-spotlight-card group relative w-36 sm:w-48 shrink-0 overflow-hidden rounded-2xl text-left ring-1 ring-white/10 hover:ring-amber-400/60 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                style={arcStyle(inHalf)}
+              >
+                <ResilientImage
+                  src={creator.avatarUrl}
+                  alt={creator.displayName}
+                  fallbackTitle={creator.displayName}
+                  className="aspect-[3/4] w-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10">
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-white truncate">
+                    {creator.displayName}
+                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  </p>
+                  <p className="text-xs text-zinc-300 truncate">
+                    @{creator.username}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-28 creators-spotlight-fade-left" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-28 creators-spotlight-fade-right" />
+      </div>
+
+      {/* Stats — tracked from X every 24h, verified profile totals as fallback */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-6 sm:divide-x sm:divide-white/[0.08]">
+          <div className="text-center sm:text-left sm:px-6 first:pl-0">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {formatStat(stats?.totals.avgWeeklyEngagement ?? null)}
+            </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Average Weekly Engagement
+            </p>
+            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
+              Mean likes, replies and reposts across verified creators over the
+              last 7 days.
+            </p>
+          </div>
+          <div className="text-center sm:text-left sm:px-6">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {formatStat(stats?.totals.totalFollowers ?? null)}
+            </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Total Creator Followers
+            </p>
+            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
+              Combined X audience of every verified creator in the directory.
+            </p>
+          </div>
+          <div className="text-center sm:text-left sm:px-6 last:pr-0">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {formatStat(stats?.totals.weeklyViews ?? null)}
+            </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Weekly Views Rate
+            </p>
+            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
+              Total views on verified creators&rsquo; posts over the last 7 days.
+            </p>
+          </div>
+        </div>
+        <p className="text-center text-[11px] text-zinc-500 mt-6">
+          {stats?.source === 'x-tracked'
+            ? `Tracked from X${updatedLabel ? ` · Updated ${updatedLabel}` : ''} · refreshes every 24 hours`
+            : 'Verified profile totals · X tracking refreshes every 24 hours'}
+        </p>
+      </div>
+    </section>
+  );
+}
