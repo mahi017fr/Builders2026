@@ -177,6 +177,7 @@ export interface Campaign {
   maxSlots: number;
   filledSlots: number;
   status: CampaignStatus;
+  pinned?: boolean;
   startDate: string;
   endDate: string;
   applicationDeadline: string;

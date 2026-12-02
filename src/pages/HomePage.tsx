@@ -65,13 +65,18 @@ export function HomePage({
     creatorProfile?.verificationStatus === 'approved';
 
   /* Featured section shows the top 3 campaigns that are running right
-     now: live (active) campaigns first, ending soonest on top, then
-     upcoming ones fill any remaining slots. */
+     now: pinned campaigns first, then live (active) campaigns, ending
+     soonest on top, then upcoming ones fill any remaining slots. */
   const featuredCampaigns = useMemo(() => {
     const rank = (c: Campaign) =>
       c.status === 'active' ? 0 : c.status === 'upcoming' ? 1 : 2;
     return [...campaigns]
-      .sort((a, b) => rank(a) - rank(b) || a.endDate.localeCompare(b.endDate))
+      .sort(
+        (a, b) =>
+          Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+          rank(a) - rank(b) ||
+          a.endDate.localeCompare(b.endDate)
+      )
       .slice(0, 3);
   }, [campaigns]);
 

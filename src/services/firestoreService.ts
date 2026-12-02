@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -834,6 +835,7 @@ export async function adminSaveCampaign(params: {
     platforms: string[];
     maxSlots: number;
     status: CampaignStatus;
+    pinned?: boolean;
     startDate: string;
     endDate: string;
     applicationDeadline: string;
@@ -876,6 +878,60 @@ export async function adminSaveCampaign(params: {
     return campaignId;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `campaigns/${campaignId}`);
+  }
+}
+
+export async function adminToggleCampaignPin(params: {
+  campaign: Campaign;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const ref = doc(db, 'campaigns', params.campaign.campaignId);
+  try {
+    await updateDoc(ref, {
+      pinned: !params.campaign.pinned,
+      updatedAt: serverTimestamp(),
+    });
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: params.campaign.pinned ? 'UNPIN_CAMPAIGN' : 'PIN_CAMPAIGN',
+      targetCollection: 'campaigns',
+      targetId: params.campaign.campaignId,
+      reason: params.campaign.title,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `campaigns/${params.campaign.campaignId}`);
+  }
+}
+
+export async function adminDeleteCampaign(params: {
+  campaignId: string;
+  campaignTitle: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'campaigns', params.campaignId));
+    const appsSnap = await getDocs(
+      query(
+        collection(db, 'campaignApplications'),
+        where('campaignId', '==', params.campaignId)
+      )
+    );
+    appsSnap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'DELETE_CAMPAIGN',
+      targetCollection: 'campaigns',
+      targetId: params.campaignId,
+      reason: params.campaignTitle,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `campaigns/${params.campaignId}`);
   }
 }
 

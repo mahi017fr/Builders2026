@@ -235,6 +235,17 @@ export function ProgramsPage({
     return matchesSearch && matchesPlatform;
   });
 
+  /* Pinned campaigns first, then live ones ending soonest. */
+  const sorted = [...filtered].sort((a, b) => {
+    const rank = (c: Campaign) =>
+      c.status === 'active' ? 0 : c.status === 'upcoming' ? 1 : 2;
+    return (
+      Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+      rank(a) - rank(b) ||
+      a.endDate.localeCompare(b.endDate)
+    );
+  });
+
   const handleApplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCampaign || !creatorProfile) return;
@@ -556,7 +567,7 @@ export function ProgramsPage({
 
         {loading ? (
           <LoadingRows count={4} />
-        ) : filtered.length === 0 ? (
+        ) : sorted.length === 0 ? (
           <EmptyState
             title="No matching programs"
             description="Adjust your status or platform filter to explore other BUILDERS campaigns."
@@ -570,7 +581,7 @@ export function ProgramsPage({
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-              {filtered.map((camp) => (
+              {sorted.map((camp) => (
                 <ProgramGlassCard
                   key={camp.campaignId}
                   campaign={camp}

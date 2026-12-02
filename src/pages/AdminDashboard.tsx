@@ -13,9 +13,11 @@ import {
   FolderKanban,
   Handshake,
   LayoutDashboard,
+  Pin,
   ScrollText,
   Settings,
   ShieldCheck,
+  Trash2,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -47,6 +49,7 @@ import {
 } from '../types/builders';
 import { useAuth } from '../context/AuthContext';
 import {
+  adminDeleteCampaign,
   adminFetchCollection,
   adminReviewCampaignApplication,
   adminReviewCreatorApplication,
@@ -56,6 +59,7 @@ import {
   adminSaveProject,
   adminSaveReward,
   adminSeedInitialPlatformData,
+  adminToggleCampaignPin,
   adminToggleCreatorSuspension,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
@@ -155,6 +159,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   });
   const [editingCamp, setEditingCamp] = useState<Campaign | null>(null);
   const [campBusy, setCampBusy] = useState(false);
+  const [deleteCampTarget, setDeleteCampTarget] = useState<Campaign | null>(null);
+  const [pinBusyId, setPinBusyId] = useState<string | null>(null);
 
   const [reviewSubTarget, setReviewSubTarget] = useState<Submission | null>(null);
   const [subDecision, setSubDecision] = useState<SubmissionStatus>('approved');
@@ -383,6 +389,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           platforms: parsed.data.platforms,
           maxSlots: parsed.data.maxSlots,
           status: parsed.data.status,
+          pinned: editingCamp?.pinned ?? false,
           startDate: parsed.data.startDate,
           endDate: parsed.data.endDate,
           applicationDeadline: parsed.data.applicationDeadline,
@@ -526,6 +533,30 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const pendingSubsCount = submissions.filter((s) => s.status === 'pending_review').length;
   const pendingPartnerCount = projectApps.filter((a) => a.status === 'pending').length;
 
+  const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
+  const totalVerifiedEngagement = verifiedProfiles.reduce(
+    (acc, p) => acc + (p.verifiedEngagement || 0),
+    0
+  );
+  const totalVerifiedViews = verifiedProfiles.reduce(
+    (acc, p) => acc + (p.verifiedViews || 0),
+    0
+  );
+
+  /* Pending applications first, then revision requests, then decided ones. */
+  const sortedCreatorApps = [...creatorApps].sort((a, b) => {
+    const rank = (s: string) =>
+      s === 'pending' ? 0 : s === 'revision_requested' ? 1 : s === 'approved' ? 2 : 3;
+    return rank(a.status) - rank(b.status);
+  });
+
+  /* Pinned campaigns first, then ending soonest. */
+  const sortedCampaigns = [...campaigns].sort(
+    (a, b) =>
+      Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+      a.endDate.localeCompare(b.endDate)
+  );
+
   const campaignAnalyticsData = campaigns.map((c) => {
     const campSubs = submissions.filter(
       (s) => s.campaignId === c.campaignId && s.status === 'approved'
@@ -610,6 +641,24 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
+                      <p className="text-xs text-zinc-400">Total Verified Engagement</p>
+                      <p className="font-mono text-2xl font-semibold text-emerald-400 mt-1.5 tabular-nums">
+                        {formatNumberCompact(totalVerifiedEngagement)}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 mt-1">
+                        Likes, comments & shares across all verified creators
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
+                      <p className="text-xs text-zinc-400">Total Verified Views</p>
+                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
+                        {formatNumberCompact(totalVerifiedViews)}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 mt-1">
+                        Across all verified creators
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
                       <p className="text-xs text-zinc-400">Pending Verifications</p>
                       <p className="font-mono text-2xl font-semibold text-amber-400 mt-1.5 tabular-nums">
                         {pendingCreatorAppsCount}
@@ -661,7 +710,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                     />
                   ) : (
                     <div className="space-y-4">
-                      {creatorApps.map((app) => (
+                      {sortedCreatorApps.map((app) => (
                         <div
                           key={app.uid}
                           className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-4"
@@ -684,16 +733,39 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 {app.telegram && <span>Telegram: {app.telegram}</span>}
                               </p>
                             </div>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => {
-                                setReviewCreatorTarget(app);
-                                setReviewCreatorFeedback(app.adminFeedback || '');
-                              }}
-                            >
-                              Review Dossier
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                              {app.status === 'pending' && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    onClick={() =>
+                                      void handleCreatorDecision(app, 'approved')
+                                    }
+                                  >
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    onClick={() =>
+                                      void handleCreatorDecision(app, 'rejected')
+                                    }
+                                  >
+                                    Reject
+                                  </Button>
+                                </>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setReviewCreatorTarget(app);
+                                  setReviewCreatorFeedback(app.adminFeedback || '');
+                                }}
+                              >
+                                Review Dossier
+                              </Button>
+                            </div>
                           </div>
                           {app.bio && <p className="text-sm text-zinc-300">{app.bio}</p>}
                         </div>
@@ -1323,10 +1395,15 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06] text-sm">
-                        {campaigns.map((c) => (
+                        {sortedCampaigns.map((c) => (
                           <tr key={c.campaignId}>
                             <td className="py-3.5 px-4">
-                              <p className="font-medium text-white">{c.title}</p>
+                              <p className="font-medium text-white flex items-center gap-1.5">
+                                {c.pinned && (
+                                  <Pin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                )}
+                                {c.title}
+                              </p>
                               <p className="text-xs text-zinc-500">{c.projectName}</p>
                             </td>
                             <td className="py-3.5 px-4">
@@ -1339,38 +1416,109 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               {c.rewardPool.toLocaleString()} {c.currency}
                             </td>
                             <td className="py-3.5 px-4 text-right">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setEditingCamp(c);
-                                  setCampForm({
-                                    projectId: c.projectId,
-                                    title: c.title,
-                                    summary: c.summary,
-                                    goals: c.goals,
-                                    eligibility: c.eligibility,
-                                    requirements: c.requirements,
-                                    rewardPool: String(c.rewardPool),
-                                    currency: c.currency,
-                                    rewardTerms: c.rewardTerms,
-                                    platforms: c.platforms,
-                                    maxSlots: String(c.maxSlots),
-                                    status: c.status,
-                                    startDate: c.startDate,
-                                    endDate: c.endDate,
-                                    applicationDeadline: c.applicationDeadline,
-                                  });
-                                }}
-                              >
-                                Edit
-                              </Button>
+                              <div className="inline-flex gap-2">
+                                <Button
+                                  size="sm"
+                                  variant={c.pinned ? 'primary' : 'ghost'}
+                                  disabled={pinBusyId === c.campaignId}
+                                  onClick={async () => {
+                                    setPinBusyId(c.campaignId);
+                                    try {
+                                      await adminToggleCampaignPin({
+                                        campaign: c,
+                                        adminUid,
+                                        adminEmail,
+                                      });
+                                      showToast({
+                                        type: 'success',
+                                        title: c.pinned
+                                          ? 'Campaign unpinned'
+                                          : 'Campaign pinned to top',
+                                      });
+                                      await loadAll();
+                                    } catch (err: any) {
+                                      showToast({
+                                        type: 'error',
+                                        title: 'Pin failed',
+                                        description: err?.message,
+                                      });
+                                    } finally {
+                                      setPinBusyId(null);
+                                    }
+                                  }}
+                                >
+                                  {c.pinned ? 'Unpin' : 'Pin'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setEditingCamp(c);
+                                    setCampForm({
+                                      projectId: c.projectId,
+                                      title: c.title,
+                                      summary: c.summary,
+                                      goals: c.goals,
+                                      eligibility: c.eligibility,
+                                      requirements: c.requirements,
+                                      rewardPool: String(c.rewardPool),
+                                      currency: c.currency,
+                                      rewardTerms: c.rewardTerms,
+                                      platforms: c.platforms,
+                                      maxSlots: String(c.maxSlots),
+                                      status: c.status,
+                                      startDate: c.startDate,
+                                      endDate: c.endDate,
+                                      applicationDeadline: c.applicationDeadline,
+                                    });
+                                  }}
+                                >
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => setDeleteCampTarget(c)}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete</span>
+                                </Button>
+                              </div>
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
+
+                  <ConfirmDialog
+                    open={Boolean(deleteCampTarget)}
+                    title={`Delete "${deleteCampTarget?.title}"?`}
+                    description="This permanently removes the campaign and its creator applications. This cannot be undone."
+                    confirmLabel="Delete Campaign"
+                    variant="danger"
+                    onConfirm={async () => {
+                      if (!deleteCampTarget) return;
+                      try {
+                        await adminDeleteCampaign({
+                          campaignId: deleteCampTarget.campaignId,
+                          campaignTitle: deleteCampTarget.title,
+                          adminUid,
+                          adminEmail,
+                        });
+                        setDeleteCampTarget(null);
+                        showToast({ type: 'success', title: 'Campaign deleted' });
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Delete failed',
+                          description: err?.message,
+                        });
+                      }
+                    }}
+                    onCancel={() => setDeleteCampTarget(null)}
+                  />
                 </div>
               )}
 

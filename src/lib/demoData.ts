@@ -52,6 +52,7 @@ export const SAMPLE_CAMPAIGNS: Campaign[] = [
   {
     campaignId: 'camp_aetheris_mainnet',
     projectId: 'proj_aetheris_l2',
+    pinned: true,
     projectName: 'Aetheris Rollup',
     title: 'Aetheris Mainnet Liquidity & Bridge Deep-Dive',
     summary:
