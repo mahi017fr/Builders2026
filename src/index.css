@@ -394,7 +394,8 @@
    The theme is toggled from the navbar (ThemeContext) and remembered
    in localStorage. Elements that must stay dark in both modes
    (modal dim overlays bg-black/75, image fades, the Join page's
-   black dot-matrix panel) use different classes and are untouched. */
+   black dot-matrix panel, the Verified Creators spotlight section)
+   use the exceptions at the end of this block and are untouched. */
 
 html.light {
   background-color: #fafafa;
@@ -710,4 +711,41 @@ html.light .join-panel .text-zinc-500 {
 }
 html.light .join-panel .hover\:text-white:hover {
   color: #ffffff;
+}
+
+/* Exception: the Verified Creators spotlight is a deliberate black
+   section in BOTH themes (its design is the dark gallery from the
+   reference, with white text and a white pill button), so it stays
+   black in light mode — and its text stays light. Placed last so it
+   wins over the surface/text remaps above. */
+html.light .creators-spotlight {
+  background-color: #020203 !important;
+  color: #f4f4f5;
+}
+html.light .creators-spotlight .text-white {
+  color: #ffffff;
+}
+html.light .creators-spotlight .text-zinc-100 {
+  color: #f4f4f5;
+}
+html.light .creators-spotlight .text-zinc-400 {
+  color: #a1a1aa;
+}
+html.light .creators-spotlight .text-zinc-500 {
+  color: #71717a;
+}
+html.light .creators-spotlight .text-amber-400 {
+  color: #fbbf24;
+}
+html.light .creators-spotlight .bg-white {
+  background-color: #ffffff;
+}
+html.light .creators-spotlight .text-zinc-950 {
+  color: #09090b;
+}
+html.light .creators-spotlight .hover\:bg-zinc-200:hover {
+  background-color: #e4e4e7;
+}
+html.light .creators-spotlight .border-white\/\[0\.06\] {
+  border-color: rgba(255, 255, 255, 0.06);
 }
