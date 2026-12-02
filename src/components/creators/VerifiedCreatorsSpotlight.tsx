@@ -54,6 +54,10 @@ export function VerifiedCreatorsSpotlight({
 
   // One arc "half": repeat the list until it is wide enough to fill the
   // viewport, then duplicate the half so the -50% loop is seamless.
+  // With fewer than 3 different creators the marquee is NOT used at all —
+  // repeating one face over and over looks broken, so the cards are shown
+  // once, centred, with no animation.
+  const canMarquee = spotlight.length >= 3;
   const half = useMemo(() => {
     if (spotlight.length === 0) return [];
     const out: CreatorProfile[] = [];
@@ -61,16 +65,64 @@ export function VerifiedCreatorsSpotlight({
     return out.slice(0, Math.max(8, spotlight.length));
   }, [spotlight]);
 
-  const track = useMemo(() => [...half, ...half], [half]);
+  const track = useMemo(
+    () => (canMarquee ? [...half, ...half] : spotlight),
+    [canMarquee, half, spotlight],
+  );
 
   // Arc: cards grow and rise toward both ends, dip small in the middle.
-  const arcStyle = (indexInHalf: number): React.CSSProperties => {
-    const offset = indexInHalf - (half.length - 1) / 2;
+  const arcStyle = (indexInHalf: number, halfLen: number): React.CSSProperties => {
+    const offset = indexInHalf - (halfLen - 1) / 2;
     const abs = Math.abs(offset);
     return {
       transform: `rotateY(${offset * 5}deg) translateY(${-abs * 14}px) scale(${(1 + abs * 0.05).toFixed(3)})`,
     };
   };
+
+  const renderCard = (
+    creator: CreatorProfile,
+    key: string,
+    indexInHalf: number,
+    halfLen: number,
+    hidden: boolean,
+  ) => (
+    <button
+      key={key}
+      type="button"
+      aria-hidden={hidden || undefined}
+      tabIndex={hidden ? -1 : 0}
+      onClick={() => onSelectCreator(creator)}
+      className="creators-spotlight-card group relative w-36 sm:w-48 shrink-0 overflow-hidden rounded-2xl text-left ring-1 ring-white/10 hover:ring-amber-400/60 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      style={arcStyle(indexInHalf, halfLen)}
+    >
+      {/* Full photo, never cropped: a blurred copy of the same photo fills
+          the 3:4 frame behind it, so square or wide avatars are shown whole
+          instead of being sliced into a giant face. Portraits that already
+          fit 3:4 cover the frame exactly and look unchanged. */}
+      {creator.avatarUrl && (
+        <img
+          src={creator.avatarUrl}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl opacity-60"
+        />
+      )}
+      <ResilientImage
+        src={creator.avatarUrl}
+        alt={creator.displayName}
+        fallbackTitle={creator.displayName}
+        className="relative aspect-[3/4] w-full object-contain"
+      />
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-white truncate">
+          {creator.displayName}
+          <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+        </p>
+        <p className="text-xs text-zinc-300 truncate">@{creator.username}</p>
+      </div>
+    </button>
+  );
 
   const updatedLabel = formatUpdatedAt(stats?.updatedAt ?? null);
 
@@ -109,46 +161,31 @@ export function VerifiedCreatorsSpotlight({
         </div>
       </div>
 
-      {/* Arc marquee — pinned creators, big at both ends, small in the middle */}
+      {/* Arc marquee — pinned creators, big at both ends, small in the middle.
+          With fewer than 3 creators the row is static and centred instead. */}
       <div
         className="creators-spotlight-marquee relative mt-12 sm:mt-14 overflow-hidden"
         style={{ perspective: '1200px' }}
       >
-        <div className="creators-spotlight-track flex w-max items-end gap-4 sm:gap-5 py-10 px-2 will-change-transform">
-          {track.map((creator, i) => {
-            const inHalf = i % half.length;
-            const hidden = i >= half.length;
-            return (
-              <button
-                key={`${creator.uid}-${i}`}
-                type="button"
-                aria-hidden={hidden || undefined}
-                tabIndex={hidden ? -1 : 0}
-                onClick={() => onSelectCreator(creator)}
-                className="creators-spotlight-card group relative w-36 sm:w-48 shrink-0 overflow-hidden rounded-2xl text-left ring-1 ring-white/10 hover:ring-amber-400/60 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                style={arcStyle(inHalf)}
-              >
-                <ResilientImage
-                  src={creator.avatarUrl}
-                  alt={creator.displayName}
-                  fallbackTitle={creator.displayName}
-                  className="aspect-[3/4] w-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10">
-                  <p className="flex items-center gap-1.5 text-sm font-semibold text-white truncate">
-                    {creator.displayName}
-                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  </p>
-                  <p className="text-xs text-zinc-300 truncate">
-                    @{creator.username}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-28 creators-spotlight-fade-left" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-28 creators-spotlight-fade-right" />
+        {canMarquee ? (
+          <>
+            <div className="creators-spotlight-track flex w-max items-end gap-4 sm:gap-5 py-10 px-2 will-change-transform">
+              {track.map((creator, i) => {
+                const inHalf = i % half.length;
+                const hidden = i >= half.length;
+                return renderCard(creator, `${creator.uid}-${i}`, inHalf, half.length, hidden);
+              })}
+            </div>
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-28 creators-spotlight-fade-left" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-28 creators-spotlight-fade-right" />
+          </>
+        ) : (
+          <div className="flex items-end justify-center gap-4 sm:gap-5 py-10 px-2">
+            {spotlight.map((creator, i) =>
+              renderCard(creator, creator.uid, i, spotlight.length, false),
+            )}
+          </div>
+        )}
       </div>
 
       {/* Stats — tracked from X every 24h, verified profile totals as fallback */}
