@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
 import type { CreatorStats } from '../../lib/creatorStats';
 import { SAMPLE_CREATORS } from '../../lib/demoData';
@@ -39,12 +39,17 @@ function formatUpdatedAt(updatedAt: string | null): string | null {
  * - 3D perspective: the centre images face straight forward, the left
  *   images tilt to the right on the Y axis and the right images tilt to
  *   the left, like a curved wall wrapping around the viewer.
- * - Rounded corners, soft shadow, very light cream background.
+ * - Rounded corners, soft shadow, BLACK background (the section sits on
+ *   the site's dark theme).
+ * - The photos are full-bleed profile pictures only — no name or handle
+ *   written on them, exactly like the reference.
  * - The row scrolls slowly side-to-side (pauses on hover); with fewer
  *   than 3 different creators it is shown once, centred, with no scroll.
  *
  * Pinned creators (chosen in the admin panel) lead the strip; when
  * nothing is pinned yet, the highest-scored verified creators fill it.
+ * Real creators are filled up to 8 different faces with sample creators
+ * so the row always looks full; a face is never repeated.
  */
 export function VerifiedCreatorsSpotlight({
   creators,
@@ -126,54 +131,37 @@ export function VerifiedCreatorsSpotlight({
     <button
       key={key}
       type="button"
+      aria-label={creator.displayName}
       aria-hidden={hidden || undefined}
       tabIndex={hidden ? -1 : 0}
       onClick={() => onSelectCreator(creator)}
-      className="creators-spotlight-card group relative shrink-0 overflow-hidden rounded-2xl text-left shadow-xl shadow-black/20 ring-1 ring-zinc-900/10 hover:ring-amber-500/70 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+      className="creators-spotlight-card group relative shrink-0 overflow-hidden rounded-2xl text-left shadow-xl shadow-black/20 ring-1 ring-white/10 hover:ring-amber-400/60 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
       style={arcStyle(indexInHalf, halfLen)}
     >
-      {/* Full photo, never cropped: a blurred copy of the same photo fills
-          the frame behind it, so square or wide avatars are shown whole
-          instead of being sliced into a giant face. Portraits that already
-          fit the frame cover it exactly and look unchanged. */}
-      {creator.avatarUrl && (
-        <img
-          src={creator.avatarUrl}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover scale-110 blur-xl opacity-60"
-        />
-      )}
+      {/* Full-bleed profile picture only — no name or handle on the photo,
+          exactly like the reference. */}
       <ResilientImage
         src={creator.avatarUrl}
         alt={creator.displayName}
         fallbackTitle={creator.displayName}
-        className="relative h-full w-full object-contain"
+        className="h-full w-full object-cover"
       />
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3 pb-3 pt-10">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-white truncate">
-          {creator.displayName}
-          <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-        </p>
-        <p className="text-xs text-zinc-300 truncate">@{creator.username}</p>
-      </div>
     </button>
   );
 
   const updatedLabel = formatUpdatedAt(stats?.updatedAt ?? null);
 
   return (
-    <section className="creators-spotlight relative overflow-hidden bg-[#f6f1e7] py-16 sm:py-20 border-y border-zinc-900/10">
+    <section className="creators-spotlight relative overflow-hidden bg-[#020203] py-16 sm:py-20 border-t border-white/[0.06]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-700">
+        <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-400">
           Verified Creators
         </p>
-        <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-zinc-900 tracking-tight leading-tight mt-3">
+        <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-white tracking-tight leading-tight mt-3">
           Real creators. Real audiences.
           <br className="hidden sm:block" /> Verified by BUILDERS.
         </h2>
-        <p className="text-sm sm:text-base text-zinc-600 leading-relaxed max-w-2xl mx-auto mt-4">
+        <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-2xl mx-auto mt-4">
           Every face in this spotlight passed manual portfolio, audience-authenticity
           and content review — and their X numbers are tracked fresh every day,
           never guessed.
@@ -182,7 +170,7 @@ export function VerifiedCreatorsSpotlight({
           <button
             type="button"
             onClick={() => onNavigate('creators')}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 shadow-sm ring-1 ring-zinc-900/10 hover:bg-zinc-100 transition-colors"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 transition-colors"
           >
             Browse creator directory
             <ArrowUpRight className="w-4 h-4" />
@@ -190,7 +178,7 @@ export function VerifiedCreatorsSpotlight({
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="inline-flex items-center gap-2 rounded-full border border-zinc-900/25 px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:border-amber-600 hover:text-amber-700 transition-colors"
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold text-white hover:border-amber-400/60 hover:text-amber-300 transition-colors"
           >
             Join as Creator
             <ArrowRight className="w-4 h-4" />
@@ -226,38 +214,38 @@ export function VerifiedCreatorsSpotlight({
 
       {/* Stats — tracked from X every 24h, verified profile totals as fallback */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-6 sm:divide-x sm:divide-zinc-900/10">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-6 sm:divide-x sm:divide-white/[0.08]">
           <div className="text-center sm:text-left sm:px-6 first:pl-0">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tabular-nums">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
               {formatStat(stats?.totals.avgWeeklyEngagement ?? null)}
             </p>
-            <p className="text-sm font-semibold text-zinc-800 mt-2">
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
               Average Weekly Engagement
             </p>
-            <p className="text-xs text-zinc-500 leading-relaxed mt-1">
+            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
               Mean likes, replies and reposts across verified creators over the
               last 7 days.
             </p>
           </div>
           <div className="text-center sm:text-left sm:px-6">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tabular-nums">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
               {formatStat(stats?.totals.totalFollowers ?? null)}
             </p>
-            <p className="text-sm font-semibold text-zinc-800 mt-2">
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
               Total Creator Followers
             </p>
-            <p className="text-xs text-zinc-500 leading-relaxed mt-1">
+            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
               Combined X audience of every verified creator in the directory.
             </p>
           </div>
           <div className="text-center sm:text-left sm:px-6 last:pr-0">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 tabular-nums">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
               {formatStat(stats?.totals.weeklyViews ?? null)}
             </p>
-            <p className="text-sm font-semibold text-zinc-800 mt-2">
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
               Weekly Views Rate
             </p>
-            <p className="text-xs text-zinc-500 leading-relaxed mt-1">
+            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
               Total views on verified creators&rsquo; posts over the last 7 days.
             </p>
           </div>
