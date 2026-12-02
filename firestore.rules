@@ -226,7 +226,7 @@ service cloud.firestore {
           'campaignId', 'projectId', 'projectName', 'projectLogoUrl', 'title',
           'summary', 'goals', 'eligibility', 'requirements', 'bannerUrl',
           'rewardPool', 'currency', 'rewardTerms', 'rewardDistribution', 'platforms',
-          'maxSlots', 'filledSlots', 'status', 'startDate', 'endDate',
+          'maxSlots', 'filledSlots', 'status', 'pinned', 'startDate', 'endDate',
           'applicationDeadline', 'createdBy', 'createdAt', 'updatedAt'
         ])
         && data.campaignId == campaignId
@@ -249,6 +249,7 @@ service cloud.firestore {
         && data.maxSlots is number && data.maxSlots >= 1 && data.maxSlots <= 10000
         && data.filledSlots is number && data.filledSlots >= 0 && data.filledSlots <= data.maxSlots
         && data.status in ['draft', 'upcoming', 'active', 'paused', 'completed', 'cancelled']
+        && (!('pinned' in data) || data.pinned is bool)
         && isValidString(data.startDate, 4, 40)
         && isValidString(data.endDate, 4, 40)
         && isValidString(data.applicationDeadline, 4, 40)
