@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { ArrowRight, ArrowUpRight, CheckCircle2 } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
 import type { CreatorStats } from '../../lib/creatorStats';
+import { SAMPLE_CREATORS } from '../../lib/demoData';
 import { formatNumberCompact } from '../../lib/validation';
 import { ResilientImage } from '../ui/Primitives';
 
@@ -57,18 +58,34 @@ export function VerifiedCreatorsSpotlight({
     const rest = approved
       .filter((c) => !c.pinned)
       .sort((a, b) => b.creatorScore - a.creatorScore);
-    const ordered = [...pinned, ...rest].slice(0, 10);
-    return ordered.length > 0 ? ordered : creators.slice(0, 6);
+    const real = [...pinned, ...rest];
+    if (real.length === 0) {
+      // No real creator approved yet: show the sample directory (the
+      // section's long-standing empty state).
+      return creators.length > 0
+        ? creators.slice(0, 8)
+        : SAMPLE_CREATORS.slice(0, 8);
+    }
+    // The row must look like the reference: up to 8 DIFFERENT faces.
+    // Real approved creators lead (pinned first); sample creators fill the
+    // remaining slots until more real creators are approved, and they are
+    // replaced one by one as real ones arrive. A face is NEVER repeated
+    // to fill the row — one creator, one card.
+    const seen = new Set(real.map((c) => c.uid));
+    const filler = SAMPLE_CREATORS.filter((c) => !seen.has(c.uid));
+    return [...real, ...filler].slice(0, 8);
   }, [creators]);
 
   // One arc "half": 8 images, repeated until it is wide enough, then
-  // duplicated so the -50% loop is seamless. With fewer than 3 different
-  // creators the marquee is NOT used at all — repeating one face over and
-  // over looks broken, so the cards are shown once, centred, with no
-  // animation.
+  // duplicated so the -50% loop is seamless. With 4+ different creators
+  // the half is just the unique list — no repeats at all. Only with
+  // fewer than 4 unique faces is the list repeated to reach 8 slots.
+  // With fewer than 3 different creators the marquee is NOT used at all —
+  // the cards are shown once, centred, with no animation.
   const canMarquee = spotlight.length >= 3;
   const half = useMemo(() => {
     if (spotlight.length === 0) return [];
+    if (spotlight.length >= 4) return spotlight;
     const out: CreatorProfile[] = [];
     while (out.length < 8) out.push(...spotlight);
     return out.slice(0, Math.max(8, spotlight.length));
