@@ -62,6 +62,7 @@ import {
   adminSaveReward,
   adminSeedInitialPlatformData,
   adminToggleCampaignPin,
+  adminToggleCreatorPin,
   adminToggleCreatorSuspension,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
@@ -1185,10 +1186,21 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06] text-sm">
-                        {profiles.map((p) => (
+                        {[...profiles]
+                          .sort(
+                            (a, b) =>
+                              Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
+                              b.creatorScore - a.creatorScore,
+                          )
+                          .map((p) => (
                           <tr key={p.uid}>
                             <td className="py-3.5 px-4">
-                              <p className="font-medium text-white">{p.displayName}</p>
+                              <p className="font-medium text-white flex items-center gap-1.5">
+                                {p.displayName}
+                                {p.pinned && (
+                                  <Pin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                )}
+                              </p>
                               <p className="text-xs text-zinc-500">@{p.username}</p>
                             </td>
                             <td className="py-3.5 px-4">
@@ -1201,18 +1213,52 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               {formatNumberCompact(p.verifiedViews)}
                             </td>
                             <td className="py-3.5 px-4 text-right">
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setSuspendTarget(p);
-                                  setSuspendReason('');
-                                }}
-                              >
-                                {p.verificationStatus === 'suspended'
-                                  ? 'Reinstate'
-                                  : 'Suspend'}
-                              </Button>
+                              <div className="inline-flex gap-2">
+                                <Button
+                                  size="sm"
+                                  variant={p.pinned ? 'primary' : 'ghost'}
+                                  disabled={pinBusyId === p.uid}
+                                  onClick={async () => {
+                                    setPinBusyId(p.uid);
+                                    try {
+                                      await adminToggleCreatorPin({
+                                        profile: p,
+                                        adminUid,
+                                        adminEmail,
+                                      });
+                                      showToast({
+                                        type: 'success',
+                                        title: p.pinned
+                                          ? 'Creator unpinned'
+                                          : 'Creator pinned to spotlight',
+                                      });
+                                      await loadAll();
+                                    } catch (err: any) {
+                                      showToast({
+                                        type: 'error',
+                                        title: 'Pin failed',
+                                        description: friendlyFirestoreError(err),
+                                      });
+                                    } finally {
+                                      setPinBusyId(null);
+                                    }
+                                  }}
+                                >
+                                  {p.pinned ? 'Unpin' : 'Pin'}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setSuspendTarget(p);
+                                    setSuspendReason('');
+                                  }}
+                                >
+                                  {p.verificationStatus === 'suspended'
+                                    ? 'Reinstate'
+                                    : 'Suspend'}
+                                </Button>
+                              </div>
                             </td>
                           </tr>
                         ))}
