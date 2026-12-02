@@ -18,6 +18,8 @@ export const CREATOR_NADIA_AVATAR =
   '/src/assets/images/creator_portrait_nadia_1795168658531.jpg';
 export const CREATOR_KENJI_AVATAR =
   '/src/assets/images/creator_portrait_kenji_1795168659670.jpg';
+export const CREATOR_PRIYA_AVATAR =
+  '/src/assets/images/creator_portrait_priya_1796254927324.jpg';
 
 export const SAMPLE_PROJECTS: Project[] = [
   {
@@ -272,6 +274,28 @@ export const SAMPLE_CREATORS: CreatorProfile[] = [
     verifiedViews: 231000,
     verifiedEngagement: 11200,
     completedCampaigns: 5,
+    isPublic: true,
+    verificationStatus: 'approved',
+    updatedAt: null,
+  },
+  {
+    uid: 'sample_creator_priya',
+    username: 'priya_onchain',
+    displayName: 'Priya Nair',
+    avatarUrl: CREATOR_PRIYA_AVATAR,
+    country: 'India',
+    showCountry: true,
+    bio: 'DeFi educator breaking down on-chain trading, wallet security, and protocol economics for new builders across Asia.',
+    xUrl: 'https://x.com/priya_onchain',
+    portfolioUrl: 'https://priyaonchain.example.org',
+    specialty: 'DeFi Education',
+    reviewedAudienceSize: 28400,
+    creatorScore: 5980,
+    weeklyScore: 1310,
+    monthlyScore: 3720,
+    verifiedViews: 198000,
+    verifiedEngagement: 9800,
+    completedCampaigns: 3,
     isPublic: true,
     verificationStatus: 'approved',
     updatedAt: null,
