@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppRoute, Campaign, CreatorProfile } from './types/builders';
+import { SAMPLE_CAMPAIGNS, SAMPLE_CREATORS } from './lib/demoData';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -22,29 +23,86 @@ import { CreatorDashboard } from './pages/CreatorDashboard';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { JoinCreatorPage } from './pages/JoinCreatorPage';
 
+type ParsedRoute = { route: AppRoute; campaign: Campaign | null; creator: CreatorProfile | null };
+
+const noSelection = (route: AppRoute): ParsedRoute => ({ route, campaign: null, creator: null });
+
+/** Map a URL path to the app route it should open (deep links like /admin, /programs/...). */
+function parseRoute(pathname: string): ParsedRoute {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.length === 0) return noSelection('home');
+  const [first, second] = segments;
+  if (first === 'programs') {
+    if (!second) return noSelection('programs');
+    const campaign = SAMPLE_CAMPAIGNS.find((c) => c.campaignId === second) ?? null;
+    return campaign ? { route: 'program-detail', campaign, creator: null } : noSelection('programs');
+  }
+  if (first === 'creators') {
+    if (!second) return noSelection('creators');
+    const creator = SAMPLE_CREATORS.find((c) => c.uid === second || c.username === second) ?? null;
+    return creator ? { route: 'creator-detail', campaign: null, creator } : noSelection('creators');
+  }
+  const simple: AppRoute[] = ['join', 'leaderboard', 'partnership', 'about', 'terms', 'privacy', 'dashboard', 'admin'];
+  if (simple.includes(first as AppRoute)) return noSelection(first as AppRoute);
+  return noSelection('home');
+}
+
+/** The URL path for a route, so in-app navigation keeps the address bar in sync. */
+function pathFor(route: AppRoute, campaign: Campaign | null, creator: CreatorProfile | null): string {
+  switch (route) {
+    case 'home':
+      return '/';
+    case 'program-detail':
+      return campaign ? `/programs/${campaign.campaignId}` : '/programs';
+    case 'creator-detail':
+      return creator ? `/creators/${creator.username}` : '/creators';
+    default:
+      return `/${route}`;
+  }
+}
+
 function BuildersAppShell() {
-  const [route, setRoute] = useState<AppRoute>('home');
-  const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(null);
-  const [selectedCreator, setSelectedCreator] = useState<CreatorProfile | null>(null);
+  const [initial] = useState(() => parseRoute(window.location.pathname));
+  const [route, setRoute] = useState<AppRoute>(initial.route);
+  const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(initial.campaign);
+  const [selectedCreator, setSelectedCreator] = useState<CreatorProfile | null>(initial.creator);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
 
+  // Back/forward buttons: follow the URL back to its route.
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseRoute(window.location.pathname);
+      setRoute(parsed.route);
+      setSelectedCampaign(parsed.campaign);
+      setSelectedCreator(parsed.creator);
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigateTo = (next: AppRoute) => {
+    const campaign = next === 'program-detail' ? selectedCampaign : null;
+    const creator = next === 'creator-detail' ? selectedCreator : null;
     if (next !== 'program-detail') setSelectedCampaign(null);
     if (next !== 'creator-detail') setSelectedCreator(null);
     setRoute(next);
+    window.history.pushState(null, '', pathFor(next, campaign, creator));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectCampaign = (camp: Campaign | null) => {
     setSelectedCampaign(camp);
     setRoute(camp ? 'program-detail' : 'programs');
+    window.history.pushState(null, '', camp ? `/programs/${camp.campaignId}` : '/programs');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectCreator = (profile: CreatorProfile | null) => {
     setSelectedCreator(profile);
     setRoute(profile ? 'creator-detail' : 'creators');
+    window.history.pushState(null, '', profile ? `/creators/${profile.username}` : '/creators');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
