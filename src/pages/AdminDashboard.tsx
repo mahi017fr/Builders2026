@@ -159,6 +159,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
 
   const [campForm, setCampForm] = useState({
     projectId: '',
+    projectLogoUrl: '',
+    bannerUrl: '',
     title: '',
     summary: '',
     goals: '',
@@ -628,7 +630,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         data: {
           projectId: proj.projectId,
           projectName: proj.name,
-          projectLogoUrl: proj.logoUrl,
+          projectLogoUrl: parsed.data.projectLogoUrl || proj.logoUrl || undefined,
           title: parsed.data.title,
           summary: parsed.data.summary,
           goals: parsed.data.goals,
@@ -657,6 +659,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setEditingCamp(null);
       setCampForm({
         projectId: projects[0]?.projectId || '',
+        projectLogoUrl: '',
+        bannerUrl: '',
         title: '',
         summary: '',
         goals: '',
@@ -1625,6 +1629,36 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         className={inputBaseClass}
                       />
                     </FormField>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField
+                        label="Project Logo URL"
+                        hint="Logo shown on the campaign card. Leave empty to use the project's logo."
+                      >
+                        <input
+                          type="url"
+                          value={campForm.projectLogoUrl}
+                          onChange={(e) =>
+                            setCampForm({ ...campForm, projectLogoUrl: e.target.value })
+                          }
+                          className={inputBaseClass}
+                          placeholder="https://..."
+                        />
+                      </FormField>
+                      <FormField
+                        label="Banner Image URL"
+                        hint="Banner shown on the campaign card. Leave empty to use the project's banner."
+                      >
+                        <input
+                          type="url"
+                          value={campForm.bannerUrl}
+                          onChange={(e) =>
+                            setCampForm({ ...campForm, bannerUrl: e.target.value })
+                          }
+                          className={inputBaseClass}
+                          placeholder="https://..."
+                        />
+                      </FormField>
+                    </div>
                     <div className="flex justify-end">
                       <Button type="submit" disabled={campBusy}>
                         {campBusy
@@ -1709,6 +1743,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                     setEditingCamp(c);
                                     setCampForm({
                                       projectId: c.projectId,
+                                      projectLogoUrl: c.projectLogoUrl || '',
+                                      bannerUrl: c.bannerUrl || '',
                                       title: c.title,
                                       summary: c.summary,
                                       goals: c.goals,

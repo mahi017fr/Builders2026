@@ -103,6 +103,7 @@ export const projectApplicationSchema = z.object({
 
 export const campaignSchema = z.object({
   projectId: z.string().trim().min(1, 'Select a partner project').max(128),
+  projectLogoUrl: optionalUrlSchema,
   title: z.string().trim().min(4, 'Title min 4 characters').max(140),
   summary: z.string().trim().min(10, 'Summary min 10 characters').max(500),
   goals: z.string().trim().min(10, 'Goals min 10 characters').max(2000),
