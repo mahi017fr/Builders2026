@@ -80,14 +80,19 @@ export function computeProfileStats(creators: CreatorProfile[]): CreatorStats {
   const totalFollowers = sum((c) => c.reviewedAudienceSize);
   const weeklyViews = sum((c) => c.verifiedViews);
   const engagementSum = sum((c) => c.verifiedEngagement);
+  // A 0 here means "not verified/tracked yet", not a real weekly zero —
+  // these fields are cumulative verified totals, not 7-day numbers — so a
+  // zero total is shown as missing ("—") rather than a misleading 0.
   return {
     source: 'profiles',
     updatedAt: null,
     totals: {
-      totalFollowers: list.length > 0 ? totalFollowers : null,
-      weeklyViews: list.length > 0 ? weeklyViews : null,
+      totalFollowers: list.length > 0 && totalFollowers > 0 ? totalFollowers : null,
+      weeklyViews: list.length > 0 && weeklyViews > 0 ? weeklyViews : null,
       avgWeeklyEngagement:
-        list.length > 0 ? Math.round(engagementSum / list.length) : null,
+        list.length > 0 && engagementSum > 0
+          ? Math.round(engagementSum / list.length)
+          : null,
     },
   };
 }
