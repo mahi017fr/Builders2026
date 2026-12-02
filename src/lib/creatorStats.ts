@@ -1,1 +1,93 @@
-aW1wb3J0IHR5cGUgeyBDcmVhdG9yUHJvZmlsZSB9IGZyb20gJy4uL3R5cGVzL2J1aWxkZXJzJzsKCi8qKgogKiBTdGF0cyBmb3IgdGhlIFZlcmlmaWVkIENyZWF0b3JzIHNwb3RsaWdodC4KICoKICogU291cmNlIG9mIHRydXRoIGlzIGBwdWJsaWMvY3JlYXRvci1zdGF0cy5qc29uYCwgd3JpdHRlbiBldmVyeSAyNCBob3VycyBieQogKiB0aGUgYGNyZWF0b3Itc3RhdHNgIEdpdEh1YiB3b3JrZmxvdyAoc2NyaXB0cy9zeW5jLWNyZWF0b3Itc3RhdHMubWpzKSwgd2hpY2gKICogdHJhY2tzIGV2ZXJ5IGFwcHJvdmVkIGNyZWF0b3Igb24gWCB0aHJvdWdoIHRoZSBzYW1lIGZyZWUgcHVibGljIG1pcnJvcnMgYXMKICogdGhlIFggcHJvZmlsZSB0cmFja2VyLiBXaGVuIHRoYXQgZmlsZSBpcyBtaXNzaW5nIG9yIGEgbWV0cmljIGhhcyBubyByZWFsCiAqIG51bWJlciB5ZXQsIHdlIGZhbGwgYmFjayB0byB0aGUgYWRtaW4tdmVyaWZpZWQgbnVtYmVycyBzdG9yZWQgb24gdGhlCiAqIGNyZWF0b3IgcHJvZmlsZXMgdGhlbXNlbHZlcy4gQSBtaXNzaW5nIG1ldHJpYyBpcyBzaG93biBhcyAi4oCUIiDigJQgYSBudW1iZXIKICogaXMgbmV2ZXIgaW52ZW50ZWQuCiAqLwpleHBvcnQgaW50ZXJmYWNlIENyZWF0b3JTdGF0c1RvdGFscyB7CiAgdG90YWxGb2xsb3dlcnM6IG51bWJlciB8IG51bGw7CiAgd2Vla2x5Vmlld3M6IG51bWJlciB8IG51bGw7CiAgYXZnV2Vla2x5RW5nYWdlbWVudDogbnVtYmVyIHwgbnVsbDsKfQoKZXhwb3J0IGludGVyZmFjZSBDcmVhdG9yU3RhdHMgewogIHNvdXJjZTogJ3gtdHJhY2tlZCcgfCAncHJvZmlsZXMnOwogIHVwZGF0ZWRBdDogc3RyaW5nIHwgbnVsbDsKICB0b3RhbHM6IENyZWF0b3JTdGF0c1RvdGFsczsKfQoKZXhwb3J0IGludGVyZmFjZSBDcmVhdG9yU3RhdHNGaWxlIHsKICB1cGRhdGVkQXQ/OiBzdHJpbmc7CiAgc291cmNlPzogc3RyaW5nOwogIHRvdGFscz86IHsKICAgIHRvdGFsRm9sbG93ZXJzPzogbnVtYmVyIHwgbnVsbDsKICAgIHdlZWtseVZpZXdzPzogbnVtYmVyIHwgbnVsbDsKICAgIGF2Z1dlZWtseUVuZ2FnZW1lbnQ/OiBudW1iZXIgfCBudWxsOwogIH07Cn0KCmZ1bmN0aW9uIGFzTnVtYmVyT3JOdWxsKHZhbHVlOiB1bmtub3duKTogbnVtYmVyIHwgbnVsbCB7CiAgcmV0dXJuIHR5cGVvZiB2YWx1ZSA9PT0gJ251bWJlcicgJiYgTnVtYmVyLmlzRmluaXRlKHZhbHVlKSAmJiB2YWx1ZSA+PSAwCiAgICA/IHZhbHVlCiAgICA6IG51bGw7Cn0KCmV4cG9ydCBmdW5jdGlvbiBwYXJzZUNyZWF0b3JTdGF0c0ZpbGUoZGF0YTogdW5rbm93bik6IENyZWF0b3JTdGF0cyB8IG51bGwgewogIGlmICghZGF0YSB8fCB0eXBlb2YgZGF0YSAhPT0gJ29iamVjdCcpIHJldHVybiBudWxsOwogIGNvbnN0IGQgPSBkYXRhIGFzIENyZWF0b3JTdGF0c0ZpbGU7CiAgaWYgKCFkLnRvdGFscyB8fCB0eXBlb2YgZC50b3RhbHMgIT09ICdvYmplY3QnKSByZXR1cm4gbnVsbDsKICBjb25zdCB0b3RhbHM6IENyZWF0b3JTdGF0c1RvdGFscyA9IHsKICAgIHRvdGFsRm9sbG93ZXJzOiBhc051bWJlck9yTnVsbChkLnRvdGFscy50b3RhbEZvbGxvd2VycyksCiAgICB3ZWVrbHlWaWV3czogYXNOdW1iZXJPck51bGwoZC50b3RhbHMud2Vla2x5Vmlld3MpLAogICAgYXZnV2Vla2x5RW5nYWdlbWVudDogYXNOdW1iZXJPck51bGwoZC50b3RhbHMuYXZnV2Vla2x5RW5nYWdlbWVudCksCiAgfTsKICBpZiAoCiAgICB0b3RhbHMudG90YWxGb2xsb3dlcnMgPT09IG51bGwgJiYKICAgIHRvdGFscy53ZWVrbHlWaWV3cyA9PT0gbnVsbCAmJgogICAgdG90YWxzLmF2Z1dlZWtseUVuZ2FnZW1lbnQgPT09IG51bGwKICApIHsKICAgIHJldHVybiBudWxsOwogIH0KICByZXR1cm4gewogICAgc291cmNlOiAneC10cmFja2VkJywKICAgIHVwZGF0ZWRBdDogdHlwZW9mIGQudXBkYXRlZEF0ID09PSAnc3RyaW5nJyA/IGQudXBkYXRlZEF0IDogbnVsbCwKICAgIHRvdGFscywKICB9Owp9CgpleHBvcnQgYXN5bmMgZnVuY3Rpb24gZmV0Y2hDcmVhdG9yU3RhdHMoKTogUHJvbWlzZTxDcmVhdG9yU3RhdHMgfCBudWxsPiB7CiAgdHJ5IHsKICAgIGNvbnN0IHJlcyA9IGF3YWl0IGZldGNoKCcvY3JlYXRvci1zdGF0cy5qc29uJywgeyBjYWNoZTogJ25vLWNhY2hlJyB9KTsKICAgIGlmICghcmVzLm9rKSByZXR1cm4gbnVsbDsKICAgIHJldHVybiBwYXJzZUNyZWF0b3JTdGF0c0ZpbGUoYXdhaXQgcmVzLmpzb24oKSk7CiAgfSBjYXRjaCB7CiAgICByZXR1cm4gbnVsbDsKICB9Cn0KCi8qKiBGYWxsYmFjayBmcm9tIHRoZSBhZG1pbi12ZXJpZmllZCBudW1iZXJzIG9uIHRoZSBjcmVhdG9yIHByb2ZpbGVzLiAqLwpleHBvcnQgZnVuY3Rpb24gY29tcHV0ZVByb2ZpbGVTdGF0cyhjcmVhdG9yczogQ3JlYXRvclByb2ZpbGVbXSk6IENyZWF0b3JTdGF0cyB7CiAgY29uc3QgbGlzdCA9IGNyZWF0b3JzLmZpbHRlcigoYykgPT4gYy52ZXJpZmljYXRpb25TdGF0dXMgPT09ICdhcHByb3ZlZCcpOwogIGNvbnN0IHN1bSA9IChwaWNrOiAoYzogQ3JlYXRvclByb2ZpbGUpID0+IG51bWJlciB8IHVuZGVmaW5lZCkgPT4KICAgIGxpc3QucmVkdWNlKChhY2MsIGMpID0+IGFjYyArIChwaWNrKGMpID8/IDApLCAwKTsKICBjb25zdCB0b3RhbEZvbGxvd2VycyA9IHN1bSgoYykgPT4gYy5yZXZpZXdlZEF1ZGllbmNlU2l6ZSk7CiAgY29uc3Qgd2Vla2x5Vmlld3MgPSBzdW0oKGMpID0+IGMudmVyaWZpZWRWaWV3cyk7CiAgY29uc3QgZW5nYWdlbWVudFN1bSA9IHN1bSgoYykgPT4gYy52ZXJpZmllZEVuZ2FnZW1lbnQpOwogIHJldHVybiB7CiAgICBzb3VyY2U6ICdwcm9maWxlcycsCiAgICB1cGRhdGVkQXQ6IG51bGwsCiAgICB0b3RhbHM6IHsKICAgICAgdG90YWxGb2xsb3dlcnM6IGxpc3QubGVuZ3RoID4gMCA/IHRvdGFsRm9sbG93ZXJzIDogbnVsbCwKICAgICAgd2Vla2x5Vmlld3M6IGxpc3QubGVuZ3RoID4gMCA/IHdlZWtseVZpZXdzIDogbnVsbCwKICAgICAgYXZnV2Vla2x5RW5nYWdlbWVudDoKICAgICAgICBsaXN0Lmxlbmd0aCA+IDAgPyBNYXRoLnJvdW5kKGVuZ2FnZW1lbnRTdW0gLyBsaXN0Lmxlbmd0aCkgOiBudWxsLAogICAgfSwKICB9Owp9Cg==
+import type { CreatorProfile } from '../types/builders';
+
+/**
+ * Stats for the Verified Creators spotlight.
+ *
+ * Source of truth is `public/creator-stats.json`, written every 24 hours by
+ * the `creator-stats` GitHub workflow (scripts/sync-creator-stats.mjs), which
+ * tracks every approved creator on X through the same free public mirrors as
+ * the X profile tracker. When that file is missing or a metric has no real
+ * number yet, we fall back to the admin-verified numbers stored on the
+ * creator profiles themselves. A missing metric is shown as "—" — a number
+ * is never invented.
+ */
+export interface CreatorStatsTotals {
+  totalFollowers: number | null;
+  weeklyViews: number | null;
+  avgWeeklyEngagement: number | null;
+}
+
+export interface CreatorStats {
+  source: 'x-tracked' | 'profiles';
+  updatedAt: string | null;
+  totals: CreatorStatsTotals;
+}
+
+export interface CreatorStatsFile {
+  updatedAt?: string;
+  source?: string;
+  totals?: {
+    totalFollowers?: number | null;
+    weeklyViews?: number | null;
+    avgWeeklyEngagement?: number | null;
+  };
+}
+
+function asNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : null;
+}
+
+export function parseCreatorStatsFile(data: unknown): CreatorStats | null {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as CreatorStatsFile;
+  if (!d.totals || typeof d.totals !== 'object') return null;
+  const totals: CreatorStatsTotals = {
+    totalFollowers: asNumberOrNull(d.totals.totalFollowers),
+    weeklyViews: asNumberOrNull(d.totals.weeklyViews),
+    avgWeeklyEngagement: asNumberOrNull(d.totals.avgWeeklyEngagement),
+  };
+  if (
+    totals.totalFollowers === null &&
+    totals.weeklyViews === null &&
+    totals.avgWeeklyEngagement === null
+  ) {
+    return null;
+  }
+  return {
+    source: 'x-tracked',
+    updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : null,
+    totals,
+  };
+}
+
+export async function fetchCreatorStats(): Promise<CreatorStats | null> {
+  try {
+    const res = await fetch('/creator-stats.json', { cache: 'no-cache' });
+    if (!res.ok) return null;
+    return parseCreatorStatsFile(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+/** Fallback from the admin-verified numbers on the creator profiles. */
+export function computeProfileStats(creators: CreatorProfile[]): CreatorStats {
+  const list = creators.filter((c) => c.verificationStatus === 'approved');
+  const sum = (pick: (c: CreatorProfile) => number | undefined) =>
+    list.reduce((acc, c) => acc + (pick(c) ?? 0), 0);
+  const totalFollowers = sum((c) => c.reviewedAudienceSize);
+  const weeklyViews = sum((c) => c.verifiedViews);
+  const engagementSum = sum((c) => c.verifiedEngagement);
+  return {
+    source: 'profiles',
+    updatedAt: null,
+    totals: {
+      totalFollowers: list.length > 0 ? totalFollowers : null,
+      weeklyViews: list.length > 0 ? weeklyViews : null,
+      avgWeeklyEngagement:
+        list.length > 0 ? Math.round(engagementSum / list.length) : null,
+    },
+  };
+}
