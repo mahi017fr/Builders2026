@@ -619,7 +619,7 @@ export function CreatorDashboard({
           <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-3">
             <div className="flex items-center gap-3">
               <ResilientImage
-                src={creatorProfile?.avatarUrl || firebaseUser.photoURL || undefined}
+                src={creatorProfile?.avatarUrl || undefined}
                 alt={firebaseUser.displayName || 'Creator'}
                 className="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0"
                 fallbackTitle={(firebaseUser.displayName || 'C')[0]}
