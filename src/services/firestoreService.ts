@@ -192,6 +192,34 @@ export async function fetchCreatorProfileById(uid: string): Promise<CreatorProfi
   }
 }
 
+// Fetch one public, approved creator profile by X username (lowercase).
+// Used to resolve a deep link like /creators/hasibulhasanm2 on a fresh
+// load, when the app cannot yet know the creator from the list. Returns
+// null when no such public profile exists.
+export async function fetchCreatorProfileByUsername(
+  username: string
+): Promise<CreatorProfile | null> {
+  const handle = username.toLowerCase().trim();
+  if (!handle) return null;
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'profiles'),
+        where('username', '==', handle),
+        where('isPublic', '==', true),
+        where('verificationStatus', '==', 'approved'),
+        limit(1)
+      )
+    );
+    if (snap.empty) return null;
+    const profile = snap.docs[0].data() as CreatorProfile;
+    await applyXAvatars([profile]);
+    return profile;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `profiles:username=${handle}`);
+  }
+}
+
 export async function fetchApprovedSubmissionsForCampaignOrCreator(filter: {
   campaignId?: string;
   creatorUid?: string;
