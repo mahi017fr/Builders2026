@@ -25,8 +25,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // X users (Privy) have no real email, so the X OAuth IS their
+    // verification — they must never be blocked by the email gate.
+    // The bridge's email_verified claim does not reliably reach the
+    // Auth record, so the rules recognise an X user by their Privy
+    // identity instead: a did_privy_ UID, the provider claim, or the
+    // synthetic {handle}@x.privy email. (The client-side isPrivyXUser
+    // in src/lib/privy.ts already does the same check.)
+    function isPrivyXUser() {
+      return isSignedIn() && (
+        request.auth.uid.matches('^did_privy_.*') ||
+        (('provider' in request.auth.token) && request.auth.token.provider == 'privy') ||
+        (('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.matches('.*@x\\.privy$'))
+      );
+    }
+
     function isEmailVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        isPrivyXUser()
+      );
     }
 
     function isOwner(uid) {
@@ -64,12 +82,13 @@ service cloud.firestore {
 
     function isValidUserAccount(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'accountStatus', 'creatorStatus', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'accountStatus', 'creatorStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'xUsername', 'role', 'accountStatus', 'creatorStatus', 'createdAt', 'updatedAt'])
         && data.uid == uid
         && isValidId(data.uid)
         && isValidString(data.email, 5, 254)
         && isValidString(data.displayName, 1, 100)
         && isOptionalString(data, 'photoURL', 500)
+        && isOptionalString(data, 'xUsername', 50)
         && data.role in ['creator', 'admin']
         && data.accountStatus in ['active', 'suspended']
         && data.creatorStatus in ['none', 'pending', 'approved', 'rejected', 'revision_requested']
@@ -457,7 +476,7 @@ service cloud.firestore {
             && incoming().role == existing().role
             && incoming().accountStatus == existing().accountStatus
             && incoming().creatorStatus == existing().creatorStatus
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'xUsername', 'updatedAt'])
           )
         );
       allow delete: if false;
