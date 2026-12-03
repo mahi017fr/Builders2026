@@ -76,23 +76,11 @@
   animation-play-state: paused;
 }
 
-/* Verified Creators spotlight: endless side-to-side arc marquee */
-.creators-spotlight-track {
-  animation: builders-scroll-left 48s linear infinite;
-}
-
-.creators-spotlight-marquee:hover .creators-spotlight-track {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .creators-spotlight-track {
-    animation: none;
-  }
-}
-
-/* The spotlight section itself is cream in both themes (see the component);
-   only the marquee animation lives here. */
+/* Verified Creators spotlight: the conveyor is driven by JS
+   (VerifiedCreatorsSpotlight.tsx positions every card from its current
+   screen position), so there is no CSS marquee animation here. The
+   section itself follows the theme — black in dark mode, white in
+   light mode — via the remap below. */
 
 /* Subtle architectural glitch animations for hero backdrop and BUILDERS logo */
 @keyframes builders-logo-jitter {
@@ -394,8 +382,9 @@
    The theme is toggled from the navbar (ThemeContext) and remembered
    in localStorage. Elements that must stay dark in both modes
    (modal dim overlays bg-black/75, image fades, the Join page's
-   black dot-matrix panel, the Verified Creators spotlight section)
-   use the exceptions at the end of this block and are untouched. */
+   black dot-matrix panel) use the exceptions at the end of this block
+   and are untouched. The Verified Creators spotlight is NOT one of
+   them — it follows the theme (black in dark mode, white in light). */
 
 html.light {
   background-color: #fafafa;
@@ -713,39 +702,20 @@ html.light .join-panel .hover\:text-white:hover {
   color: #ffffff;
 }
 
-/* Exception: the Verified Creators spotlight is a deliberate black
-   section in BOTH themes (its design is the dark gallery from the
-   reference, with white text and a white pill button), so it stays
-   black in light mode — and its text stays light. Placed last so it
-   wins over the surface/text remaps above. */
-html.light .creators-spotlight {
-  background-color: #020203 !important;
-  color: #f4f4f5;
+/* Exception: the Verified Creators spotlight section follows the theme
+   (black in dark mode, white in light mode), and the global remap
+   above handles its text and surfaces. But three things need a nudge
+   to stay visible on white: the Join button's white border, its amber
+   hover, and the stats dividers (white-on-white would disappear). */
+html.light .creators-spotlight .border-white\/20 {
+  border-color: rgba(0, 0, 0, 0.25);
 }
-html.light .creators-spotlight .text-white {
-  color: #ffffff;
+html.light .creators-spotlight .hover\:text-amber-300:hover {
+  color: #b45309;
 }
-html.light .creators-spotlight .text-zinc-100 {
-  color: #f4f4f5;
+html.light .creators-spotlight .hover\:border-amber-400\/60:hover {
+  border-color: rgba(180, 83, 9, 0.6);
 }
-html.light .creators-spotlight .text-zinc-400 {
-  color: #a1a1aa;
-}
-html.light .creators-spotlight .text-zinc-500 {
-  color: #71717a;
-}
-html.light .creators-spotlight .text-amber-400 {
-  color: #fbbf24;
-}
-html.light .creators-spotlight .bg-white {
-  background-color: #ffffff;
-}
-html.light .creators-spotlight .text-zinc-950 {
-  color: #09090b;
-}
-html.light .creators-spotlight .hover\:bg-zinc-200:hover {
-  background-color: #e4e4e7;
-}
-html.light .creators-spotlight .border-white\/\[0\.06\] {
-  border-color: rgba(255, 255, 255, 0.06);
+html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(0, 0, 0, 0.08);
 }
