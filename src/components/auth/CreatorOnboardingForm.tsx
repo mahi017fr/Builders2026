@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, toFullSizeAvatar, X_SIGN_IN_ENABLED } from '../../lib/firebase';
-import { PRIVY_X_ENABLED } from '../../lib/privy';
+import { isPrivyXUser, PRIVY_X_ENABLED } from '../../lib/privy';
 import { useAuth } from '../../context/AuthContext';
 import { submitCreatorApplication } from '../../services/firestoreService';
 import { creatorApplicationSchema, normalizeXHandle } from '../../lib/validation';
@@ -303,7 +303,10 @@ export function CreatorOnboardingForm({
           : await signInWithGoogle();
       }
 
-      if (!activeUser?.emailVerified) {
+      // X users (Privy) have no real email, so emailVerified is false for
+      // them — but the X OAuth IS their verification, so they must never
+      // be blocked by the email gate. Only X login is needed.
+      if (!activeUser?.emailVerified && !isPrivyXUser(activeUser)) {
         setSubmitError(
           'Your account email is not verified yet. Open the verification link sent to your inbox, then click Confirm.'
         );
@@ -345,9 +348,9 @@ export function CreatorOnboardingForm({
       // in with X, their auth photo already IS their X avatar (full-size)
       // — use it directly. Otherwise use the validated value, which
       // resolves their X handle to their X picture.
-      const signedInWithX = activeUser?.providerData?.some(
-        (p) => p.providerId === 'twitter.com'
-      );
+      const signedInWithX =
+        activeUser?.providerData?.some((p) => p.providerId === 'twitter.com') ||
+        isPrivyXUser(activeUser);
       const xAvatarUrl = signedInWithX
         ? toFullSizeAvatar(activeUser?.photoURL || '')
         : parsed.data.avatarUrl || '';
@@ -654,7 +657,7 @@ export function CreatorOnboardingForm({
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{submitError}</span>
           </span>
-          {firebaseUser && !firebaseUser.emailVerified && (
+          {firebaseUser && !firebaseUser.emailVerified && !isPrivyXUser(firebaseUser) && (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
