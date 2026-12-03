@@ -87,10 +87,6 @@ export function CreatorOnboardingForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  // Shown when a signed-out creator hits Submit: they must sign in
-  // with X first (X-only sign-in). Their filled form is saved and
-  // restored after the X redirect, so nothing is lost.
-  const [needsXSignIn, setNeedsXSignIn] = useState(false);
 
   const saveJoinDraft = () => {
     try {
@@ -286,18 +282,18 @@ export function CreatorOnboardingForm({
     try {
       let activeUser = firebaseUser;
       if (!activeUser) {
-        // X-only sign-in: a creator joins with X via Privy. The old
+        // X-only sign-in: a creator joins with X via Privy, using the
+        // single "Connect X" button in the X Account field. The old
         // Google popup (signInWithGoogle) fails here — Firebase rejects
         // the popup with "The requested action is invalid" and the
         // submit dies with auth/popup-closed-by-user. So never call it
-        // when Privy X is available: save the filled form, ask the
-        // creator to sign in with X, and restore the draft when they
-        // return from X. Their X avatar then lands instantly.
+        // when Privy X is available: save the filled form and ask the
+        // creator to connect X in the X Account field; the draft is
+        // restored when they return from X.
         if (PRIVY_X_ENABLED) {
           saveJoinDraft();
-          setNeedsXSignIn(true);
           setSubmitError(
-            'Please sign in with X above to submit your application. Your details are saved — you’ll come back here after signing in.'
+            'Please connect your X account using the Connect X button in the X Account field, then submit again. Your details are saved.'
           );
           setIsBusy(false);
           return;
@@ -406,21 +402,6 @@ export function CreatorOnboardingForm({
         </p>
       </div>
 
-      {/* X sign-in first: creators join with X only. Signing in here
-          (before or after filling the form) keeps their X avatar instant
-          and avoids the broken Google popup. A filled form is saved and
-          restored across the X redirect. */}
-      {!firebaseUser && PRIVY_X_ENABLED && (
-        <div className="rounded-xl border border-white/[0.1] bg-[#09090D] p-4 space-y-3">
-          <p className="text-sm text-zinc-300">
-            {needsXSignIn
-              ? 'Sign in with X to submit your application — your details above are saved.'
-              : 'Sign in with X to start your application.'}
-          </p>
-          <PrivyXButton />
-        </div>
-      )}
-
       {/* Form Inputs Directly on Pure Black */}
       <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -519,27 +500,37 @@ export function CreatorOnboardingForm({
                 className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
                 required
               />
-              <button
-                type="button"
-                onClick={handleConnectX}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  xConnected
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : 'bg-white hover:bg-zinc-200 text-zinc-950'
-                }`}
-              >
-                {xConnected ? (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Connected</span>
-                  </>
-                ) : (
-                  <>
-                    <Link2 className="w-3.5 h-3.5" />
-                    <span>Connect X</span>
-                  </>
-                )}
-              </button>
+              {/* One X connect option only, here in the X Account field.
+                  When the creator is not signed in yet, this button IS
+                  the X sign-in (Privy): it saves the filled form, then
+                  redirects to X and back. When already signed in, it
+                  just marks the typed handle as connected. */}
+              {xConnected ? (
+                <button
+                  type="button"
+                  onClick={handleConnectX}
+                  className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-emerald-500/15 text-emerald-300"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Connected</span>
+                </button>
+              ) : !firebaseUser && PRIVY_X_ENABLED ? (
+                <PrivyXButton
+                  compact
+                  label="Connect X"
+                  onBeforeRedirect={saveJoinDraft}
+                  className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-white hover:bg-zinc-200 text-zinc-950"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleConnectX}
+                  className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-white hover:bg-zinc-200 text-zinc-950"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>Connect X</span>
+                </button>
+              )}
             </div>
 
             {resolvedXUrl && (
