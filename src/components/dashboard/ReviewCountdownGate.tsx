@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Clock,
-  ExternalLink,
-  Globe,
-  Mail,
-  RefreshCw,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-} from 'lucide-react';
+import { RefreshCw, Send, Zap } from 'lucide-react';
 import { CreatorApplication } from '../../types/builders';
 import { Button, StatusLabel } from '../ui/Primitives';
 
@@ -89,11 +79,10 @@ export function ReviewCountdownGate({
   const telegramHandle = (application.telegram || '').replace(/^@/, '');
 
   return (
-    <div className="space-y-6">
-      {/* 24h review hero — waitlist-style: dark stage, amber silk glow,
-          pill badge, giant heading, frosted glass card, socials, giant
-          background word. */}
-      <div className="relative overflow-hidden rounded-3xl bg-black border border-white/[0.08]">
+    // 24h review hero — waitlist-style: dark stage, amber silk glow,
+    // pill badge, giant heading, frosted glass card, socials, giant
+    // background word.
+    <div className="relative overflow-hidden rounded-3xl bg-black border border-white/[0.08]">
         {/* Amber silk glow — layered blurred waves across the top */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute left-1/2 top-[-190px] h-[430px] w-[760px] -translate-x-1/2 rounded-full bg-orange-500/25 blur-[90px]" />
@@ -235,66 +224,5 @@ export function ReviewCountdownGate({
           </p>
         </div>
       </div>
-
-      {/* Submitted Application Summary */}
-      <div className="rounded-2xl bg-[#111115] border border-white/[0.08] p-6 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-amber-400" />
-            <h2 className="font-display text-base font-semibold text-white">
-              Submitted Creator Dossier
-            </h2>
-          </div>
-          <span className="text-xs font-mono text-zinc-400">@{application.username}</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-          <div className="rounded-xl bg-[#09090D] border border-white/[0.06] p-3.5 space-y-1">
-            <p className="text-xs text-zinc-500">Full Name</p>
-            <p className="text-zinc-100 font-medium truncate">{application.fullName}</p>
-          </div>
-          <div className="rounded-xl bg-[#09090D] border border-white/[0.06] p-3.5 space-y-1">
-            <p className="text-xs text-zinc-500 flex items-center gap-1">
-              <Mail className="w-3 h-3" /> Email
-            </p>
-            <p className="text-zinc-100 font-medium truncate">
-              {application.email || 'Verified account email'}
-            </p>
-          </div>
-          <div className="rounded-xl bg-[#09090D] border border-white/[0.06] p-3.5 space-y-1">
-            <p className="text-xs text-zinc-500">X Account</p>
-            <a
-              href={application.xUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-amber-400 hover:underline font-medium inline-flex items-center gap-1 truncate max-w-full"
-            >
-              <span>{application.xUsername || application.xUrl}</span>
-              <ExternalLink className="w-3 h-3 shrink-0" />
-            </a>
-          </div>
-          <div className="rounded-xl bg-[#09090D] border border-white/[0.06] p-3.5 space-y-1">
-            <p className="text-xs text-zinc-500">Telegram</p>
-            <p className="text-zinc-100 font-medium truncate">
-              {application.telegram || '—'}
-            </p>
-          </div>
-          <div className="rounded-xl bg-[#09090D] border border-white/[0.06] p-3.5 space-y-1">
-            <p className="text-xs text-zinc-500 flex items-center gap-1">
-              <Globe className="w-3 h-3" /> Country
-            </p>
-            <p className="text-zinc-100 font-medium truncate">{application.country}</p>
-          </div>
-          <div className="rounded-xl bg-[#09090D] border border-white/[0.06] p-3.5 space-y-1">
-            <p className="text-xs text-zinc-500 flex items-center gap-1">
-              <Sparkles className="w-3 h-3" /> Niche & Followers
-            </p>
-            <p className="text-zinc-100 font-medium truncate">
-              {application.audienceSummary} ({application.estimatedFollowers.toLocaleString()})
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
