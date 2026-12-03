@@ -1,0 +1,97 @@
+import React, { useState } from 'react';
+import { useLoginWithOAuth, usePrivy } from '@privy-io/react-auth';
+import { useAuth } from '../../context/AuthContext';
+import { exchangePrivyTokenForFirebase } from '../../lib/privy';
+import { Button, useToast } from '../ui/Primitives';
+
+interface PrivyXButtonProps {
+  onSuccess?: () => void;
+  onClose?: () => void;
+  className?: string;
+}
+
+/**
+ * "Continue with X" — sign in with X via Privy (no Twitter Developer
+ * App needed; Privy manages the X OAuth).
+ *
+ * Flow: Privy X login -> Privy access token -> /api/firebase-token
+ * (verifies the token, mints a Firebase custom token for the creator's
+ * verified X identity) -> Firebase sign-in -> X avatar everywhere.
+ *
+ * This component is only rendered when Privy is configured (it calls
+ * usePrivy, so it must live under <PrivyProvider>).
+ */
+export function PrivyXButton({ onSuccess, onClose, className }: PrivyXButtonProps) {
+  const { initOAuth } = useLoginWithOAuth();
+  const { getAccessToken, ready, authenticated } = usePrivy();
+  const { signInWithCustomToken } = useAuth();
+  const { showToast } = useToast();
+  const [isBusy, setIsBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleX = async () => {
+    setErrorMsg(null);
+    setIsBusy(true);
+    try {
+      // If Privy already knows this creator (returning user), skip the
+      // X redirect and go straight to the Firebase bridge.
+      if (authenticated) {
+        const privyToken = await getAccessToken();
+        if (!privyToken) throw new Error('Could not get a sign-in token from X. Please try again.');
+        const exchange = await exchangePrivyTokenForFirebase(privyToken);
+        await signInWithCustomToken(exchange.firebaseToken);
+        showToast({ type: 'success', title: 'Signed in to BUILDERS' });
+        onSuccess?.();
+        onClose?.();
+        return;
+      }
+      // Headless X OAuth: redirects to X, then back to the app. After the
+      // redirect, <PrivySessionSync> bridges the Privy session into
+      // Firebase automatically, so the creator lands signed in.
+      await initOAuth({ provider: 'twitter' });
+      // If the flow completed without a redirect (popup), bridge now.
+      const privyToken = await getAccessToken();
+      if (privyToken) {
+        const exchange = await exchangePrivyTokenForFirebase(privyToken);
+        await signInWithCustomToken(exchange.firebaseToken);
+        showToast({ type: 'success', title: 'Signed in to BUILDERS' });
+        onSuccess?.();
+        onClose?.();
+      }
+    } catch (err: any) {
+      const message = err?.message || '';
+      // The user closing the X window is not an error worth shouting about.
+      if (/cancelled|closed|dismissed|user closed/i.test(message)) {
+        setErrorMsg(null);
+      } else {
+        setErrorMsg(message || 'X sign-in failed. Please allow popups and retry.');
+      }
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <div className="w-full">
+      <Button
+        type="button"
+        onClick={handleX}
+        disabled={isBusy || !ready}
+        className={className || 'w-full'}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+          className="w-4 h-4"
+        >
+          <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+        </svg>
+        <span>{isBusy ? 'Signing in with X…' : 'Continue with X'}</span>
+      </Button>
+      {errorMsg && (
+        <p className="mt-2 text-xs leading-relaxed text-red-400">{errorMsg}</p>
+      )}
+    </div>
+  );
+}
