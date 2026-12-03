@@ -101,15 +101,34 @@ async function fetchApprovedCreators() {
 }
 
 // ---- X mirrors (same order as the X profile tracker skill) ----
+// X avatar URLs come back with a size suffix (_normal = 48px, _bigger,
+// _mini). Strip it to get the full-size original — the site shows these
+// photos large, and a 48px avatar would look blurry.
+function toFullSizeAvatar(url) {
+  if (typeof url !== "string") return null;
+  const clean = url.replace(/_(normal|bigger|mini|400x400)(\.[a-z]+)(\?.*)?$/i, "$2$3");
+  return /^https?:\/\//.test(clean) ? clean : null;
+}
+
 function parseVxProfile(d, handle) {
   if (!d || typeof d.followers_count !== "number") return null;
-  return { username: (d.screen_name || handle).toLowerCase(), followers: d.followers_count };
+  return {
+    username: (d.screen_name || handle).toLowerCase(),
+    followers: d.followers_count,
+    avatarUrl: toFullSizeAvatar(d.profile_image_url),
+  };
 }
 
 function parseFxProfile(d, handle) {
   const u = d && d.user;
   if (!u || typeof u.followers !== "number") return null;
-  return { username: (u.screen_name || handle).toLowerCase(), followers: u.followers };
+  return {
+    username: (u.screen_name || handle).toLowerCase(),
+    followers: u.followers,
+    avatarUrl: toFullSizeAvatar(
+      u.avatar_url || u.profile_image_url_https || u.profile_image_url
+    ),
+  };
 }
 
 async function fetchProfile(handle) {
@@ -287,6 +306,11 @@ async function main() {
       followers: null,
       views7d: null,
       engagement7d: null,
+      // The creator's current X avatar. The site shows this instead of
+      // the Google photo stored on the profile — a creator's identity
+      // here is their X account, so their X picture is the one that
+      // shows, for every creator.
+      avatarUrl: null,
       fetchedAt: nowIso,
       source: null,
     };
@@ -295,9 +319,14 @@ async function main() {
     if (prof.profile) {
       entry.followers = prof.profile.followers;
       entry.source = prof.source;
+      if (prof.profile.avatarUrl) entry.avatarUrl = prof.profile.avatarUrl;
     } else if (prev && typeof prev.followers === "number") {
       entry.followers = prev.followers; // last good, never invent
       entry.source = prev.source || "last good";
+    }
+    // A failed X fetch keeps the last-good avatar instead of wiping it.
+    if (!entry.avatarUrl && prev && typeof prev.avatarUrl === "string" && prev.avatarUrl) {
+      entry.avatarUrl = prev.avatarUrl;
     }
 
     const postsRes = await fetchPosts(key);
@@ -312,7 +341,7 @@ async function main() {
 
     results.push(entry);
     console.log(
-      `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} (${entry.source || "no source"})`
+      `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} avatar=${entry.avatarUrl ? "yes" : "no"} (${entry.source || "no source"})`
     );
     await sleep(4000); // space requests out; bursts trigger rate limits
   }
