@@ -1,0 +1,197 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
+
+/**
+ * POST /api/firebase-token
+ *
+ * The bridge between Privy (X login) and Firebase Auth.
+ *
+ * Why this exists: BUILDERS runs on Firebase Auth + Firestore, and the
+ * Firestore rules only trust Firebase Auth tokens. Privy is a separate
+ * auth system — its X login gives a Privy user, not a Firebase user.
+ * This endpoint verifies the Privy access token, reads the creator's
+ * verified X identity from Privy, and mints a Firebase custom token for
+ * a stable Firebase UID derived from their Privy DID. The frontend then
+ * signs into Firebase with that token, so the creator gets a normal
+ * Firebase session (and their X avatar) that works with every rule.
+ *
+ * No Twitter Developer App is needed for this: Privy manages the X
+ * OAuth with its own credentials (default credentials work; the app
+ * owner can add their own later in the Privy dashboard).
+ *
+ * Env vars (Vercel, never in code):
+ *   PRIVY_APP_ID            — public App ID from dashboard.privy.io
+ *   PRIVY_APP_SECRET        — secret, used to read the user from Privy
+ *   FIREBASE_SERVICE_ACCOUNT — the Firebase service-account JSON
+ *                             (used only to sign the custom token)
+ */
+
+const PRIVY_APP_ID = process.env.PRIVY_APP_ID || '';
+const PRIVY_APP_SECRET = process.env.PRIVY_APP_SECRET || '';
+
+function toFullSizeAvatar(url: string): string {
+  if (!url) return '';
+  const clean = url.replace(/_(normal|bigger|mini|400x400)(\.[a-z]+)(\?.*)?$/i, '$2$3');
+  return /^https?:\/\//.test(clean) ? clean : url;
+}
+
+// A Privy DID looks like "did:privy:cmabc123...". Firestore document IDs
+// and Firebase UIDs only allow [a-zA-Z0-9_-], so ":" becomes "_".
+// The result is stable per user, so the same X account always maps to
+// the same Firebase UID on every device.
+function firebaseUidForDid(did: string): string {
+  return did.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+}
+
+interface PrivyLinkedAccount {
+  type?: string;
+  username?: string;
+  name?: string;
+  profile_picture_url?: string;
+  profilePictureUrl?: string;
+  profile_image_url?: string;
+  picture?: string;
+}
+
+function pickTwitterAccount(user: any): PrivyLinkedAccount | null {
+  const accounts: PrivyLinkedAccount[] = Array.isArray(user?.linked_accounts)
+    ? user.linked_accounts
+    : [];
+  const found =
+    accounts.find((a) => a?.type === 'twitter_oauth') ||
+    accounts.find((a) => a?.type === 'twitter') ||
+    null;
+  if (found) return found;
+  // Fallbacks: some Privy responses expose the social account at top level.
+  if (user?.twitter) return user.twitter as PrivyLinkedAccount;
+  return null;
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  try {
+    const serviceAccountRaw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
+    if (!PRIVY_APP_ID || !PRIVY_APP_SECRET || !serviceAccountRaw) {
+      return res.status(503).json({ error: 'Sign-in with X is not configured yet.' });
+    }
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const privyAccessToken = typeof body?.privyAccessToken === 'string' ? body.privyAccessToken : '';
+    if (!privyAccessToken) {
+      return res.status(400).json({ error: 'Missing Privy access token.' });
+    }
+
+    // 1. Verify the Privy access token against Privy's JWKS. This proves
+    //    the caller really is the Privy user in the token — a forged or
+    //    expired token is rejected here.
+    const jwks = createRemoteJWKSet(
+      new URL(`https://auth.privy.io/api/v1/apps/${PRIVY_APP_ID}/jwks.json`)
+    );
+    const { payload } = await jwtVerify(privyAccessToken, jwks, {
+      issuer: 'privy.io',
+      audience: PRIVY_APP_ID,
+      algorithms: ['ES256'],
+    });
+    const did = typeof payload.sub === 'string' ? payload.sub : '';
+    if (!did) {
+      return res.status(401).json({ error: 'Invalid Privy token.' });
+    }
+
+    // 2. Read the authoritative X identity from Privy (server-to-server).
+    //    We do NOT trust a handle/avatar sent by the browser — anyone can
+    //    edit client code and claim to be another X account. Privy's API
+    //    returns the X account that actually completed the OAuth.
+    const privyRes = await fetch(
+      `https://auth.privy.io/api/v1/users/${encodeURIComponent(did)}`,
+      {
+        headers: {
+          Authorization:
+            'Basic ' +
+            Buffer.from(`${PRIVY_APP_ID}:${PRIVY_APP_SECRET}`).toString('base64'),
+          'privy-app-id': PRIVY_APP_ID,
+        },
+      }
+    );
+    if (!privyRes.ok) {
+      return res.status(502).json({ error: 'Could not read the X account from Privy.' });
+    }
+    const privyUser = await privyRes.json();
+    const twitter = pickTwitterAccount(privyUser);
+    const xUsername = (twitter?.username || '').toLowerCase().replace(/^@/, '');
+    const xDisplayName = twitter?.name || xUsername || 'Creator';
+    const xAvatarUrl = toFullSizeAvatar(
+      twitter?.profile_picture_url ||
+        twitter?.profilePictureUrl ||
+        twitter?.profile_image_url ||
+        twitter?.picture ||
+        ''
+    );
+    if (!xUsername) {
+      return res
+        .status(400)
+        .json({ error: 'This Privy account has no linked X account.' });
+    }
+
+    // 3. Mint a Firebase custom token for the stable UID.
+    //    The claims carry the verified X identity into Firebase Auth:
+    //    - email: X users have no email, so we use a synthetic address
+    //      derived from their verified X handle (the rules only require
+    //      a 5-254 char string; it is never used to send mail).
+    //    - email_verified: true — the X account IS the verification here.
+    //      The Firestore rules require email_verified for the user doc,
+    //      the creator application, campaign applications and submissions,
+    //      and an X OAuth login is a real verified identity (unlike an
+    //      anonymous account). Without this the creator could not apply.
+    //    - picture / name: become the Firebase user's photoURL /
+    //      displayName, so the X avatar shows everywhere instantly.
+    const serviceAccount = JSON.parse(serviceAccountRaw) as {
+      client_email?: string;
+      private_key?: string;
+      private_key_id?: string;
+    };
+    const clientEmail = serviceAccount.client_email || '';
+    const privateKey = serviceAccount.private_key || '';
+    const privateKeyId = serviceAccount.private_key_id || '';
+    if (!clientEmail || !privateKey) {
+      return res.status(503).json({ error: 'Sign-in with X is not configured yet.' });
+    }
+
+    const uid = firebaseUidForDid(did);
+    const now = Math.floor(Date.now() / 1000);
+    const key = await importPKCS8(privateKey, 'RS256');
+    const firebaseToken = await new SignJWT({
+      uid,
+      claims: {
+        email: `${xUsername}@x.privy`,
+        email_verified: true,
+        name: xDisplayName,
+        picture: xAvatarUrl,
+        provider: 'privy',
+        privyDid: did,
+        xUsername,
+      },
+    })
+      .setProtectedHeader({ alg: 'RS256', typ: 'JWT', kid: privateKeyId })
+      .setIssuedAt(now)
+      .setIssuer(clientEmail)
+      .setSubject(clientEmail)
+      .setAudience('https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit')
+      .setExpirationTime(now + 3600)
+      .sign(key);
+
+    return res.status(200).json({
+      firebaseToken,
+      uid,
+      xUsername,
+      xAvatarUrl,
+      displayName: xDisplayName,
+    });
+  } catch (err) {
+    console.error('firebase-token bridge error:', err instanceof Error ? err.message : err);
+    return res.status(500).json({ error: 'X sign-in failed. Please try again.' });
+  }
+}
