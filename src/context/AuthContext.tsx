@@ -126,9 +126,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             newAccount.photoURL = toFullSizeAvatar(user.photoURL);
           }
           await setDoc(userRef, newAccount);
-        } else if (isPrivyXUser(user) && (xAvatar || xHandle)) {
+        } else if (xIdentity && (xAvatar || xHandle)) {
           // Refresh the stored X identity on every X sign-in so the
-          // picture follows the creator's current X account.
+          // picture follows the creator's current X account. The
+          // presence of xIdentity itself proves this is an X sign-in
+          // (only the Privy bridge passes it), so this also covers
+          // linked users who keep a Google UID + real email — their
+          // stored handle/avatar must follow X too, never Gmail.
           const updates: Record<string, unknown> = {
             updatedAt: serverTimestamp(),
           };
