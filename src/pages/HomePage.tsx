@@ -7,10 +7,7 @@ import {
   fetchPublicCampaigns,
   fetchPublicProfiles,
 } from '../services/firestoreService';
-import {
-  SAMPLE_CAMPAIGNS,
-  SAMPLE_CREATORS,
-} from '../lib/demoData';
+import { SAMPLE_CREATORS } from '../lib/demoData';
 import { formatNumberCompact } from '../lib/validation';
 import { useAuth } from '../context/AuthContext';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
@@ -97,16 +94,19 @@ export function HomePage({
           fetchPublicProfiles({ pageSize: 12, sortBy: 'creatorScore' }),
         ]);
         if (!mounted) return;
+        // No fake/sample campaigns, ever. Only real campaigns published
+        // from the admin panel show here. When there are none, the
+        // Programs section is blank (no boxes) — never sample data.
         if (campRes.items.length === 0 && profRes.items.length === 0) {
-          setCampaigns(SAMPLE_CAMPAIGNS);
+          setCampaigns([]);
           setCreators(SAMPLE_CREATORS);
         } else {
-          setCampaigns(campRes.items.length > 0 ? campRes.items : SAMPLE_CAMPAIGNS);
+          setCampaigns(campRes.items);
           setCreators(profRes.items.length > 0 ? profRes.items : SAMPLE_CREATORS);
         }
       } catch {
         if (!mounted) return;
-        setCampaigns(SAMPLE_CAMPAIGNS);
+        setCampaigns([]);
         setCreators(SAMPLE_CREATORS);
       }
     }
