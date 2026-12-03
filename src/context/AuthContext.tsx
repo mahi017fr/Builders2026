@@ -51,7 +51,10 @@ interface AuthContextValue {
   isLoading: boolean;
   signInWithGoogle: () => Promise<User>;
   signInWithX: () => Promise<User>;
-  signInWithCustomToken: (firebaseToken: string) => Promise<User>;
+  signInWithCustomToken: (
+    firebaseToken: string,
+    xIdentity?: { xUsername?: string; xAvatarUrl?: string; displayName?: string }
+  ) => Promise<User>;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
@@ -77,39 +80,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     firebaseUser?.email === BOOTSTRAPPED_ADMIN_EMAIL;
   const isAdmin = isBootstrappedAdmin || isAdminDoc;
 
-  const ensureUserDoc = useCallback(async (user: User) => {
-    // X users (Privy) have no real email, so emailVerified is false for
-    // them — but the X OAuth IS their verification, so their account doc
-    // must still be created. Only email/password users need the gate.
-    if (!user.emailVerified && !isPrivyXUser(user)) return;
-    const userRef = doc(db, 'users', user.uid);
-    try {
-      const snap = await getDoc(userRef);
-      if (!snap.exists()) {
-        const newAccount: Record<string, unknown> = {
-          uid: user.uid,
-          email: user.email || `${user.uid}@users.builders`,
-          displayName: user.displayName || 'Creator',
-          role: 'creator',
-          accountStatus: 'active',
-          creatorStatus: 'none',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        };
-        if (user.photoURL) {
-          // X avatars arrive as a 48px _normal thumbnail — store the
-          // full-size original so creator photos stay sharp.
-          newAccount.photoURL = toFullSizeAvatar(user.photoURL);
+  // Creates the `users/{uid}` account doc on first sign-in — and, for X
+  // users, keeps their X identity on it automatically: the verified X
+  // handle + X avatar arrive with the sign-in (from the bridge), so the
+  // profile picture follows the username/X login by itself, on every
+  // device, with no manual step. When the doc already exists, a fresh
+  // X sign-in refreshes the stored X avatar/handle so it never goes
+  // stale and a doc created before this fix gets its picture filled in.
+  const ensureUserDoc = useCallback(
+    async (
+      user: User,
+      xIdentity?: { xUsername?: string; xAvatarUrl?: string; displayName?: string }
+    ) => {
+      // X users (Privy) have no real email, so emailVerified is false for
+      // them — but the X OAuth IS their verification, so their account doc
+      // must still be created. Only email/password users need the gate.
+      if (!user.emailVerified && !isPrivyXUser(user)) return;
+      const userRef = doc(db, 'users', user.uid);
+      try {
+        const snap = await getDoc(userRef);
+        const xAvatar = toFullSizeAvatar(xIdentity?.xAvatarUrl || '');
+        const xHandle = (xIdentity?.xUsername || '')
+          .trim()
+          .replace(/^@/, '')
+          .toLowerCase();
+        if (!snap.exists()) {
+          const newAccount: Record<string, unknown> = {
+            uid: user.uid,
+            email: user.email || `${user.uid}@users.builders`,
+            displayName:
+              xIdentity?.displayName || user.displayName || 'Creator',
+            role: 'creator',
+            accountStatus: 'active',
+            creatorStatus: 'none',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (xHandle) newAccount.xUsername = xHandle;
+          // The X avatar wins over the Auth photo (which, for X users, is
+          // the same X picture; for anyone else it may be a Google photo
+          // and must not be stored as the creator photo).
+          if (xAvatar) {
+            newAccount.photoURL = xAvatar;
+          } else if (user.photoURL && isPrivyXUser(user)) {
+            newAccount.photoURL = toFullSizeAvatar(user.photoURL);
+          }
+          await setDoc(userRef, newAccount);
+        } else if (isPrivyXUser(user) && (xAvatar || xHandle)) {
+          // Refresh the stored X identity on every X sign-in so the
+          // picture follows the creator's current X account.
+          const updates: Record<string, unknown> = {
+            updatedAt: serverTimestamp(),
+          };
+          if (xAvatar) updates.photoURL = xAvatar;
+          if (xHandle) updates.xUsername = xHandle;
+          await setDoc(userRef, updates, { merge: true });
         }
-        await setDoc(userRef, newAccount);
+        // Check optional admin registry document
+        const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+        setIsAdminDoc(adminSnap.exists());
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
       }
-      // Check optional admin registry document
-      const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-      setIsAdminDoc(adminSnap.exists());
-    } catch (err) {
-      handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
-    }
-  }, []);
+    },
+    []
+  );
 
   const refreshUserRecords = useCallback(async () => {
     if (!firebaseUser) return;
@@ -235,11 +270,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // from a verified Privy X login). The token carries the creator's
   // verified X identity (handle, avatar, email_verified), so after this
   // call they are a normal Firebase user and ensureUserDoc creates
-  // their account with the X avatar.
-  const signInWithCustomTokenFn = async (firebaseToken: string): Promise<User> => {
+  // their account with the X avatar. The verified X identity is passed
+  // along so it is stored on the account doc automatically.
+  const signInWithCustomTokenFn = async (
+    firebaseToken: string,
+    xIdentity?: { xUsername?: string; xAvatarUrl?: string; displayName?: string }
+  ): Promise<User> => {
     const result = await signInWithCustomToken(auth, firebaseToken);
     if (result.user) {
-      await ensureUserDoc(result.user);
+      await ensureUserDoc(result.user, xIdentity);
     }
     return result.user;
   };
