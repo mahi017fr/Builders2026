@@ -38,9 +38,87 @@ function toFullSizeAvatar(url: string): string {
 // A Privy DID looks like "did:privy:cmabc123...". Firestore document IDs
 // and Firebase UIDs only allow [a-zA-Z0-9_-], so ":" becomes "_".
 // The result is stable per user, so the same X account always maps to
-// the same Firebase UID on every device.
+// the same Firebase UID on every device. Used for brand-new X users who
+// have no BUILDERS profile yet.
 function firebaseUidForDid(did: string): string {
   return did.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+}
+
+// Get an OAuth2 access token for the service account (for Firestore
+// reads). Retries on the flaky VM proxy; the bridge must not fail a
+// sign-in just because one token exchange timed out.
+async function getAccessToken(
+  serviceAccount: { client_email?: string; private_key?: string; private_key_id?: string },
+  attempts = 3
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const key = await importPKCS8(serviceAccount.private_key || '', 'RS256');
+  const jwt = await new SignJWT({ scope: 'https://www.googleapis.com/auth/cloud-platform' })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT', kid: serviceAccount.private_key_id || '' })
+    .setIssuer(serviceAccount.client_email || '')
+    .setSubject(serviceAccount.client_email || '')
+    .setAudience('https://oauth2.googleapis.com/token')
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3600)
+    .sign(key);
+  let lastErr: unknown = null;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion: jwt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error('token exchange failed: ' + (data.error_description || data.error || res.status));
+      return data.access_token as string;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 1500 * i));
+    }
+  }
+  throw lastErr;
+}
+
+// Find an existing creator profile by X username. Returns the profile's
+// document ID — which IS the creator's Firebase UID — or null when there
+// is no such profile yet. Used so a creator who already has a BUILDERS
+// account (created via Google before, or migrated) keeps that SAME UID
+// when they sign in with X, instead of getting a second, empty account.
+async function findProfileUidByUsername(
+  accessToken: string,
+  projectId: string,
+  username: string
+): Promise<string | null> {
+  const res = await fetch(
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'profiles' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'username' },
+              op: 'EQUAL',
+              value: { stringValue: username },
+            },
+          },
+          limit: 1,
+        },
+      }),
+    }
+  );
+  if (!res.ok) return null;
+  const results = (await res.json()) as Array<{ document?: { name?: string } }>;
+  const name = results?.find((r) => r?.document?.name)?.document?.name || '';
+  if (!name) return null;
+  const parts = name.split('/');
+  return parts[parts.length - 1] || null;
 }
 
 interface PrivyLinkedAccount {
@@ -148,10 +226,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     //      anonymous account). Without this the creator could not apply.
     //    - picture / name: become the Firebase user's photoURL /
     //      displayName, so the X avatar shows everywhere instantly.
+    //
+    //    UID LINKING: if this X handle already has a BUILDERS profile
+    //    (created earlier via Google, or migrated), mint the token for
+    //    THAT profile's UID so the creator keeps their existing account,
+    //    profile and admin access instead of landing on a second empty
+    //    account. For a brand-new X user the UID is derived from the
+    //    Privy DID (stable per user). When linking, the token omits the
+    //    email claim so the creator's real email is NOT overwritten by
+    //    the synthetic {username}@x.privy address.
     const serviceAccount = JSON.parse(serviceAccountRaw) as {
       client_email?: string;
       private_key?: string;
       private_key_id?: string;
+      project_id?: string;
     };
     const clientEmail = serviceAccount.client_email || '';
     const privateKey = serviceAccount.private_key || '';
@@ -160,20 +248,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(503).json({ error: 'Sign-in with X is not configured yet.' });
     }
 
-    const uid = firebaseUidForDid(did);
+    let uid = firebaseUidForDid(did);
+    let linkedToExisting = false;
+    try {
+      const projectId = serviceAccount.project_id || '';
+      if (projectId) {
+        const accessToken = await getAccessToken(serviceAccount);
+        const existingUid = await findProfileUidByUsername(accessToken, projectId, xUsername);
+        if (existingUid) {
+          uid = existingUid;
+          linkedToExisting = true;
+        }
+      }
+    } catch (e) {
+      // A failed lookup must never block sign-in: fall back to the
+      // DID-derived UID (the creator gets a fresh account instead of
+      // an error, and can be linked manually later).
+      console.error('firebase-token profile lookup failed:', e instanceof Error ? e.message : e);
+    }
     const now = Math.floor(Date.now() / 1000);
     const key = await importPKCS8(privateKey, 'RS256');
+    const claims: Record<string, unknown> = {
+      email_verified: true,
+      name: xDisplayName,
+      picture: xAvatarUrl,
+      provider: 'privy',
+      privyDid: did,
+      xUsername,
+    };
+    // New X user: synthetic email (no real email exists). Linked user:
+    // omit email so the existing real email is preserved.
+    if (!linkedToExisting) {
+      claims.email = `${xUsername}@x.privy`;
+    }
     const firebaseToken = await new SignJWT({
       uid,
-      claims: {
-        email: `${xUsername}@x.privy`,
-        email_verified: true,
-        name: xDisplayName,
-        picture: xAvatarUrl,
-        provider: 'privy',
-        privyDid: did,
-        xUsername,
-      },
+      claims,
     })
       .setProtectedHeader({ alg: 'RS256', typ: 'JWT', kid: privateKeyId })
       .setIssuedAt(now)
