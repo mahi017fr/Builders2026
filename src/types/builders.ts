@@ -57,6 +57,8 @@ export interface UserAccount {
   email: string;
   displayName: string;
   photoURL?: string;
+  /** The creator's verified X handle (without @), set automatically at X sign-in. */
+  xUsername?: string;
   role: UserRole;
   accountStatus: AccountStatus;
   creatorStatus: CreatorVerificationStatus;
