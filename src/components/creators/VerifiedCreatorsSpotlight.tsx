@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
 import type { CreatorStats } from '../../lib/creatorStats';
@@ -30,22 +30,31 @@ function formatUpdatedAt(updatedAt: string | null): string | null {
 }
 
 /**
- * Verified Creators spotlight — the gallery is built to an exact spec:
+ * Verified Creators spotlight — the gallery is a position-driven
+ * conveyor, built to Mahi's exact spec:
  *
  * - 8 portrait images in ONE single horizontal row, full-width and
  *   edge-to-edge (the outermost images are cut off by the screen edges).
- * - A curved arc: the middle images are smaller and sit slightly higher,
- *   the images grow gradually bigger and taller toward both edges.
+ * - The arc is FIXED IN SPACE: the middle is smaller, the images grow
+ *   gradually bigger and taller toward both edges.
+ * - The cards TRAVEL through the arc (right to left). A card is BIG at
+ *   the right corner; as it moves toward the middle it gets SMALLER,
+ *   and past the middle, heading to the left edge, it grows BIG again.
+ * - Opacity follows the same rule: LOW at the left/right edges, and the
+ *   closer a card gets to the middle, the MORE opaque it becomes.
  * - 3D perspective: the centre images face straight forward, the left
  *   images tilt to the right on the Y axis and the right images tilt to
  *   the left, like a curved wall wrapping around the viewer.
- * - Rounded corners, soft shadow, BLACK background (the section sits on
- *   the site's dark theme).
- * - The photos are full-bleed profile pictures only — no name or handle
- *   written on them, exactly like the reference.
- * - The row scrolls slowly side-to-side (pauses on hover); with fewer
- *   than 3 different creators it is shown once, centred, with no scroll.
+ * - Rounded corners, soft shadow. The photos are full-bleed profile
+ *   pictures only — no name or handle written on them, exactly like
+ *   the reference.
+ * - The section follows the theme: BLACK background in dark mode, WHITE
+ *   in light mode.
+ * - The row scrolls slowly (pauses on hover); with fewer than 3
+ *   different creators it is shown once, centred, with no scroll.
  *
+ * Size and opacity are a function of each card's CURRENT position on
+ * screen — never of its index — so the arc itself never scrolls away.
  * Pinned creators (chosen in the admin panel) lead the strip; when
  * nothing is pinned yet, the highest-scored verified creators fill it.
  * Real creators are filled up to 8 different faces with sample creators
@@ -81,12 +90,12 @@ export function VerifiedCreatorsSpotlight({
     return [...real, ...filler].slice(0, 8);
   }, [creators]);
 
-  // One arc "half": 8 images, repeated until it is wide enough, then
-  // duplicated so the -50% loop is seamless. With 4+ different creators
-  // the half is just the unique list — no repeats at all. Only with
-  // fewer than 4 unique faces is the list repeated to reach 8 slots.
-  // With fewer than 3 different creators the marquee is NOT used at all —
-  // the cards are shown once, centred, with no animation.
+  // Conveyor base: 8 images, repeated until it is wide enough. With 4+
+  // different creators the base is just the unique list — no repeats at
+  // all. Only with fewer than 4 unique faces is the list repeated to
+  // reach 8 slots. With fewer than 3 different creators the conveyor is
+  // NOT used at all — the cards are shown once, centred, with no
+  // animation.
   const canMarquee = spotlight.length >= 3;
   const half = useMemo(() => {
     if (spotlight.length === 0) return [];
@@ -96,24 +105,118 @@ export function VerifiedCreatorsSpotlight({
     return out.slice(0, Math.max(8, spotlight.length));
   }, [spotlight]);
 
-  const track = useMemo(
-    () => (canMarquee ? [...half, ...half] : spotlight),
-    [canMarquee, half, spotlight],
-  );
+  // The conveyor loop is the base rendered twice, so the loop is longer
+  // than the row on any screen. The two copies sit further apart than
+  // the screen is wide, so on a normal screen no face is ever visibly
+  // repeated (the second copy is only there to keep the row full on
+  // very wide screens, like the old duplicated marquee halves). The
+  // second copy is hidden from screen readers and the tab order.
+  const conveyor = useMemo(() => {
+    if (!canMarquee) return [];
+    const out: { creator: CreatorProfile; key: string; hidden: boolean }[] = [];
+    for (let copy = 0; copy < 2; copy++) {
+      half.forEach((creator) => {
+        out.push({ creator, key: `${creator.uid}-loop-${copy}`, hidden: copy === 1 });
+      });
+    }
+    return out;
+  }, [canMarquee, half]);
 
-  // Arc geometry. The row is centre-aligned, so the middle images are
-  // smaller and their bottoms float higher, while the edge images grow
-  // much taller (up to ~1.6x) and reach both higher and lower. The edges
-  // are lifted a touch so their centres sit slightly above the middle,
-  // exactly like the reference. The tilt faces the centre: left images
-  // rotate positive (right edge back), right images rotate negative.
+  // --- Position-driven conveyor -------------------------------------
+  // A card's size, opacity and tilt come from where it is on screen
+  // right now: big + faded at the edges, small + fully opaque in the
+  // middle. The cards travel right to left, so each one shrinks as it
+  // approaches the middle and grows again as it leaves toward the left.
+  const CONVEYOR_SPEED_PX_PER_SEC = 36;
+  const EDGE_OPACITY = 0.4;
+  const EDGE_HEIGHT_SCALE = 1.6;
+  const EDGE_WIDTH_SCALE = 1.04;
+  const EDGE_TILT_DEG = 21;
+
+  const rowRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const offsetRef = useRef(0);
+  const pausedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!canMarquee) return;
+    const row = rowRef.current;
+    if (!row) return;
+
+    const positionCards = () => {
+      const rowW = row.clientWidth;
+      if (rowW === 0) return;
+      const isDesktop = window.innerWidth >= 640;
+      const gap = isDesktop ? 20 : 16;
+      const baseW = Math.min(176, window.innerWidth * 0.38);
+      const count = conveyor.length;
+      const uniqueCount = count / 2;
+      // The two copies of the loop must sit further apart than the row
+      // is wide, or the same face would show twice on one screen — so
+      // the pitch grows on very wide screens until the unique set spans
+      // the whole row.
+      const pitch = Math.max(baseW + gap, (rowW + 40) / uniqueCount);
+      const loopLen = count * pitch;
+      const rowCenter = rowW / 2;
+      const halfSpan = rowW / 2;
+      // Room for the tallest (edge) card plus a little margin.
+      row.style.height = `${Math.ceil((baseW * EDGE_WIDTH_SCALE * EDGE_HEIGHT_SCALE) / 0.75) + 24}px`;
+      for (let i = 0; i < count; i++) {
+        const el = cardRefs.current[i];
+        if (!el) continue;
+        let pos = (i * pitch + offsetRef.current) % loopLen;
+        if (pos < 0) pos += loopLen;
+        const x = pos - (loopLen - rowW) / 2;
+        // Centre from the BASE width, so the position stays stable as
+        // the card itself grows and shrinks.
+        const cx = x + baseW / 2;
+        const d = Math.min(1, Math.abs(cx - rowCenter) / halfSpan);
+        const wScale = 1 + (EDGE_WIDTH_SCALE - 1) * d;
+        const hScale = 1 + (EDGE_HEIGHT_SCALE - 1) * d;
+        const w = baseW * wScale;
+        const h = (w * hScale) / 0.75;
+        const opacity = 1 - (1 - EDGE_OPACITY) * d;
+        const tilt = (-(cx - rowCenter) / halfSpan) * EDGE_TILT_DEG;
+        const lift = d * 10; // edge centres sit a touch higher, like the reference
+        el.style.left = `${cx - w / 2}px`;
+        el.style.width = `${w}px`;
+        el.style.height = `${h}px`;
+        el.style.aspectRatio = 'auto';
+        el.style.opacity = opacity.toFixed(3);
+        el.style.transform = `translateY(calc(-50% - ${lift.toFixed(1)}px)) rotateY(${tilt.toFixed(1)}deg)`;
+      }
+    };
+
+    // Position once synchronously (before first paint) so the cards
+    // never flash stacked at the left edge.
+    positionCards();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    let raf = 0;
+    let lastTs: number | null = null;
+    const tick = (ts: number) => {
+      if (lastTs === null) lastTs = ts;
+      const dt = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+      if (!pausedRef.current) {
+        offsetRef.current -= CONVEYOR_SPEED_PX_PER_SEC * dt;
+      }
+      positionCards();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [canMarquee, conveyor]);
+
+  // Static fallback (fewer than 3 different creators): one centred row,
+  // middle small and edges big, no animation.
   const arcStyle = (indexInHalf: number, halfLen: number): React.CSSProperties => {
     const offset = indexInHalf - (halfLen - 1) / 2;
     const abs = Math.abs(offset);
     const wScale = 1 + abs * 0.04;
     const hScale = 1 + abs * 0.16;
     return {
-      // Base card is 3:4; the height grows independently of the width.
       width: `calc(${wScale.toFixed(3)} * min(11rem, 38vw))`,
       aspectRatio: (0.75 / hScale).toFixed(3),
       transform: `rotateY(${(-offset * 6).toFixed(1)}deg) translateY(${(-abs * 4).toFixed(1)}px)`,
@@ -121,25 +224,20 @@ export function VerifiedCreatorsSpotlight({
     };
   };
 
-  const renderCard = (
+  const renderStaticCard = (
     creator: CreatorProfile,
     key: string,
     indexInHalf: number,
     halfLen: number,
-    hidden: boolean,
   ) => (
     <button
       key={key}
       type="button"
       aria-label={creator.displayName}
-      aria-hidden={hidden || undefined}
-      tabIndex={hidden ? -1 : 0}
       onClick={() => onSelectCreator(creator)}
-      className="creators-spotlight-card group relative shrink-0 overflow-hidden rounded-2xl text-left shadow-xl shadow-black/20 ring-1 ring-white/10 hover:ring-amber-400/60 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="group relative shrink-0 overflow-hidden rounded-2xl text-left shadow-xl shadow-black/20 ring-1 ring-white/10 hover:ring-amber-400/60 transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
       style={arcStyle(indexInHalf, halfLen)}
     >
-      {/* Full-bleed profile picture only — no name or handle on the photo,
-          exactly like the reference. */}
       <ResilientImage
         src={creator.avatarUrl}
         alt={creator.displayName}
@@ -186,31 +284,64 @@ export function VerifiedCreatorsSpotlight({
         </div>
       </div>
 
-      {/* Arc gallery — 8 portraits in one full-width row, edges cut off.
-          With fewer than 3 creators the row is static and centred instead. */}
-      <div className="creators-spotlight-marquee relative mt-12 sm:mt-14 overflow-hidden">
-        {canMarquee ? (
-          <div
-            className="creators-spotlight-track flex w-max items-center gap-4 sm:gap-5 py-10 will-change-transform"
-            style={{ perspective: '1000px' }}
-          >
-            {track.map((creator, i) => {
-              const inHalf = i % half.length;
-              const hidden = i >= half.length;
-              return renderCard(creator, `${creator.uid}-${i}`, inHalf, half.length, hidden);
-            })}
-          </div>
-        ) : (
-          <div
-            className="flex items-center justify-center gap-4 sm:gap-5 py-10 px-2"
-            style={{ perspective: '1000px' }}
-          >
-            {spotlight.map((creator, i) =>
-              renderCard(creator, creator.uid, i, spotlight.length, false),
-            )}
-          </div>
-        )}
-      </div>
+      {/* Conveyor gallery — 8 portraits in one full-width row, edges cut
+          off. Each card's size and opacity follow its position on screen
+          (big + faded at the edges, small + opaque in the middle). With
+          fewer than 3 creators the row is static and centred instead. */}
+      {canMarquee ? (
+        <div
+          ref={rowRef}
+          className="relative mt-12 sm:mt-14 overflow-hidden min-h-[340px] sm:min-h-[420px]"
+          style={{ perspective: '1000px' }}
+          onMouseEnter={() => {
+            pausedRef.current = true;
+          }}
+          onMouseLeave={() => {
+            pausedRef.current = false;
+          }}
+        >
+          {conveyor.map((item, i) => (
+            <button
+              key={item.key}
+              ref={(el) => {
+                cardRefs.current[i] = el;
+              }}
+              type="button"
+              aria-label={item.creator.displayName}
+              aria-hidden={item.hidden || undefined}
+              tabIndex={item.hidden ? -1 : 0}
+              onClick={() => onSelectCreator(item.creator)}
+              className="group absolute top-1/2 overflow-hidden rounded-2xl text-left shadow-xl shadow-black/20 ring-1 ring-white/10 hover:ring-amber-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 will-change-transform"
+              style={{
+                // Fallback layout before the conveyor positions the
+                // cards (and what shows if JS never runs): a flat row.
+                left: `${i * 200}px`,
+                width: '176px',
+                aspectRatio: '0.75',
+                opacity: 1,
+              }}
+            >
+              {/* Full-bleed profile picture only — no name or handle on
+                  the photo, exactly like the reference. */}
+              <ResilientImage
+                src={item.creator.avatarUrl}
+                alt={item.creator.displayName}
+                fallbackTitle={item.creator.displayName}
+                className="h-full w-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div
+          className="flex items-center justify-center gap-4 sm:gap-5 py-10 px-2 mt-12 sm:mt-14"
+          style={{ perspective: '1000px' }}
+        >
+          {spotlight.map((creator, i) =>
+            renderStaticCard(creator, creator.uid, i, spotlight.length),
+          )}
+        </div>
+      )}
 
       {/* Stats — tracked from X every 24h, verified profile totals as fallback */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
