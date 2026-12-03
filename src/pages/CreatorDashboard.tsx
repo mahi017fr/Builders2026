@@ -230,7 +230,7 @@ export function CreatorDashboard({
         ...prev,
         fullName: prev.fullName || firebaseUser.displayName || '',
         displayName: prev.displayName || firebaseUser.displayName || '',
-        avatarUrl: prev.avatarUrl || firebaseUser.photoURL || '',
+        avatarUrl: prev.avatarUrl || '',
       }));
     }
   }, [creatorApplication, firebaseUser]);
