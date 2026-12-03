@@ -96,3 +96,78 @@ export function computeProfileStats(creators: CreatorProfile[]): CreatorStats {
     },
   };
 }
+
+/**
+ * X avatars, tracked daily by the creator-stats workflow.
+ *
+ * A creator's identity on BUILDERS is their X account — so everywhere a
+ * creator photo shows, it must be their X profile picture, never the
+ * Google photo they signed up with. The workflow writes each approved
+ * creator's current X avatar into `public/creator-stats.json`
+ * (scripts/sync-creator-stats.mjs), and the profile loaders below swap
+ * it in over whatever `avatarUrl` is stored on the profile. The map is
+ * fetched once per page load and cached; a slow or missing file simply
+ * leaves the stored avatars in place.
+ */
+let xAvatarMapPromise: Promise<Record<string, string>> | null = null;
+
+export function getXAvatarMap(): Promise<Record<string, string>> {
+  if (!xAvatarMapPromise) {
+    xAvatarMapPromise = (async () => {
+      try {
+        const res = await fetch('/creator-stats.json', { cache: 'no-cache' });
+        if (!res.ok) return {};
+        const data = (await res.json()) as {
+          creators?: { username?: unknown; avatarUrl?: unknown }[];
+        };
+        const map: Record<string, string> = {};
+        const list = Array.isArray(data?.creators) ? data.creators : [];
+        for (const c of list) {
+          const username =
+            typeof c?.username === 'string' ? c.username.toLowerCase() : '';
+          const avatarUrl =
+            typeof c?.avatarUrl === 'string' ? c.avatarUrl : '';
+          if (username && /^https?:\/\//.test(avatarUrl)) map[username] = avatarUrl;
+        }
+        return map;
+      } catch {
+        return {};
+      }
+    })();
+  }
+  return xAvatarMapPromise;
+}
+
+/** The X avatar for one creator, or undefined when it is not tracked yet. */
+export function xAvatarFor(
+  creator: { username?: string },
+  avatars: Record<string, string>,
+): string | undefined {
+  const key = (creator.username || '').toLowerCase();
+  return (key && avatars[key]) || undefined;
+}
+
+/**
+ * Best-effort: replace each loaded profile's `avatarUrl` with its
+ * tracked X avatar when one exists. Profiles without a tracked avatar
+ * (samples, creators the sync has not reached yet) keep their stored
+ * photo. Never blocks the profile load for long — if the stats file
+ * does not answer within a few seconds, the stored avatars stand.
+ */
+export async function applyXAvatars<
+  T extends { username?: string; avatarUrl?: string },
+>(profiles: T[]): Promise<T[]> {
+  if (profiles.length === 0) return profiles;
+  const map = await Promise.race([
+    getXAvatarMap(),
+    new Promise<Record<string, string>>((resolve) =>
+      setTimeout(() => resolve({}), 4000),
+    ),
+  ]).catch(() => ({} as Record<string, string>));
+  if (Object.keys(map).length === 0) return profiles;
+  for (const p of profiles) {
+    const x = xAvatarFor(p, map);
+    if (x) p.avatarUrl = x;
+  }
+  return profiles;
+}
