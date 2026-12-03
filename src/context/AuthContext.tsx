@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import {
   User,
   onAuthStateChanged,
+  signInWithCustomToken,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -49,6 +50,7 @@ interface AuthContextValue {
   isLoading: boolean;
   signInWithGoogle: () => Promise<User>;
   signInWithX: () => Promise<User>;
+  signInWithCustomToken: (firebaseToken: string) => Promise<User>;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
@@ -225,6 +227,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return result.user;
   };
 
+  // Sign in with a Firebase custom token (minted by /api/firebase-token
+  // from a verified Privy X login). The token carries the creator's
+  // verified X identity (handle, avatar, email_verified), so after this
+  // call they are a normal Firebase user and ensureUserDoc creates
+  // their account with the X avatar.
+  const signInWithCustomTokenFn = async (firebaseToken: string): Promise<User> => {
+    const result = await signInWithCustomToken(auth, firebaseToken);
+    if (result.user) {
+      await ensureUserDoc(result.user);
+    }
+    return result.user;
+  };
+
   const signInEmail = async (email: string, password: string) => {
     const result = await signInWithEmailAndPassword(auth, email, password);
     if (result.user && result.user.emailVerified) {
@@ -267,6 +282,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         signInWithGoogle,
         signInWithX,
+        signInWithCustomToken: signInWithCustomTokenFn,
         signInEmail,
         signUpEmail,
         resendVerificationEmail,
