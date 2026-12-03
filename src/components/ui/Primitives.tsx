@@ -176,7 +176,13 @@ export const inputBaseClass =
 
 // ---------- STATUS LABEL (NO PILL ENCLOSURES, ACCESSIBLE ICON + TEXT) ----------
 
-export function StatusLabel({ status }: { status: string }) {
+export function StatusLabel({
+  status,
+  className = '',
+}: {
+  status: string;
+  className?: string;
+}) {
   const normalized = status.toLowerCase();
   let colorClass = 'text-zinc-400';
   let Icon = Clock;
@@ -211,7 +217,7 @@ export function StatusLabel({ status }: { status: string }) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${colorClass}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${colorClass} ${className}`}>
       <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>{label}</span>
     </span>
