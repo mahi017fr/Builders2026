@@ -7,7 +7,7 @@ import {
   Link2,
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
+import { db, toFullSizeAvatar, X_SIGN_IN_ENABLED } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import { submitCreatorApplication } from '../../services/firestoreService';
 import { creatorApplicationSchema, normalizeXHandle } from '../../lib/validation';
@@ -54,6 +54,7 @@ export function CreatorOnboardingForm({
     firebaseUser,
     creatorApplication,
     signInWithGoogle,
+    signInWithX,
     resendVerificationEmail,
     refreshUserRecords,
     logout,
@@ -225,7 +226,11 @@ export function CreatorOnboardingForm({
     try {
       let activeUser = firebaseUser;
       if (!activeUser) {
-        activeUser = await signInWithGoogle();
+        // Creators join with X when it is available — they arrive with
+        // their X avatar, so their picture is their X picture instantly.
+        activeUser = X_SIGN_IN_ENABLED
+          ? await signInWithX()
+          : await signInWithGoogle();
       }
 
       if (!activeUser?.emailVerified) {
@@ -266,6 +271,17 @@ export function CreatorOnboardingForm({
             existingApp.status === 'revision_requested')
       );
 
+      // The avatar is the creator's X picture, instantly. If they signed
+      // in with X, their auth photo already IS their X avatar (full-size)
+      // — use it directly. Otherwise use the validated value, which
+      // resolves their X handle to their X picture.
+      const signedInWithX = activeUser?.providerData?.some(
+        (p) => p.providerId === 'twitter.com'
+      );
+      const xAvatarUrl = signedInWithX
+        ? toFullSizeAvatar(activeUser?.photoURL || '')
+        : parsed.data.avatarUrl || '';
+
       await submitCreatorApplication(
         activeUser.uid,
         {
@@ -273,7 +289,7 @@ export function CreatorOnboardingForm({
           fullName: parsed.data.fullName,
           displayName: parsed.data.displayName,
           username: parsed.data.username,
-          avatarUrl: parsed.data.avatarUrl || undefined,
+          avatarUrl: xAvatarUrl || undefined,
           country: parsed.data.country,
           xUsername: parsed.data.xUsername || undefined,
           xUrl: parsed.data.xUrl,
