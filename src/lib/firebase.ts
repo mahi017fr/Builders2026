@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, TwitterAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -7,6 +7,27 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+export const twitterProvider = new TwitterAuthProvider();
+
+/**
+ * Sign in with X (Twitter). Flip to true once the Twitter provider is
+ * enabled in the Firebase console (Authentication > Sign-in method >
+ * Twitter) with the API Key + Secret from the BUILDERS Twitter app.
+ * Until then the X button stays hidden and Google sign-in is the way in.
+ */
+export const X_SIGN_IN_ENABLED = false;
+
+/**
+ * X avatar URLs come back with a size suffix (_normal = 48px, _bigger,
+ * _mini). Strip it to get the full-size original — the site shows these
+ * photos large, and a 48px avatar would look blurry. Google photo URLs
+ * have no such suffix, so this is a no-op for them.
+ */
+export function toFullSizeAvatar(url: string | null | undefined): string {
+  if (!url) return '';
+  const clean = url.replace(/_(normal|bigger|mini|400x400)(\.[a-z]+)(\?.*)?$/i, '$2$3');
+  return /^https?:\/\//.test(clean) ? clean : url;
+}
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'mahimahi2009ma@gmail.com';
 
