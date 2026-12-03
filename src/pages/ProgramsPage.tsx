@@ -8,7 +8,6 @@ import {
   fetchPublicCampaigns,
   fetchApprovedSubmissionsForCampaignOrCreator,
 } from '../services/firestoreService';
-import { SAMPLE_CAMPAIGNS } from '../lib/demoData';
 import { useAuth } from '../context/AuthContext';
 import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import {
@@ -72,8 +71,11 @@ export function ProgramsPage({
         cursor: reset ? null : lastDoc,
       });
       if (reset && res.items.length === 0 && statusFilter === 'all') {
-        setCampaigns(SAMPLE_CAMPAIGNS);
-        setIsSample(true);
+        // No fake/sample campaigns, ever. Only real campaigns published
+        // from the admin panel show here. When there are none, the page
+        // is blank (no boxes) — never sample data.
+        setCampaigns([]);
+        setIsSample(false);
         setHasMore(false);
       } else {
         setIsSample(false);
@@ -83,8 +85,8 @@ export function ProgramsPage({
       }
     } catch {
       if (reset) {
-        setCampaigns(SAMPLE_CAMPAIGNS);
-        setIsSample(true);
+        setCampaigns([]);
+        setIsSample(false);
       }
     } finally {
       setLoading(false);
