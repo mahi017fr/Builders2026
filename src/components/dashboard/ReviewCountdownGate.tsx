@@ -104,10 +104,30 @@ export function ReviewCountdownGate({
             </span>
           </div>
 
-          {/* Giant heading */}
-          <h1 className="mt-5 font-inter text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tight leading-none">
-            Under review!
-          </h1>
+          {/* Giant heading — same font + metallic color style as the
+              hero "Become a rewarded creator" headline (Outfit, metallic
+              white→zinc gradient, shine). The hero itself is untouched. */}
+          <div className="relative inline-block mt-5">
+            <h1
+              className="font-display font-normal tracking-[-0.03em] leading-[1.03] bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent"
+              style={{
+                fontSize: 'clamp(2.75rem, 5.6vw, 4.75rem)',
+                textWrap: 'balance',
+              }}
+            >
+              Under review!
+            </h1>
+            <span
+              aria-hidden="true"
+              className="hero-text-shine pointer-events-none select-none absolute inset-0 font-display font-normal tracking-[-0.03em] leading-[1.03]"
+              style={{
+                fontSize: 'clamp(2.75rem, 5.6vw, 4.75rem)',
+                textWrap: 'balance',
+              }}
+            >
+              Under review!
+            </span>
+          </div>
 
           {/* Frosted glass card — the countdown lives here */}
           <div className="mt-8 w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-xl p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
