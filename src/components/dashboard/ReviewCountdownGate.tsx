@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Send } from 'lucide-react';
+import { LogOut, RefreshCw, Send } from 'lucide-react';
 import { CreatorApplication } from '../../types/builders';
 import { Button, StatusLabel } from '../ui/Primitives';
 
 interface ReviewCountdownGateProps {
   application: CreatorApplication;
   onRefresh?: () => Promise<void> | void;
+  /** Sign out from inside the review card (the header bar above the
+      gate was removed, so this is the only way out). */
+  onSignOut?: () => void;
 }
 
 const REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -35,6 +38,7 @@ function pad2(n: number): string {
 export function ReviewCountdownGate({
   application,
   onRefresh,
+  onSignOut,
 }: ReviewCountdownGateProps) {
   const submittedAtMs = resolveSubmittedAtMs(application);
   const deadlineMs = submittedAtMs + REVIEW_WINDOW_MS;
@@ -79,21 +83,23 @@ export function ReviewCountdownGate({
   const telegramHandle = (application.telegram || '').replace(/^@/, '');
 
   return (
-    // 24h review hero — waitlist-style: dark stage, amber silk glow,
-    // pill badge, giant heading, frosted glass card, socials, giant
+    // 24h review hero — full-screen waitlist-style stage: golden silk
+    // glow, giant heading, frosted glass card, socials, giant
     // background word. Inter font + silver word, exactly like the
     // reference; yellow accents go white in dark mode, stay amber in
-    // light mode.
-    <div className="relative overflow-hidden rounded-3xl bg-black border border-white/[0.08] font-inter">
-        {/* Amber silk glow — layered blurred waves across the top */}
+    // light mode. The stage is edge-to-edge (no rounded card, no
+    // max-width) so the giant word fits properly on mobile.
+    <div className="relative overflow-hidden bg-black font-inter min-h-[100dvh] w-full flex flex-col">
+        {/* Golden silk glow — layered blurred waves across the top.
+            Golden (amber/yellow), never orange, to match the site theme. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute left-1/2 top-[-190px] h-[430px] w-[760px] -translate-x-1/2 rounded-full bg-orange-500/25 blur-[90px]" />
+          <div className="absolute left-1/2 top-[-190px] h-[430px] w-[760px] -translate-x-1/2 rounded-full bg-amber-500/25 blur-[90px]" />
           <div className="absolute left-1/2 top-[-70px] h-[230px] w-[920px] -translate-x-1/2 -rotate-6 rounded-full bg-amber-400/20 blur-[70px]" />
-          <div className="absolute left-1/2 top-[30px] h-[170px] w-[720px] -translate-x-1/2 rotate-6 rounded-full bg-orange-600/15 blur-[60px]" />
+          <div className="absolute left-1/2 top-[30px] h-[170px] w-[720px] -translate-x-1/2 rotate-6 rounded-full bg-yellow-500/15 blur-[60px]" />
           <div className="absolute left-1/2 top-[120px] h-[120px] w-[480px] -translate-x-1/2 rounded-full bg-yellow-300/10 blur-[50px]" />
         </div>
 
-        <div className="relative z-10 flex flex-col items-center px-4 sm:px-8 pt-10 sm:pt-14 pb-6 text-center">
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 sm:px-8 pt-10 sm:pt-14 pb-6 text-center">
           {/* Giant heading — same font + metallic color style as the
               hero "Become a rewarded creator" headline (Outfit, metallic
               white→zinc gradient, shine). The hero itself is untouched. */}
@@ -186,6 +192,19 @@ export function ReviewCountdownGate({
                 </Button>
               )}
             </div>
+
+            {/* Sign Out lives inside the card — the header bar above
+                the gate was removed, so this is the way out. */}
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="mt-4 inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            )}
           </div>
 
           {/* Socials — the creator's own X + Telegram */}
