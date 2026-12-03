@@ -8,6 +8,13 @@ interface PrivyXButtonProps {
   onSuccess?: () => void;
   onClose?: () => void;
   className?: string;
+  /** Button label. Defaults to "Continue with X". */
+  label?: string;
+  /** Called right before the X redirect starts (e.g. to save a form draft). */
+  onBeforeRedirect?: () => void;
+  /** Render just the bare button (no wrapper, no inline error text) so it
+      can sit inside a form field, e.g. as a compact "Connect X" button. */
+  compact?: boolean;
 }
 
 /**
@@ -21,7 +28,14 @@ interface PrivyXButtonProps {
  * This component is only rendered when Privy is configured (it calls
  * usePrivy, so it must live under <PrivyProvider>).
  */
-export function PrivyXButton({ onSuccess, onClose, className }: PrivyXButtonProps) {
+export function PrivyXButton({
+  onSuccess,
+  onClose,
+  className,
+  label,
+  onBeforeRedirect,
+  compact,
+}: PrivyXButtonProps) {
   const { initOAuth } = useLoginWithOAuth();
   const { getAccessToken, ready, authenticated } = usePrivy();
   const { signInWithCustomToken } = useAuth();
@@ -48,6 +62,7 @@ export function PrivyXButton({ onSuccess, onClose, className }: PrivyXButtonProp
       // Headless X OAuth: redirects to X, then back to the app. After the
       // redirect, <PrivySessionSync> bridges the Privy session into
       // Firebase automatically, so the creator lands signed in.
+      onBeforeRedirect?.();
       await initOAuth({ provider: 'twitter' });
       // If the flow completed without a redirect (popup), bridge now.
       const privyToken = await getAccessToken();
@@ -64,12 +79,45 @@ export function PrivyXButton({ onSuccess, onClose, className }: PrivyXButtonProp
       if (/cancelled|closed|dismissed|user closed/i.test(message)) {
         setErrorMsg(null);
       } else {
-        setErrorMsg(message || 'X sign-in failed. Please allow popups and retry.');
+        const friendly = message || 'X sign-in failed. Please allow popups and retry.';
+        setErrorMsg(friendly);
+        if (compact) {
+          showToast({ type: 'error', title: 'X sign-in failed', description: friendly });
+        }
       }
     } finally {
       setIsBusy(false);
     }
   };
+
+  const buttonLabel = label || 'Continue with X';
+  const buttonInner = (
+    <>
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+        className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'}
+      >
+        <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+      </svg>
+      <span>{isBusy ? 'Signing in with X…' : buttonLabel}</span>
+    </>
+  );
+
+  // Compact: bare button only, for embedding inside a form field.
+  if (compact) {
+    return (
+      <Button
+        type="button"
+        onClick={handleX}
+        disabled={isBusy || !ready}
+        className={className || ''}
+      >
+        {buttonInner}
+      </Button>
+    );
+  }
 
   return (
     <div className="w-full">
@@ -79,15 +127,7 @@ export function PrivyXButton({ onSuccess, onClose, className }: PrivyXButtonProp
         disabled={isBusy || !ready}
         className={className || 'w-full'}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-          className="w-4 h-4"
-        >
-          <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
-        </svg>
-        <span>{isBusy ? 'Signing in with X…' : 'Continue with X'}</span>
+        {buttonInner}
       </Button>
       {errorMsg && (
         <p className="mt-2 text-xs leading-relaxed text-red-400">{errorMsg}</p>
