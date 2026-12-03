@@ -148,11 +148,34 @@ export function xAvatarFor(
 }
 
 /**
- * Best-effort: replace each loaded profile's `avatarUrl` with its
- * tracked X avatar when one exists. Profiles without a tracked avatar
- * (samples, creators the sync has not reached yet) keep their stored
- * photo. Never blocks the profile load for long — if the stats file
- * does not answer within a few seconds, the stored avatars stand.
+ * The X profile picture for a handle, derived from the username alone —
+ * no sync, no manual step, no waiting. unavatar.io resolves the handle
+ * to the creator's current X avatar on every image load. This is the
+ * automatic fallback: the moment a creator is approved (or applies),
+ * their picture comes from their username/X login by itself.
+ */
+export function unavatarUrl(username: string): string {
+  const handle = (username || '').trim().replace(/^@/, '').toLowerCase();
+  return handle ? `https://unavatar.io/twitter/${handle}` : '';
+}
+
+/** True when a stored avatar URL is a Google/Gmail photo — never shown. */
+export function isGooglePhotoUrl(url: string | undefined): boolean {
+  return typeof url === 'string' && url.includes('googleusercontent.com');
+}
+
+/**
+ * Best-effort: give every loaded profile its X avatar, automatically.
+ * Priority per profile:
+ *   1. the tracked X avatar from creator-stats.json (direct pbs URL,
+ *      refreshed daily by the sync workflow), then
+ *   2. the X picture derived from the username alone (unavatar) — used
+ *      when the creator is new and the sync has not reached them yet,
+ *      or when the stored photo is a Google picture (never shown).
+ * Profiles with a real stored photo that is not a Google picture keep
+ * it (samples keep their portraits). Never blocks the profile load for
+ * long — if the stats file does not answer within a few seconds, the
+ * username-derived avatars still apply.
  */
 export async function applyXAvatars<
   T extends { username?: string; avatarUrl?: string },
@@ -164,10 +187,21 @@ export async function applyXAvatars<
       setTimeout(() => resolve({}), 4000),
     ),
   ]).catch(() => ({} as Record<string, string>));
-  if (Object.keys(map).length === 0) return profiles;
   for (const p of profiles) {
     const x = xAvatarFor(p, map);
-    if (x) p.avatarUrl = x;
+    if (x) {
+      p.avatarUrl = x;
+      continue;
+    }
+    // No tracked avatar yet — derive it from the username alone so the
+    // picture appears the moment the creator exists, with no sync run
+    // and no manual step. Also replaces any stored Google photo.
+    const handle = (p.username || '').trim().replace(/^@/, '').toLowerCase();
+    if (!handle) continue;
+    const stored = p.avatarUrl || '';
+    if (!stored || isGooglePhotoUrl(stored)) {
+      p.avatarUrl = unavatarUrl(handle);
+    }
   }
   return profiles;
 }
