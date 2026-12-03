@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Mail, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { X_SIGN_IN_ENABLED } from '../../lib/firebase';
 import { Button, FormField, inputBaseClass, useToast } from '../ui/Primitives';
 
 interface AuthModalProps {
@@ -18,7 +19,7 @@ export function AuthModal({
   onSuccess,
   onGoJoin,
 }: AuthModalProps) {
-  const { signInWithGoogle, signInEmail, resetPasswordEmail } = useAuth();
+  const { signInWithGoogle, signInWithX, signInEmail, resetPasswordEmail } = useAuth();
   const { showToast } = useToast();
 
   const [mode, setMode] = useState<'login' | 'reset'>(
@@ -52,6 +53,32 @@ export function AuthModal({
       setErrorMsg(
         err?.message || 'Google sign-in failed. Please allow popups and retry.'
       );
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  // Sign in with X (Twitter). Creators arrive with their X avatar, so
+  // their profile picture is their X picture from the very first second.
+  const handleX = async () => {
+    setErrorMsg(null);
+    setIsBusy(true);
+    try {
+      await signInWithX();
+      showToast({ type: 'success', title: 'Signed in to BUILDERS' });
+      onSuccess();
+      onClose();
+    } catch (err: any) {
+      const code = err?.code || '';
+      if (code === 'auth/operation-not-allowed') {
+        setErrorMsg(
+          'X sign-in is not enabled yet in this Firebase project. Use Google Sign-In for now.'
+        );
+      } else {
+        setErrorMsg(
+          err?.message || 'X sign-in failed. Please allow popups and retry.'
+        );
+      }
     } finally {
       setIsBusy(false);
     }
@@ -115,10 +142,30 @@ export function AuthModal({
           </button>
         </div>
 
+        {X_SIGN_IN_ENABLED && (
+          <Button
+            type="button"
+            onClick={handleX}
+            disabled={isBusy}
+            className="w-full"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              className="w-4 h-4"
+            >
+              <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+            </svg>
+            <span>Continue with X</span>
+          </Button>
+        )}
+
         <Button
           type="button"
           onClick={handleGoogle}
           disabled={isBusy}
+          variant={X_SIGN_IN_ENABLED ? 'secondary' : 'primary'}
           className="w-full"
         >
           Continue with Google
