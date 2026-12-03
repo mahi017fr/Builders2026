@@ -13,6 +13,8 @@ import { ToastProvider } from './components/ui/Primitives';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
+import { PrivySessionSync } from './components/auth/PrivySessionSync';
+import { PRIVY_X_ENABLED } from './lib/privy';
 import { HomePage } from './pages/HomePage';
 import { ProgramsPage } from './pages/ProgramsPage';
 import { CreatorsPage } from './pages/CreatorsPage';
@@ -205,6 +207,7 @@ export default function App() {
       <ToastProvider>
         <ThemeProvider>
           <AuthProvider>
+            {PRIVY_X_ENABLED && <PrivySessionSync />}
             <BuildersAppShell />
           </AuthProvider>
         </ThemeProvider>
