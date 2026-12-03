@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, Send, Zap } from 'lucide-react';
+import { RefreshCw, Send } from 'lucide-react';
 import { CreatorApplication } from '../../types/builders';
 import { Button, StatusLabel } from '../ui/Primitives';
 
@@ -94,20 +94,10 @@ export function ReviewCountdownGate({
         </div>
 
         <div className="relative z-10 flex flex-col items-center px-4 sm:px-8 pt-10 sm:pt-14 pb-6 text-center">
-          {/* Pill badge */}
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/10 px-3 py-1 text-[11px] font-medium text-zinc-300">
-            <Zap className="w-3 h-3 text-amber-400 dark:text-white" />
-            <span>
-              {remainingMs > 0
-                ? 'Under Review'
-                : '24-Hour Window Reached · Finalizing Review'}
-            </span>
-          </div>
-
           {/* Giant heading — same font + metallic color style as the
               hero "Become a rewarded creator" headline (Outfit, metallic
               white→zinc gradient, shine). The hero itself is untouched. */}
-          <div className="relative inline-block mt-5">
+          <div className="relative inline-block">
             <h1
               className="font-display font-normal tracking-[-0.03em] leading-[1.03] bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent"
               style={{
@@ -236,7 +226,7 @@ export function ReviewCountdownGate({
           className="pointer-events-none relative z-0 select-none overflow-hidden -mb-4 sm:-mb-8"
         >
           <p className="review-giant-word text-center font-inter font-bold leading-none whitespace-nowrap">
-            REVIEW
+            Wishlist
           </p>
         </div>
       </div>
