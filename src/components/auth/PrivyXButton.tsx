@@ -53,7 +53,13 @@ export function PrivyXButton({
         const privyToken = await getAccessToken();
         if (!privyToken) throw new Error('Could not get a sign-in token from X. Please try again.');
         const exchange = await exchangePrivyTokenForFirebase(privyToken);
-        await signInWithCustomToken(exchange.firebaseToken);
+        // Pass the verified X identity along so the account doc stores
+        // the X handle + X avatar automatically (no manual step).
+        await signInWithCustomToken(exchange.firebaseToken, {
+          xUsername: exchange.xUsername,
+          xAvatarUrl: exchange.xAvatarUrl,
+          displayName: exchange.displayName,
+        });
         showToast({ type: 'success', title: 'Signed in to BUILDERS' });
         onSuccess?.();
         onClose?.();
@@ -68,7 +74,13 @@ export function PrivyXButton({
       const privyToken = await getAccessToken();
       if (privyToken) {
         const exchange = await exchangePrivyTokenForFirebase(privyToken);
-        await signInWithCustomToken(exchange.firebaseToken);
+        // Pass the verified X identity along so the account doc stores
+        // the X handle + X avatar automatically (no manual step).
+        await signInWithCustomToken(exchange.firebaseToken, {
+          xUsername: exchange.xUsername,
+          xAvatarUrl: exchange.xAvatarUrl,
+          displayName: exchange.displayName,
+        });
         showToast({ type: 'success', title: 'Signed in to BUILDERS' });
         onSuccess?.();
         onClose?.();
