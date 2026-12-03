@@ -80,7 +80,14 @@ export function handleFirestoreError(
     path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  // The full diagnostic JSON stays in the console for debugging only.
+  // The creator must never see raw JSON in a toast — give them a plain
+  // message they can act on.
+  const raw = error instanceof Error ? error.message : String(error);
+  const friendly = /permission|insufficient/i.test(raw)
+    ? 'Permission denied. Please sign in again — if this keeps happening, contact support.'
+    : raw || 'Something went wrong. Please try again.';
+  throw new Error(friendly);
 }
 
 let connectionTested = false;
