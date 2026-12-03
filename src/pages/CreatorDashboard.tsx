@@ -67,6 +67,7 @@ import {
 } from '../components/ui/Primitives';
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
+import { isPrivyXUser } from '../lib/privy';
 
 type CreatorTab =
   | 'overview'
@@ -170,7 +171,13 @@ export function CreatorDashboard({
   const [withdrawBusy, setWithdrawBusy] = useState(false);
 
   const loadDashboardData = async () => {
-    if (!firebaseUser?.uid || !firebaseUser.emailVerified) {
+    // X users (Privy) have no real email, so emailVerified is false for
+    // them — but the X OAuth IS their verification, so their dashboard
+    // data must still load. Only X login is needed.
+    if (
+      !firebaseUser?.uid ||
+      (!firebaseUser.emailVerified && !isPrivyXUser(firebaseUser))
+    ) {
       setLoadingData(false);
       return;
     }
@@ -269,7 +276,9 @@ export function CreatorDashboard({
     );
   }
 
-  if (!firebaseUser.emailVerified) {
+  // X users (Privy) have no real email — the X OAuth IS their
+  // verification, so they never see the email-verification gate.
+  if (!firebaseUser.emailVerified && !isPrivyXUser(firebaseUser)) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20">
         <div className="rounded-xl bg-[#111115] border border-white/10 p-8 space-y-5">
