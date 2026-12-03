@@ -38,6 +38,7 @@ import {
   NotificationItem,
   UserAccount,
 } from '../types/builders';
+import { isPrivyXUser } from '../lib/privy';
 
 interface AuthContextValue {
   firebaseUser: User | null;
@@ -77,7 +78,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = isBootstrappedAdmin || isAdminDoc;
 
   const ensureUserDoc = useCallback(async (user: User) => {
-    if (!user.emailVerified) return;
+    // X users (Privy) have no real email, so emailVerified is false for
+    // them — but the X OAuth IS their verification, so their account doc
+    // must still be created. Only email/password users need the gate.
+    if (!user.emailVerified && !isPrivyXUser(user)) return;
     const userRef = doc(db, 'users', user.uid);
     try {
       const snap = await getDoc(userRef);
@@ -140,7 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (user.emailVerified) {
+      if (user.emailVerified || isPrivyXUser(user)) {
         await ensureUserDoc(user);
       }
 
