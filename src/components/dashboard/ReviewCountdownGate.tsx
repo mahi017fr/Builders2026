@@ -5,8 +5,10 @@ import {
   Globe,
   Mail,
   RefreshCw,
+  Send,
   ShieldCheck,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import { CreatorApplication } from '../../types/builders';
 import { Button, StatusLabel } from '../ui/Primitives';
@@ -84,96 +86,153 @@ export function ReviewCountdownGate({
     minute: '2-digit',
   });
 
+  const telegramHandle = (application.telegram || '').replace(/^@/, '');
+
   return (
     <div className="space-y-6">
-      {/* Main 24-Hour Countdown Card */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#0D0D12] border border-amber-400/25 p-6 sm:p-10 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
-        {/* Subtle Golden Top Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-44"
-          style={{
-            background:
-              'radial-gradient(ellipse 65% 85% at 50% 0%, rgba(250, 204, 21, 0.12), transparent 75%)',
-          }}
-        />
+      {/* 24h review hero — waitlist-style: dark stage, amber silk glow,
+          pill badge, giant heading, frosted glass card, socials, giant
+          background word. */}
+      <div className="relative overflow-hidden rounded-3xl bg-black border border-white/[0.08]">
+        {/* Amber silk glow — layered blurred waves across the top */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div className="absolute left-1/2 top-[-190px] h-[430px] w-[760px] -translate-x-1/2 rounded-full bg-orange-500/25 blur-[90px]" />
+          <div className="absolute left-1/2 top-[-70px] h-[230px] w-[920px] -translate-x-1/2 -rotate-6 rounded-full bg-amber-400/20 blur-[70px]" />
+          <div className="absolute left-1/2 top-[30px] h-[170px] w-[720px] -translate-x-1/2 rotate-6 rounded-full bg-orange-600/15 blur-[60px]" />
+          <div className="absolute left-1/2 top-[120px] h-[120px] w-[480px] -translate-x-1/2 rounded-full bg-yellow-300/10 blur-[50px]" />
+        </div>
 
-        <div className="relative z-10 flex flex-col items-center text-center space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/10 border border-amber-400/25 px-3.5 py-1.5 text-xs font-medium text-amber-300">
-            <Clock className="w-3.5 h-3.5" />
+        <div className="relative z-10 flex flex-col items-center px-4 sm:px-8 pt-10 sm:pt-14 pb-6 text-center">
+          {/* Pill badge */}
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/10 px-3 py-1 text-[11px] font-medium text-zinc-300">
+            <Zap className="w-3 h-3 text-amber-400" />
             <span>
               {remainingMs > 0
-                ? '24-Hour Creator Review Countdown Active'
+                ? 'Under Review'
                 : '24-Hour Window Reached · Finalizing Review'}
             </span>
           </div>
 
-          <div className="space-y-2 max-w-xl">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Your Creator Application Is Under Review
-            </h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
-              Our review team is verifying your X handle, Telegram contact, and creator
-              dossier. Once approved, your full Creator Dashboard unlocks automatically.
+          {/* Giant heading */}
+          <h1 className="mt-5 font-display text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tight leading-none">
+            Under review!
+          </h1>
+
+          {/* Frosted glass card — the countdown lives here */}
+          <div className="mt-8 w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-xl p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+            <h2 className="font-display text-lg sm:text-xl font-semibold text-white">
+              Your spot is in line!
+            </h2>
+            <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">
+              We&apos;re verifying your X handle, Telegram contact, and creator
+              dossier. Your full Creator Dashboard unlocks automatically once
+              you&apos;re approved.
             </p>
+
+            {/* Ticking HH : MM : SS clock */}
+            <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="rounded-2xl bg-black/50 border border-white/[0.08] px-3 py-3.5">
+                <p className="font-mono text-3xl sm:text-4xl font-bold text-amber-400 tabular-nums tracking-tight">
+                  {pad2(hours)}
+                </p>
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
+                  Hours
+                </p>
+              </div>
+              <div className="rounded-2xl bg-black/50 border border-white/[0.08] px-3 py-3.5">
+                <p className="font-mono text-3xl sm:text-4xl font-bold text-white tabular-nums tracking-tight">
+                  {pad2(minutes)}
+                </p>
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
+                  Minutes
+                </p>
+              </div>
+              <div className="rounded-2xl bg-black/50 border border-white/[0.08] px-3 py-3.5">
+                <p className="font-mono text-3xl sm:text-4xl font-bold text-amber-300 tabular-nums tracking-tight">
+                  {pad2(seconds)}
+                </p>
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
+                  Seconds
+                </p>
+              </div>
+            </div>
+
+            {/* 24h progress */}
+            <div className="mt-5 space-y-2">
+              <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-200 transition-all duration-700"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-zinc-500 font-mono tabular-nums">
+                <span>{progressPct}% of 24h window elapsed</span>
+                <span>Target: {estimatedCompletionText}</span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <StatusLabel status={application.status} />
+              {onRefresh && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleManualRefresh()}
+                  disabled={refreshing}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                  <span>{refreshing ? 'Checking...' : 'Check Approval Status'}</span>
+                </Button>
+              )}
+            </div>
           </div>
 
-          {/* Ticking HH : MM : SS Clock */}
-          <div className="grid grid-cols-3 gap-3 sm:gap-5 pt-1">
-            <div className="rounded-xl bg-[#050507] border border-white/[0.08] px-5 sm:px-7 py-4 min-w-[88px] sm:min-w-[116px]">
-              <p className="font-mono text-3xl sm:text-5xl font-bold text-amber-400 tabular-nums tracking-tight">
-                {pad2(hours)}
-              </p>
-              <p className="text-[11px] uppercase tracking-widest text-zinc-500 mt-1">
-                Hours
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#050507] border border-white/[0.08] px-5 sm:px-7 py-4 min-w-[88px] sm:min-w-[116px]">
-              <p className="font-mono text-3xl sm:text-5xl font-bold text-white tabular-nums tracking-tight">
-                {pad2(minutes)}
-              </p>
-              <p className="text-[11px] uppercase tracking-widest text-zinc-500 mt-1">
-                Minutes
-              </p>
-            </div>
-            <div className="rounded-xl bg-[#050507] border border-white/[0.08] px-5 sm:px-7 py-4 min-w-[88px] sm:min-w-[116px]">
-              <p className="font-mono text-3xl sm:text-5xl font-bold text-amber-300 tabular-nums tracking-tight">
-                {pad2(seconds)}
-              </p>
-              <p className="text-[11px] uppercase tracking-widest text-zinc-500 mt-1">
-                Seconds
-              </p>
-            </div>
-          </div>
-
-          {/* 24h Progress Bar */}
-          <div className="w-full max-w-lg space-y-2">
-            <div className="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-200 transition-all duration-700"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-xs text-zinc-500 font-mono tabular-nums">
-              <span>{progressPct}% of 24h window elapsed</span>
-              <span>Target: {estimatedCompletionText}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <StatusLabel status={application.status} />
-            {onRefresh && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void handleManualRefresh()}
-                disabled={refreshing}
+          {/* Socials — the creator's own X + Telegram */}
+          <div className="mt-5 flex items-center gap-2.5">
+            <a
+              href={application.xUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View X profile"
+              className="flex items-center justify-center w-9 h-9 rounded-lg bg-white/[0.06] border border-white/10 text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                className="w-4 h-4"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                <span>{refreshing ? 'Checking...' : 'Check Approval Status'}</span>
-              </Button>
+                <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+              </svg>
+            </a>
+            {telegramHandle && (
+              <a
+                href={`https://t.me/${telegramHandle}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Open Telegram"
+                className="flex items-center justify-center w-9 h-9 rounded-lg bg-white/[0.06] border border-white/10 text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+              >
+                <Send className="w-4 h-4" />
+              </a>
             )}
           </div>
+        </div>
+
+        {/* Giant background word */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none relative z-0 select-none overflow-hidden -mb-4 sm:-mb-8"
+        >
+          <p
+            className="text-center font-display font-bold leading-none whitespace-nowrap text-transparent"
+            style={{
+              fontSize: 'clamp(5.5rem, 20vw, 15rem)',
+              WebkitTextStroke: '1px rgba(255,255,255,0.09)',
+            }}
+          >
+            REVIEW
+          </p>
         </div>
       </div>
 
