@@ -4,6 +4,7 @@ import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { CreatorProfile, Submission } from '../types/builders';
 import {
   fetchApprovedSubmissionsForCampaignOrCreator,
+  fetchCreatorProfileByUsername,
   fetchPublicProfiles,
 } from '../services/firestoreService';
 import { SAMPLE_CREATORS } from '../lib/demoData';
@@ -66,6 +67,32 @@ export function CreatorsPage({
   useEffect(() => {
     void loadCreators(true);
   }, [sortBy]);
+
+  // Deep link: on a fresh load of /creators/{username} the app shell
+  // cannot resolve a real (non-sample) creator synchronously, so the
+  // route lands on the directory with no creator selected. Resolve it
+  // here by fetching the profile by username and selecting it. A
+  // username that does not match a public profile simply stays on the
+  // directory (correct fallback).
+  useEffect(() => {
+    if (selectedCreator) return;
+    const segments = window.location.pathname.split('/').filter(Boolean);
+    if (segments[0] !== 'creators' || !segments[1]) return;
+    const username = decodeURIComponent(segments[1]);
+    let cancelled = false;
+    fetchCreatorProfileByUsername(username)
+      .then((profile) => {
+        if (!cancelled && profile) onSelectCreator(profile);
+      })
+      .catch(() => {
+        // Stay on the directory on any fetch failure.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount (the deep link only matters on a fresh load).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!selectedCreator) return;
