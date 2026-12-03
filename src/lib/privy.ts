@@ -26,6 +26,29 @@ export const PRIVY_APP_ID: string =
 
 export const PRIVY_X_ENABLED = PRIVY_APP_ID.length > 0;
 
+/**
+ * Is this Firebase user signed in with X via Privy?
+ *
+ * The X OAuth IS the verification for these creators — they have no real
+ * email (the bridge gives them a synthetic {username}@x.privy address
+ * that can never receive mail), so the email-verification gates must
+ * never apply to them. Only the X login is needed.
+ *
+ * Detection is synchronous so every gate can use it:
+ * - new X users get a DID-derived UID starting with "did_privy_", or
+ * - their email is the synthetic {username}@x.privy address.
+ * (Linked X users keep their original Google UID + real email, which is
+ * already verified, so they pass the normal email check anyway.)
+ */
+export function isPrivyXUser(
+  user: { uid?: string; email?: string | null } | null | undefined
+): boolean {
+  if (!user) return false;
+  if (typeof user.uid === 'string' && user.uid.startsWith('did_privy_')) return true;
+  if (typeof user.email === 'string' && user.email.endsWith('@x.privy')) return true;
+  return false;
+}
+
 export interface FirebaseTokenExchange {
   firebaseToken: string;
   uid: string;
