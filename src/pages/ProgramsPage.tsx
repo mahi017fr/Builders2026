@@ -9,6 +9,7 @@ import {
   fetchApprovedSubmissionsForCampaignOrCreator,
 } from '../services/firestoreService';
 import { useAuth } from '../context/AuthContext';
+import { isPrivyXUser } from '../lib/privy';
 import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import {
   Button,
@@ -58,9 +59,12 @@ export function ProgramsPage({
   const [applyBusy, setApplyBusy] = useState(false);
   const [approvedCount, setApprovedCount] = useState<number>(0);
 
+  // X users (Privy) have no real email — the X OAuth IS their
+  // verification, so an approved X creator counts as verified here.
   const isApprovedCreator =
-    Boolean(firebaseUser?.emailVerified) &&
-    creatorProfile?.verificationStatus === 'approved';
+    Boolean(
+      firebaseUser && (firebaseUser.emailVerified || isPrivyXUser(firebaseUser))
+    ) && creatorProfile?.verificationStatus === 'approved';
 
   const loadCampaigns = async (reset = true) => {
     if (reset) setLoading(true);
@@ -140,7 +144,9 @@ export function ProgramsPage({
       return;
     }
 
-    if (!firebaseUser.emailVerified) {
+    // X users (Privy) have no real email — the X OAuth IS their
+    // verification, so they are never blocked by the email gate.
+    if (!firebaseUser.emailVerified && !isPrivyXUser(firebaseUser)) {
       showToast({
         type: 'error',
         title: 'Email verification required',
