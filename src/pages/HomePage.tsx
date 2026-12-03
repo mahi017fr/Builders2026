@@ -10,6 +10,7 @@ import {
 import { SAMPLE_CREATORS } from '../lib/demoData';
 import { formatNumberCompact } from '../lib/validation';
 import { useAuth } from '../context/AuthContext';
+import { isPrivyXUser } from '../lib/privy';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
 import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreatorsSpotlight';
@@ -64,9 +65,12 @@ export function HomePage({
   const [applyPitch, setApplyPitch] = useState('');
   const [applyBusy, setApplyBusy] = useState(false);
 
+  // X users (Privy) have no real email — the X OAuth IS their
+  // verification, so an approved X creator counts as verified here.
   const isApprovedCreator =
-    Boolean(firebaseUser?.emailVerified) &&
-    creatorProfile?.verificationStatus === 'approved';
+    Boolean(
+      firebaseUser && (firebaseUser.emailVerified || isPrivyXUser(firebaseUser))
+    ) && creatorProfile?.verificationStatus === 'approved';
 
   /* Featured section shows the top 3 campaigns that are running right
      now: pinned campaigns first, then live (active) campaigns, ending
@@ -160,7 +164,9 @@ export function HomePage({
       return;
     }
 
-    if (!firebaseUser.emailVerified) {
+    // X users (Privy) have no real email — the X OAuth IS their
+    // verification, so they are never blocked by the email gate.
+    if (!firebaseUser.emailVerified && !isPrivyXUser(firebaseUser)) {
       showToast({
         type: 'error',
         title: 'Email verification required',
