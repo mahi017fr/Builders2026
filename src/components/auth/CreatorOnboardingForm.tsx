@@ -8,11 +8,18 @@ import {
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, toFullSizeAvatar, X_SIGN_IN_ENABLED } from '../../lib/firebase';
+import { PRIVY_X_ENABLED } from '../../lib/privy';
 import { useAuth } from '../../context/AuthContext';
 import { submitCreatorApplication } from '../../services/firestoreService';
 import { creatorApplicationSchema, normalizeXHandle } from '../../lib/validation';
 import { CreatorApplication } from '../../types/builders';
 import { useToast } from '../ui/Primitives';
+import { PrivyXButton } from './PrivyXButton';
+
+// Draft key: a creator who signs in with X mid-application is redirected
+// to X and back, which reloads the page. Save their filled form here
+// before the redirect so it is restored when they return.
+const JOIN_DRAFT_KEY = 'builders-join-draft-v1';
 
 interface CreatorOnboardingFormProps {
   onSubmitted?: () => void;
@@ -80,6 +87,59 @@ export function CreatorOnboardingForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  // Shown when a signed-out creator hits Submit: they must sign in
+  // with X first (X-only sign-in). Their filled form is saved and
+  // restored after the X redirect, so nothing is lost.
+  const [needsXSignIn, setNeedsXSignIn] = useState(false);
+
+  const saveJoinDraft = () => {
+    try {
+      localStorage.setItem(
+        JOIN_DRAFT_KEY,
+        JSON.stringify({
+          fullName,
+          displayName,
+          email,
+          xInput,
+          username,
+          telegram,
+          country,
+          audienceSummary,
+          estimatedFollowers,
+          portfolioLinksText,
+        })
+      );
+    } catch {
+      // Draft saving is best-effort; a failed save never blocks joining.
+    }
+  };
+
+  // Restore a draft saved before an X sign-in redirect.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(JOIN_DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw) as Record<string, string>;
+      if (d.fullName) setFullName((prev) => prev || d.fullName);
+      if (d.displayName) setDisplayName((prev) => prev || d.displayName);
+      if (d.email) setEmail((prev) => prev || d.email);
+      if (d.xInput) {
+        setXInput((prev) => prev || d.xInput);
+        setXConnected(true);
+      }
+      if (d.username) setUsername((prev) => prev || d.username);
+      if (d.telegram) setTelegram((prev) => prev || d.telegram);
+      if (d.country) setCountry((prev) => prev || d.country);
+      if (d.audienceSummary) setAudienceSummary((prev) => prev || d.audienceSummary);
+      if (d.estimatedFollowers) setEstimatedFollowers((prev) => prev || d.estimatedFollowers);
+      if (d.portfolioLinksText) setPortfolioLinksText((prev) => prev || d.portfolioLinksText);
+      localStorage.removeItem(JOIN_DRAFT_KEY);
+    } catch {
+      // A corrupt draft is ignored; the creator just re-fills the form.
+    }
+    // Run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (creatorApplication) {
@@ -226,8 +286,22 @@ export function CreatorOnboardingForm({
     try {
       let activeUser = firebaseUser;
       if (!activeUser) {
-        // Creators join with X when it is available — they arrive with
-        // their X avatar, so their picture is their X picture instantly.
+        // X-only sign-in: a creator joins with X via Privy. The old
+        // Google popup (signInWithGoogle) fails here — Firebase rejects
+        // the popup with "The requested action is invalid" and the
+        // submit dies with auth/popup-closed-by-user. So never call it
+        // when Privy X is available: save the filled form, ask the
+        // creator to sign in with X, and restore the draft when they
+        // return from X. Their X avatar then lands instantly.
+        if (PRIVY_X_ENABLED) {
+          saveJoinDraft();
+          setNeedsXSignIn(true);
+          setSubmitError(
+            'Please sign in with X above to submit your application. Your details are saved — you’ll come back here after signing in.'
+          );
+          setIsBusy(false);
+          return;
+        }
         activeUser = X_SIGN_IN_ENABLED
           ? await signInWithX()
           : await signInWithGoogle();
@@ -331,6 +405,21 @@ export function CreatorOnboardingForm({
           Submit your channels and creator identity to start the 24-hour review.
         </p>
       </div>
+
+      {/* X sign-in first: creators join with X only. Signing in here
+          (before or after filling the form) keeps their X avatar instant
+          and avoids the broken Google popup. A filled form is saved and
+          restored across the X redirect. */}
+      {!firebaseUser && PRIVY_X_ENABLED && (
+        <div className="rounded-xl border border-white/[0.1] bg-[#09090D] p-4 space-y-3">
+          <p className="text-sm text-zinc-300">
+            {needsXSignIn
+              ? 'Sign in with X to submit your application — your details above are saved.'
+              : 'Sign in with X to start your application.'}
+          </p>
+          <PrivyXButton />
+        </div>
+      )}
 
       {/* Form Inputs Directly on Pure Black */}
       <div className="space-y-4">
