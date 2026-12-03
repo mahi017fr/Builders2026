@@ -28,6 +28,8 @@ import {
   googleProvider,
   handleFirestoreError,
   OperationType,
+  toFullSizeAvatar,
+  twitterProvider,
 } from '../lib/firebase';
 import {
   CreatorApplication,
@@ -46,6 +48,7 @@ interface AuthContextValue {
   isAdmin: boolean;
   isLoading: boolean;
   signInWithGoogle: () => Promise<User>;
+  signInWithX: () => Promise<User>;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
@@ -88,7 +91,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         };
         if (user.photoURL) {
-          newAccount.photoURL = user.photoURL;
+          // X avatars arrive as a 48px _normal thumbnail — store the
+          // full-size original so creator photos stay sharp.
+          newAccount.photoURL = toFullSizeAvatar(user.photoURL);
         }
         await setDoc(userRef, newAccount);
       }
@@ -208,6 +213,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return result.user;
   };
 
+  // Sign in with X (Twitter). Needs the Twitter provider enabled in the
+  // Firebase console first — see X_SIGN_IN_ENABLED in lib/firebase.ts.
+  // A creator who signs in this way arrives with their X avatar as
+  // photoURL, so their profile picture is their X picture instantly.
+  const signInWithX = async (): Promise<User> => {
+    const result = await signInWithPopup(auth, twitterProvider);
+    if (result.user) {
+      await ensureUserDoc(result.user);
+    }
+    return result.user;
+  };
+
   const signInEmail = async (email: string, password: string) => {
     const result = await signInWithEmailAndPassword(auth, email, password);
     if (result.user && result.user.emailVerified) {
@@ -249,6 +266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         isLoading,
         signInWithGoogle,
+        signInWithX,
         signInEmail,
         signUpEmail,
         resendVerificationEmail,
