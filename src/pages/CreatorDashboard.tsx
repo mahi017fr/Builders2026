@@ -356,6 +356,17 @@ export function CreatorDashboard({
 
   // Strict Approval Gate: show 24-hour review countdown or onboarding form until approved
   if (!isApprovedCreator) {
+    // Pending review: the gate is a full-screen hero with NO header
+    // bar above it — Sign Out lives inside the review card instead.
+    if (creatorApplication?.status === 'pending') {
+      return (
+        <ReviewCountdownGate
+          application={creatorApplication}
+          onRefresh={refreshUserRecords}
+          onSignOut={() => void logout()}
+        />
+      );
+    }
     return (
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#111115] border border-white/[0.08] px-5 py-3.5">
@@ -364,9 +375,7 @@ export function CreatorDashboard({
               {firebaseUser.displayName || firebaseUser.email}
             </p>
             <p className="text-xs text-zinc-400 truncate">
-              {creatorApplication?.status === 'pending'
-                ? 'Creator Dashboard locked until review approval'
-                : 'Complete your creator onboarding dossier to enter 24h review'}
+              Complete your creator onboarding dossier to enter 24h review
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -385,13 +394,7 @@ export function CreatorDashboard({
           </div>
         </div>
 
-        {creatorApplication?.status === 'pending' ? (
-          <ReviewCountdownGate
-            application={creatorApplication}
-            onRefresh={refreshUserRecords}
-          />
-        ) : (
-          <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] p-6 sm:p-8 space-y-6">
+        <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] p-6 sm:p-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 className="font-display text-2xl font-bold text-white">
@@ -422,7 +425,6 @@ export function CreatorDashboard({
 
             <CreatorOnboardingForm onSubmitted={() => void refreshUserRecords()} />
           </div>
-        )}
       </div>
     );
   }
