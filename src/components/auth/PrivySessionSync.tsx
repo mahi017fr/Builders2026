@@ -28,7 +28,13 @@ export function PrivySessionSync() {
         const privyToken = await getAccessToken();
         if (!privyToken) return;
         const exchange = await exchangePrivyTokenForFirebase(privyToken);
-        await signInWithCustomToken(exchange.firebaseToken);
+        // Pass the verified X identity along so the account doc stores
+        // the X handle + X avatar automatically (no manual step).
+        await signInWithCustomToken(exchange.firebaseToken, {
+          xUsername: exchange.xUsername,
+          xAvatarUrl: exchange.xAvatarUrl,
+          displayName: exchange.displayName,
+        });
       } catch {
         // Silent: a failed background sync just means the creator signs
         // in again with the X button. Never show an error for this.
