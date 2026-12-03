@@ -81,8 +81,10 @@ export function ReviewCountdownGate({
   return (
     // 24h review hero — waitlist-style: dark stage, amber silk glow,
     // pill badge, giant heading, frosted glass card, socials, giant
-    // background word.
-    <div className="relative overflow-hidden rounded-3xl bg-black border border-white/[0.08]">
+    // background word. Inter font + silver word, exactly like the
+    // reference; yellow accents go white in dark mode, stay amber in
+    // light mode.
+    <div className="relative overflow-hidden rounded-3xl bg-black border border-white/[0.08] font-inter">
         {/* Amber silk glow — layered blurred waves across the top */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           <div className="absolute left-1/2 top-[-190px] h-[430px] w-[760px] -translate-x-1/2 rounded-full bg-orange-500/25 blur-[90px]" />
@@ -94,7 +96,7 @@ export function ReviewCountdownGate({
         <div className="relative z-10 flex flex-col items-center px-4 sm:px-8 pt-10 sm:pt-14 pb-6 text-center">
           {/* Pill badge */}
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/10 px-3 py-1 text-[11px] font-medium text-zinc-300">
-            <Zap className="w-3 h-3 text-amber-400" />
+            <Zap className="w-3 h-3 text-amber-400 dark:text-white" />
             <span>
               {remainingMs > 0
                 ? 'Under Review'
@@ -103,13 +105,13 @@ export function ReviewCountdownGate({
           </div>
 
           {/* Giant heading */}
-          <h1 className="mt-5 font-display text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tight leading-none">
+          <h1 className="mt-5 font-inter text-5xl sm:text-6xl lg:text-7xl font-bold text-white tracking-tight leading-none">
             Under review!
           </h1>
 
           {/* Frosted glass card — the countdown lives here */}
           <div className="mt-8 w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-xl p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-            <h2 className="font-display text-lg sm:text-xl font-semibold text-white">
+            <h2 className="font-inter text-lg sm:text-xl font-semibold text-white">
               Your spot is in line!
             </h2>
             <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">
@@ -120,24 +122,24 @@ export function ReviewCountdownGate({
 
             {/* Ticking HH : MM : SS clock */}
             <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-2xl bg-black/50 border border-white/[0.08] px-3 py-3.5">
-                <p className="font-mono text-3xl sm:text-4xl font-bold text-amber-400 tabular-nums tracking-tight">
+              <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] px-3 py-3.5">
+                <p className="text-3xl sm:text-4xl font-bold text-amber-400 dark:text-white tabular-nums tracking-tight">
                   {pad2(hours)}
                 </p>
                 <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
                   Hours
                 </p>
               </div>
-              <div className="rounded-2xl bg-black/50 border border-white/[0.08] px-3 py-3.5">
-                <p className="font-mono text-3xl sm:text-4xl font-bold text-white tabular-nums tracking-tight">
+              <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] px-3 py-3.5">
+                <p className="text-3xl sm:text-4xl font-bold text-white tabular-nums tracking-tight">
                   {pad2(minutes)}
                 </p>
                 <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
                   Minutes
                 </p>
               </div>
-              <div className="rounded-2xl bg-black/50 border border-white/[0.08] px-3 py-3.5">
-                <p className="font-mono text-3xl sm:text-4xl font-bold text-amber-300 tabular-nums tracking-tight">
+              <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] px-3 py-3.5">
+                <p className="text-3xl sm:text-4xl font-bold text-amber-300 dark:text-white tabular-nums tracking-tight">
                   {pad2(seconds)}
                 </p>
                 <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
@@ -150,18 +152,18 @@ export function ReviewCountdownGate({
             <div className="mt-5 space-y-2">
               <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-200 transition-all duration-700"
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-200 dark:from-white dark:via-white dark:to-white transition-all duration-700"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-zinc-500 font-mono tabular-nums">
+              <div className="flex items-center justify-between text-[11px] text-zinc-500 tabular-nums">
                 <span>{progressPct}% of 24h window elapsed</span>
                 <span>Target: {estimatedCompletionText}</span>
               </div>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <StatusLabel status={application.status} />
+              <StatusLabel status={application.status} className="dark:text-white" />
               {onRefresh && (
                 <Button
                   size="sm"
@@ -208,18 +210,12 @@ export function ReviewCountdownGate({
           </div>
         </div>
 
-        {/* Giant background word */}
+        {/* Giant background word — silver, like the reference */}
         <div
           aria-hidden="true"
           className="pointer-events-none relative z-0 select-none overflow-hidden -mb-4 sm:-mb-8"
         >
-          <p
-            className="text-center font-display font-bold leading-none whitespace-nowrap text-transparent"
-            style={{
-              fontSize: 'clamp(5.5rem, 20vw, 15rem)',
-              WebkitTextStroke: '1px rgba(255,255,255,0.09)',
-            }}
-          >
+          <p className="review-giant-word text-center font-inter font-bold leading-none whitespace-nowrap">
             REVIEW
           </p>
         </div>
