@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CheckCircle2,
   ExternalLink,
-  Link2,
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, toFullSizeAvatar, X_SIGN_IN_ENABLED } from '../../lib/firebase';
@@ -59,6 +58,7 @@ export function CreatorOnboardingForm({
 }: CreatorOnboardingFormProps) {
   const {
     firebaseUser,
+    userAccount,
     creatorApplication,
     signInWithGoogle,
     signInWithX,
@@ -73,8 +73,6 @@ export function CreatorOnboardingForm({
   const [displayNameTouched, setDisplayNameTouched] = useState(false);
   const [email, setEmail] = useState('');
 
-  const [xInput, setXInput] = useState('');
-  const [xConnected, setXConnected] = useState(false);
   const [username, setUsername] = useState('');
   const [usernameTouched, setUsernameTouched] = useState(false);
 
@@ -96,7 +94,6 @@ export function CreatorOnboardingForm({
           fullName,
           displayName,
           email,
-          xInput,
           username,
           telegram,
           country,
@@ -119,10 +116,6 @@ export function CreatorOnboardingForm({
       if (d.fullName) setFullName((prev) => prev || d.fullName);
       if (d.displayName) setDisplayName((prev) => prev || d.displayName);
       if (d.email) setEmail((prev) => prev || d.email);
-      if (d.xInput) {
-        setXInput((prev) => prev || d.xInput);
-        setXConnected(true);
-      }
       if (d.username) setUsername((prev) => prev || d.username);
       if (d.telegram) setTelegram((prev) => prev || d.telegram);
       if (d.country) setCountry((prev) => prev || d.country);
@@ -155,13 +148,6 @@ export function CreatorOnboardingForm({
       setPortfolioLinksText((prev) =>
         prev || (creatorApplication.portfolioLinks || []).join('\n')
       );
-      const handle =
-        creatorApplication.xUsername ||
-        normalizeXHandle(creatorApplication.xUrl || '');
-      if (handle) {
-        setXInput((prev) => prev || handle.replace(/^@+/, ''));
-        setXConnected(true);
-      }
     } else if (firebaseUser) {
       setEmail((prev) => prev || firebaseUser.email || '');
       setFullName((prev) => prev || firebaseUser.displayName || '');
@@ -176,45 +162,49 @@ export function CreatorOnboardingForm({
     }
   };
 
-  const normalizedXHandle = normalizeXHandle(xInput);
+  // The X handle is NEVER typed — it comes automatically from the
+  // creator's verified X sign-in, so the "Connected" state and the
+  // submitted handle can never disagree (typing a handle used to show
+  // a fake "Connected" badge while the submit still failed).
+  // Sources, in priority order:
+  //   1. the account doc's xUsername (set at X sign-in by ensureUserDoc),
+  //   2. an existing application (from a previous submission),
+  //   3. the synthetic {handle}@x.privy email of a new X user.
+  const connectedXHandle = normalizeXHandle(
+    userAccount?.xUsername ||
+      creatorApplication?.xUsername ||
+      (firebaseUser?.email?.endsWith('@x.privy')
+        ? firebaseUser.email.replace(/@x\.privy$/, '')
+        : '') ||
+      ''
+  );
+  const xConnected = connectedXHandle.length > 0;
+  const normalizedXHandle = connectedXHandle;
   const resolvedXUrl = normalizedXHandle ? `https://x.com/${normalizedXHandle}` : '';
 
-  const handleXChange = (val: string) => {
-    setXInput(val);
-    setXConnected(false);
-    const cleaned = normalizeXHandle(val);
-    if (!usernameTouched && cleaned.length >= 3) {
-      setUsername(cleaned.toLowerCase());
+  // Default the BUILDERS username from the connected X handle (only
+  // until the creator types their own).
+  useEffect(() => {
+    if (connectedXHandle && !usernameTouched) {
+      setUsername((prev) => prev || connectedXHandle.toLowerCase());
     }
-  };
-
-  const handleConnectX = () => {
-    if (!normalizedXHandle || normalizedXHandle.length < 2) {
-      setErrors((prev) => ({
-        ...prev,
-        xUrl: 'Enter a valid X handle (e.g. alex_web3).',
-      }));
-      return;
-    }
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next.xUrl;
-      return next;
-    });
-    setXInput(normalizedXHandle);
-    setXConnected(true);
-    if (!usernameTouched && normalizedXHandle.length >= 3) {
-      setUsername(normalizedXHandle.toLowerCase());
-    }
-    showToast({
-      type: 'success',
-      title: `X handle @${normalizedXHandle} connected`,
-    });
-  };
+  }, [connectedXHandle, usernameTouched]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+
+    // X is the only way in: without a verified connected handle the
+    // form cannot be submitted. Check this BEFORE validation so the
+    // creator gets the actionable "connect X" message instead of a
+    // cryptic field error on the (now read-only) X field.
+    if (!connectedXHandle && PRIVY_X_ENABLED) {
+      saveJoinDraft();
+      setSubmitError(
+        'Please connect your X account using the Connect X button in the X Account field, then submit again. Your details are saved.'
+      );
+      return;
+    }
 
     const portfolioLinks = portfolioLinksText
       .split('\n')
@@ -486,53 +476,46 @@ export function CreatorOnboardingForm({
           </div>
         </div>
 
-        {/* X Connect / X Username */}
+        {/* X Account — read-only: no typing here. The handle appears
+            automatically once the creator connects X (the single
+            Connect X button). This is the verified X identity from
+            the sign-in, so it can never show a "Connected" badge for
+            a handle that was only typed in. */}
         <div className="space-y-1.5">
-          <label htmlFor="creator-x" className={cleanLabelClass}>
+          <label className={cleanLabelClass}>
             X Account <span className="text-amber-400">*</span>
           </label>
           <div className="flex items-center gap-2">
             <div className="flex-1 flex items-center rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20 pl-3.5 pr-1.5 transition-colors">
               <span className="text-sm text-zinc-600 pr-1.5 select-none">@</span>
-              <input
-                id="creator-x"
-                type="text"
-                value={xInput.replace(/^@+/, '')}
-                onChange={(e) => handleXChange(e.target.value)}
-                placeholder="alex_web3"
-                className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
-                required
-              />
-              {/* One X connect option only, here in the X Account field.
-                  When the creator is not signed in yet, this button IS
-                  the X sign-in (Privy): it saves the filled form, then
-                  redirects to X and back. When already signed in, it
-                  just marks the typed handle as connected. */}
               {xConnected ? (
-                <button
-                  type="button"
-                  onClick={handleConnectX}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-emerald-500/15 text-emerald-300"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Connected</span>
-                </button>
-              ) : !firebaseUser && PRIVY_X_ENABLED ? (
-                <PrivyXButton
-                  compact
-                  label="Connect X"
-                  onBeforeRedirect={saveJoinDraft}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-white hover:bg-zinc-200 text-zinc-950"
-                />
+                <>
+                  <span className="flex-1 py-2.5 text-sm text-white truncate">
+                    {connectedXHandle}
+                  </span>
+                  <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 bg-emerald-500/15 text-emerald-300">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Connected</span>
+                  </span>
+                </>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleConnectX}
-                  className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-white hover:bg-zinc-200 text-zinc-950"
-                >
-                  <Link2 className="w-3.5 h-3.5" />
-                  <span>Connect X</span>
-                </button>
+                <>
+                  <span className="flex-1 py-2.5 text-sm text-zinc-500">
+                    Connect your X account
+                  </span>
+                  {PRIVY_X_ENABLED ? (
+                    <PrivyXButton
+                      compact
+                      label="Connect X"
+                      onBeforeRedirect={saveJoinDraft}
+                      className="px-3 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer bg-white hover:bg-zinc-200 text-zinc-950"
+                    />
+                  ) : (
+                    <span className="px-3 py-1.5 text-xs text-zinc-500 whitespace-nowrap shrink-0">
+                      X sign-in unavailable
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
