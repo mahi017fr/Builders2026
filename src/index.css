@@ -32,7 +32,10 @@
 /* 24h review page — giant background word in metallic silver, like the
    waitlist reference (light silver sheen on dark, darker silver on light). */
 .review-giant-word {
-  font-size: clamp(5.5rem, 20vw, 15rem);
+  /* Sized so the whole word fits a phone screen with room to spare
+     (the old 20vw / 5.5rem minimum clipped it to "Wishlis" on
+     mobile); desktop stays giant. */
+  font-size: clamp(3rem, 16vw, 15rem);
   background: linear-gradient(
     180deg,
     rgba(226, 232, 240, 0.55) 0%,
