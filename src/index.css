@@ -6,6 +6,7 @@
     --font-display: 'Outfit', system-ui, sans-serif;
     --font-sans: 'Manrope', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-inter: 'Inter', system-ui, sans-serif;
   }
 
   html {
@@ -19,9 +20,41 @@
     font-family: var(--font-display);
   }
 
+  .font-inter {
+    font-family: var(--font-inter);
+  }
+
   .font-mono, .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* 24h review page — giant background word in metallic silver, like the
+   waitlist reference (light silver sheen on dark, darker silver on light). */
+.review-giant-word {
+  font-size: clamp(5.5rem, 20vw, 15rem);
+  background: linear-gradient(
+    180deg,
+    rgba(226, 232, 240, 0.55) 0%,
+    rgba(148, 163, 184, 0.28) 55%,
+    rgba(100, 116, 139, 0.14) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.1);
+}
+html.light .review-giant-word {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.3) 0%,
+    rgba(0, 0, 0, 0.18) 55%,
+    rgba(0, 0, 0, 0.09) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.1);
 }
 
 /* Smooth compositor-only marquee animations for circular creator showcases */
