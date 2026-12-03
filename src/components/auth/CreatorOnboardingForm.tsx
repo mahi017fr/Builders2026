@@ -184,7 +184,14 @@ export function CreatorOnboardingForm({
       fullName: fullName.trim(),
       displayName: effectiveDisplayName,
       username: effectiveUsername,
-      avatarUrl: firebaseUser?.photoURL || '',
+      // A creator's photo is their X avatar, never their Google photo.
+      // unavatar resolves the handle to the current X picture on every
+      // load, so the stored URL stays right even if they change avatars.
+      // The daily X sync (creator-stats) swaps in the direct X image URL
+      // for display, so this is only the fallback until the first sync.
+      avatarUrl: normalizedXHandle
+        ? `https://unavatar.io/twitter/${normalizedXHandle}`
+        : firebaseUser?.photoURL || '',
       country: country.trim(),
       bio: '',
       xUsername: normalizedXHandle ? `@${normalizedXHandle}` : '',
@@ -266,7 +273,7 @@ export function CreatorOnboardingForm({
           fullName: parsed.data.fullName,
           displayName: parsed.data.displayName,
           username: parsed.data.username,
-          avatarUrl: activeUser.photoURL || undefined,
+          avatarUrl: parsed.data.avatarUrl || undefined,
           country: parsed.data.country,
           xUsername: parsed.data.xUsername || undefined,
           xUrl: parsed.data.xUrl,
