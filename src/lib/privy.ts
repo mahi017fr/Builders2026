@@ -13,14 +13,16 @@
  *      creator gets a normal Firebase session (and their X avatar) that
  *      works with every Firestore rule.
  *
- * The Privy App ID is public (it ships in the client bundle). Set it in
- * Vercel as VITE_PRIVY_APP_ID once the Privy app is created.
+ * The Privy App ID is public (it ships in the client bundle). It is set in
+ * Vercel as VITE_PRIVY_APP_ID, and also hardcoded below as a fallback so
+ * the X button works even if the env var is not picked up at build time.
  * PRIVY_X_ENABLED is false until then, so the X button stays hidden and
  * the site behaves exactly as before.
  */
 
 export const PRIVY_APP_ID: string =
-  (import.meta as any)?.env?.VITE_PRIVY_APP_ID || '';
+  (import.meta as any)?.env?.VITE_PRIVY_APP_ID ||
+  'cmx7jtk0e00cf0gl22kby48bj';
 
 export const PRIVY_X_ENABLED = PRIVY_APP_ID.length > 0;
 
