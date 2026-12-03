@@ -68,6 +68,7 @@ import {
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
 import { isPrivyXUser } from '../lib/privy';
+import { unavatarUrl } from '../lib/creatorStats';
 
 type CreatorTab =
   | 'overview'
@@ -104,6 +105,26 @@ export function CreatorDashboard({
     logout,
   } = useAuth();
   const { showToast } = useToast();
+
+  // Sidebar avatar — fully automatic, never set by hand. Priority:
+  //   1. the approved profile's X avatar (already X-swapped on load),
+  //   2. the pending application's X avatar (unavatar URL from Join),
+  //   3. the signed-in X user's stored X avatar (account doc, set at
+  //      X sign-in) — only for X logins, never a Google photo,
+  //   4. the X picture derived from any known username (unavatar).
+  // Otherwise initials. A Google/Gmail photo is never shown.
+  const sidebarAvatar =
+    creatorProfile?.avatarUrl ||
+    creatorApplication?.avatarUrl ||
+    (isPrivyXUser(firebaseUser) ? userAccount?.photoURL || undefined : undefined) ||
+    unavatarUrl(
+      creatorProfile?.username ||
+        creatorApplication?.xUsername ||
+        creatorApplication?.username ||
+        userAccount?.xUsername ||
+        ''
+    ) ||
+    undefined;
 
   const [tab, setTab] = useState<CreatorTab>('overview');
   const [loadingData, setLoadingData] = useState(true);
@@ -628,7 +649,7 @@ export function CreatorDashboard({
           <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-3">
             <div className="flex items-center gap-3">
               <ResilientImage
-                src={creatorProfile?.avatarUrl || undefined}
+                src={sidebarAvatar}
                 alt={firebaseUser.displayName || 'Creator'}
                 className="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0"
                 fallbackTitle={(firebaseUser.displayName || 'C')[0]}
