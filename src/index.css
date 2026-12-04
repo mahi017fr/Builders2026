@@ -757,9 +757,10 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
 }
 
 /* ============ Akatsuki "Cloud Aka" loading animation (LogoLoader) ============
-   The cloud draws itself, then the real logo appears. Cycle 3.2s,
-   loops: gold outline draws (pen) -> white swirls draw -> gold fill
-   sweeps in -> real cloud image fades in + shine sweep -> hold -> fade.
+   The cloud draws itself in pure SVG/CSS (no raster image).
+   Cycle 3.2s, loops: gold outline draws (pen) -> white swirls
+   draw -> gold fill sweeps in -> white outline fades in + shine
+   sweep -> hold -> fade.
    The outline path is traced from the real cloud image (viewBox
    1433x940). Draw paths use pathLength=100 so dashoffset 100 -> 0
    draws any path. The svg fades at 85-100% so the loop reset is hidden. */
@@ -788,18 +789,22 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
   clip-path: inset(0 100% 0 0);
   animation: ll-draw-fill 3.2s ease infinite;
 }
-.ll-draw-img {
+.ll-draw-outline-white {
   opacity: 0;
-  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.30));
-  animation: ll-draw-img 3.2s ease infinite;
+  animation: ll-draw-outline-white 3.2s ease infinite;
 }
 .ll-draw-shine {
   opacity: 0;
   animation: ll-draw-shine 3.2s ease infinite;
 }
 @keyframes ll-draw-outline {
-  0%        { stroke-dashoffset: 100; }
-  30%, 100% { stroke-dashoffset: 0; }
+  0%        { stroke-dashoffset: 100; opacity: 1; }
+  30%, 52%  { stroke-dashoffset: 0; opacity: 1; }
+  62%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes ll-draw-outline-white {
+  0%, 52%   { opacity: 0; }
+  62%, 100% { opacity: 1; }
 }
 @keyframes ll-draw-swirl {
   0%, 25%   { stroke-dashoffset: 100; }
@@ -809,10 +814,7 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
   0%, 42%   { clip-path: inset(0 100% 0 0); }
   55%, 100% { clip-path: inset(0 0% 0 0); }
 }
-@keyframes ll-draw-img {
-  0%, 52%   { opacity: 0; }
-  62%, 100% { opacity: 1; }
-}
+
 @keyframes ll-draw-shine {
   0%, 55%   { transform: translateX(0) skewX(-20deg); opacity: 0; }
   60%       { opacity: 1; }
