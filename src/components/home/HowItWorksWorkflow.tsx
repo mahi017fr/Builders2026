@@ -102,7 +102,7 @@ function PayoutVisual() {
         PAYOUT
       </p>
       <div className="flex items-center gap-2">
-        <span className="w-6 h-6 rounded-full bg-amber-400 text-zinc-900 flex items-center justify-center text-xs font-bold">
+        <span className="w-6 h-6 rounded-full bg-amber-400 dark:bg-white text-zinc-900 flex items-center justify-center text-xs font-bold">
           $
         </span>
         <span className="font-display text-base font-bold text-zinc-900 dark:text-white">
@@ -141,7 +141,7 @@ type StepDef = {
 function StepCard({ step }: { step: StepDef }) {
   return (
     <div className="relative flex-1 rounded-2xl bg-[#0D0D11] border border-white/[0.08] shadow-[0_2px_16px_rgba(0,0,0,0.06)] p-4 pt-5 flex flex-col">
-      <span className="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-amber-400 text-zinc-900 text-xs font-bold flex items-center justify-center shadow-md ring-4 ring-white dark:ring-[#050507]">
+      <span className="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-amber-400 dark:bg-white text-zinc-900 text-xs font-bold flex items-center justify-center shadow-md ring-4 ring-white dark:ring-[#050507]">
         {step.num}
       </span>
       <h4 className="font-display text-[15px] font-semibold text-white leading-snug">
@@ -206,7 +206,7 @@ export function HowItWorksWorkflow({
           <span className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
             <XMark className="w-4 h-4" />
           </span>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 text-zinc-900">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 dark:bg-white text-zinc-900">
             Connect X
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
@@ -224,7 +224,7 @@ export function HowItWorksWorkflow({
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
             Reward pool · USDC
           </span>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 text-zinc-900">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 dark:bg-white text-zinc-900">
             Join
           </span>
         </div>
@@ -264,14 +264,14 @@ export function HowItWorksWorkflow({
       desc: 'Share your goals and reward pool — we shape the brief.',
       visual: (
         <div className="flex items-center gap-2">
-          <span className="w-8 h-8 rounded-xl bg-amber-400/15 text-amber-500 flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
             <FileText className="w-4 h-4" />
           </span>
           <div className="space-y-1 flex-1">
             <div className="h-1.5 w-full rounded bg-zinc-200 dark:bg-white/15" />
             <div className="h-1.5 w-2/3 rounded bg-zinc-200 dark:bg-white/15" />
           </div>
-          <span className="w-8 h-8 rounded-xl bg-amber-400/15 text-amber-500 flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
             <Wallet className="w-4 h-4" />
           </span>
         </div>
@@ -345,11 +345,11 @@ export function HowItWorksWorkflow({
         {/* Creator lane */}
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <span className="w-9 h-9 rounded-xl bg-amber-400/15 text-amber-500 flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </span>
             <div>
-              <p className="text-xs font-medium text-amber-400">For Creators</p>
+              <p className="text-xs font-medium text-amber-400 dark:text-white">For Creators</p>
               <h3 className="font-display text-xl font-semibold text-white">
                 Creator Verification &amp; Execution Path
               </h3>
@@ -361,11 +361,11 @@ export function HowItWorksWorkflow({
         {/* Campaign Runner lane */}
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <span className="w-9 h-9 rounded-xl bg-amber-400/15 text-amber-500 flex items-center justify-center shrink-0">
+            <span className="w-9 h-9 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
               <Briefcase className="w-5 h-5" />
             </span>
             <div>
-              <p className="text-xs font-medium text-amber-400">
+              <p className="text-xs font-medium text-amber-400 dark:text-white">
                 For Campaign Runners
               </p>
               <h3 className="font-display text-xl font-semibold text-white">
