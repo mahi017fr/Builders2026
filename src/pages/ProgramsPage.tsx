@@ -578,7 +578,7 @@ export function ProgramsPage({
         ) : sorted.length === 0 ? (
           <EmptyState
             title="No matching programs"
-            description="Adjust your status or platform filter to explore other BUILDERS campaigns."
+            description="Adjust your status or platform filter to explore other AkatsukiLabs campaigns."
             actionLabel="Reset Filters"
             onAction={() => {
               setStatusFilter('all');
