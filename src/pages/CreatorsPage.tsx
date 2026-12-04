@@ -132,7 +132,7 @@ export function CreatorsPage({
                 </h1>
                 <CheckCircle2
                   className="w-5 h-5 text-amber-400 shrink-0"
-                  aria-label="Verified BUILDERS Creator"
+                  aria-label="Verified AkatsukiLabs Creator"
                 />
               </div>
               <p className="text-sm text-zinc-400">
@@ -281,7 +281,7 @@ export function CreatorsPage({
           Verified Creators
         </h1>
         <p className="text-sm text-zinc-400 max-w-2xl">
-          Approved Web3 researchers, educators, and video producers vetted by the BUILDERS
+          Approved Web3 researchers, educators, and video producers vetted by the AkatsukiLabs
           review team.
         </p>
         {isSample && (
