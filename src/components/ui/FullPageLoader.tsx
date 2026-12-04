@@ -12,12 +12,12 @@ export function FullPageLoader({ leaving = false }: { leaving?: boolean }) {
     <div
       role="status"
       aria-label="Loading BUILDERS"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-black transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-black transition-opacity duration-500 ${
         leaving ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      <LogoLoader size={80} />
-      <BuildersBlockLogo lettersOnly className="justify-center [&_svg]:max-w-[200px]" />
+      <LogoLoader size={60} />
+      <BuildersBlockLogo lettersOnly className="justify-center [&_svg]:max-w-[150px]" />
     </div>
   );
 }
