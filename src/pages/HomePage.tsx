@@ -14,6 +14,7 @@ import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
 import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreatorsSpotlight';
 import { CreatorsMarquee } from '../components/creators/CreatorsMarquee';
+import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
 import {
   computeProfileStats,
   fetchCreatorStats,
@@ -598,113 +599,8 @@ export function HomePage({
         onSelectCreator={onSelectCreator}
       />
 
-      {/* How AkatsukiLabs Works */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-white/[0.06]">
-        <div className="max-w-2xl mb-10 space-y-2">
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            How AkatsukiLabs Works
-          </h2>
-          <p className="text-sm text-zinc-400">
-            Structured execution for Web3 protocol teams and verified independent creators.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div className="rounded-xl bg-[#0D0D11] border border-white/[0.08] p-7 space-y-6">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-amber-400">For Creators</p>
-              <h3 className="font-display text-xl font-semibold text-white">
-                Creator Verification & Execution Path
-              </h3>
-            </div>
-            <ol className="space-y-4 text-sm">
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">01.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Submit Verification Profile</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Share your X, YouTube, or technical writing portfolio for admin vetting.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">02.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Apply to Eligible Programs</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Browse active reward pools, deliverables, and available creator slots.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">03.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Publish & Submit Proof</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Deliver content within campaign timelines and submit post URLs for audit.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">04.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Earn Verified Score & Rewards</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Approved deliverables update your public leaderboard rank and reward status.
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </div>
-
-          <div className="rounded-xl bg-[#0D0D11] border border-white/[0.08] p-7 space-y-6">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-amber-400">For Web3 Projects</p>
-              <h3 className="font-display text-xl font-semibold text-white">
-                Managed Campaign Partnership Path
-              </h3>
-            </div>
-            <ol className="space-y-4 text-sm">
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">01.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Submit Partnership Brief</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Outline campaign objectives, target channels, timeline, and reward budget.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">02.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Campaign Structuring by AkatsukiLabs</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Administrators configure slot caps, eligibility criteria, and deliverable specs.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">03.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Curated Creator Allocation</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Only vetted creators whose strengths match the technical brief are approved.
-                  </p>
-                </div>
-              </li>
-              <li className="flex gap-3">
-                <span className="font-mono text-xs text-amber-400 pt-0.5">04.</span>
-                <div>
-                  <p className="font-medium text-zinc-100">Audited Reporting & Settlement</p>
-                  <p className="text-zinc-400 mt-0.5">
-                    Every view, engagement, and reward payout is verified before entering analytics.
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </div>
-        </div>
-      </section>
+      {/* How AkatsukiLabs Works — connected workflow (two lanes) */}
+      <HowItWorksWorkflow creators={creators} />
 
       {/* Partnership CTA */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-t border-white/[0.06]">
