@@ -329,7 +329,7 @@ export function HowItWorksWorkflow({
   ];
 
   return (
-    <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-white/[0.06] overflow-hidden">
+    <section id="how-it-works" className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-white/[0.06] overflow-hidden">
       {/* dotted canvas background, like the reference workflow board */}
       <div aria-hidden="true" className="workflow-dots pointer-events-none absolute inset-0" />
       <div className="relative max-w-2xl mb-8 space-y-2">
