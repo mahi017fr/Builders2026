@@ -11,6 +11,11 @@ import { ResilientImage } from '../ui/Primitives';
  * Leaderboard Preview). The top row scrolls right-to-left, the bottom
  * row left-to-right; continuous loop, pauses on hover.
  *
+ * DIRECTION (corrected 2026-12-04 after a live check): the top row uses
+ * the reverse track class and the bottom row the forward one, so that
+ * live the top row travels right-to-left and the bottom row
+ * left-to-right, exactly as specified.
+ *
  * Data is REAL approved creators only, from Firestore (public profiles).
  * Sample/demo creators are filtered out — they never appear here. A
  * creator approved from /admin shows up automatically on the next load:
@@ -45,15 +50,17 @@ function MarqueeCard({
   const followers = reviewed > 0 ? reviewed : (tracked?.followers ?? null);
   const engagement = tracked?.engagement7d ?? null;
   const views = tracked?.views7d ?? null;
-  // Second line: a real tracked metric, or nothing at all. A new
-  // creator (sync has not run yet) simply shows no second line — never
-  // a made-up number.
+  // Second line is ALWAYS shown — never hidden. A real tracked metric
+  // when one exists; otherwise the admin-verified engagement on the
+  // profile (0 for a new creator — the real stored value, never an
+  // invented number). The site does not track "smart followers", so
+  // that number is never shown and the label is the metric's real name.
   const second =
-    engagement !== null && engagement > 0
+    engagement !== null
       ? { value: engagement, label: '7d engagement' }
-      : views !== null && views > 0
+      : views !== null
         ? { value: views, label: '7d views' }
-        : null;
+        : { value: creator.verifiedEngagement ?? 0, label: '7d engagement' };
   return (
     <button
       type="button"
@@ -76,11 +83,9 @@ function MarqueeCard({
             ? `${followers.toLocaleString()} followers`
             : '—'}
         </span>
-        {second && (
-          <span className="text-xs text-zinc-400 truncate">
-            {second.value.toLocaleString()} {second.label}
-          </span>
-        )}
+        <span className="text-xs text-zinc-400 truncate">
+          {second.value.toLocaleString()} {second.label}
+        </span>
       </span>
     </button>
   );
@@ -177,14 +182,15 @@ export function CreatorsMarquee({
       ),
     [creators],
   );
-  // Split the creators across the two rows (alternating).
-  const top = useMemo(() => real.filter((_, i) => i % 2 === 0), [real]);
-  // With a single real creator the odd row would be empty — show the
-  // same creator in both rows so the marquee still scrolls.
-  const bottom = useMemo(
-    () => (real.length > 1 ? real.filter((_, i) => i % 2 === 1) : top),
-    [real, top],
-  );
+  // Both rows hold ALL real approved creators (never a single-creator
+  // row repeating one face). The bottom row is rotated by half the list
+  // so it starts at a different creator and the two rows look offset.
+  const row1 = real;
+  const row2 = useMemo(() => {
+    if (real.length <= 1) return real;
+    const shift = Math.max(1, Math.floor(real.length / 2));
+    return [...real.slice(shift), ...real.slice(0, shift)];
+  }, [real]);
 
   if (real.length === 0) return null;
 
@@ -203,15 +209,15 @@ export function CreatorsMarquee({
       </div>
       <div className="mt-5 space-y-4 w-screen relative left-1/2 -translate-x-1/2">
         <MarqueeRow
-          creators={top}
+          creators={row1}
           tracked={tracked}
-          reverse={false}
+          reverse
           onSelect={onSelectCreator}
         />
         <MarqueeRow
-          creators={bottom}
+          creators={row2}
           tracked={tracked}
-          reverse
+          reverse={false}
           onSelect={onSelectCreator}
         />
       </div>
