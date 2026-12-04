@@ -16,7 +16,7 @@ export function AboutLegalPage({
           Terms of Service
         </h1>
         <p className="text-sm text-zinc-400 leading-relaxed">
-          Participation in BUILDERS campaigns requires an approved creator verification
+          Participation in AkatsukiLabs campaigns requires an approved creator verification
           profile and strict adherence to published campaign guidelines.
         </p>
         <div className="space-y-4 text-sm text-zinc-300 leading-relaxed">
@@ -27,7 +27,7 @@ export function AboutLegalPage({
           </p>
           <p>
             2. Campaign Deliverables & Audits: Rewards and leaderboard points accrue only
-            for approved submissions whose metrics have been reviewed by BUILDERS
+            for approved submissions whose metrics have been reviewed by AkatsukiLabs
             administrators.
           </p>
           <p>
@@ -44,7 +44,7 @@ export function AboutLegalPage({
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-6">
         <h1 className="font-display text-3xl font-bold text-white">Privacy Policy</h1>
         <p className="text-sm text-zinc-400 leading-relaxed">
-          BUILDERS separates private account credentials and contact records from public
+          AkatsukiLabs separates private account credentials and contact records from public
           creator profiles.
         </p>
         <div className="space-y-4 text-sm text-zinc-300 leading-relaxed">
@@ -69,13 +69,13 @@ export function AboutLegalPage({
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
       <div className="space-y-4">
-        <p className="text-xs font-medium text-amber-400">About BUILDERS</p>
+        <p className="text-xs font-medium text-amber-400">About AkatsukiLabs</p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight">
           Built for Credible Web3 Growth.
         </h1>
         <p className="text-base text-zinc-400 leading-relaxed">
           Web3 projects routinely struggle to separate authentic technical educators from
-          low-signal promotional networks. BUILDERS replaces opaque bounty sheets with
+          low-signal promotional networks. AkatsukiLabs replaces opaque bounty sheets with
           an audited creator marketplace where every participant is vetted, every
           deliverable is reviewed, and every metric is verified before entering public
           leaderboards.
@@ -106,7 +106,7 @@ export function AboutLegalPage({
             03. Managed Partnerships
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Protocol teams submit campaign briefs directly while BUILDERS handles slot
+            Protocol teams submit campaign briefs directly while AkatsukiLabs handles slot
             allocation, revision workflows, and reward tracking.
           </p>
         </div>
@@ -115,7 +115,7 @@ export function AboutLegalPage({
       <div className="flex flex-wrap gap-4 pt-2">
         <Button onClick={() => onNavigate('programs')}>Explore Programs</Button>
         <Button variant="secondary" onClick={() => onNavigate('partnership')}>
-          Partner With BUILDERS
+          Partner With AkatsukiLabs
         </Button>
       </div>
     </div>
