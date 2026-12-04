@@ -131,6 +131,18 @@ html.light .review-giant-word {
   will-change: transform;
 }
 
+/* How It Works workflow board: a subtle dotted canvas, like the
+   reference flow diagram. White dots on the dark theme, dark dots
+   on the light theme. */
+.workflow-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.5px);
+  background-size: 22px 22px;
+}
+
+html.light .workflow-dots {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.09) 1px, transparent 1.5px);
+}
+
 .marquee-row:hover .marquee-track,
 .marquee-row:hover .marquee-track-reverse {
   animation-play-state: paused;
