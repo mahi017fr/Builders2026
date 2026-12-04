@@ -60,7 +60,7 @@ export function PrivyXButton({
           xAvatarUrl: exchange.xAvatarUrl,
           displayName: exchange.displayName,
         });
-        showToast({ type: 'success', title: 'Signed in to BUILDERS' });
+        showToast({ type: 'success', title: 'Signed in to AkatsukiLabs' });
         onSuccess?.();
         onClose?.();
         return;
@@ -81,7 +81,7 @@ export function PrivyXButton({
           xAvatarUrl: exchange.xAvatarUrl,
           displayName: exchange.displayName,
         });
-        showToast({ type: 'success', title: 'Signed in to BUILDERS' });
+        showToast({ type: 'success', title: 'Signed in to AkatsukiLabs' });
         onSuccess?.();
         onClose?.();
       }
