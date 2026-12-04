@@ -11,10 +11,12 @@ import { ResilientImage } from '../ui/Primitives';
  * Leaderboard Preview). The top row scrolls right-to-left, the bottom
  * row left-to-right; continuous loop, pauses on hover.
  *
- * DIRECTION (corrected 2026-12-04 after a live check): the top row uses
- * the reverse track class and the bottom row the forward one, so that
- * live the top row travels right-to-left and the bottom row
- * left-to-right, exactly as specified.
+ * DIRECTION (verified by precise live measurement, 2026-12-04, twice):
+ * the top row uses the forward track class and the bottom row the
+ * reverse one, so live the top row travels right-to-left and the
+ * bottom row left-to-right, exactly as specified. DO NOT swap these:
+ * a swap made 2026-12-04 on a visual impression was measured live as
+ * wrong (top row went left-to-right) and was reverted the same day.
  *
  * Data is REAL approved creators only, from Firestore (public profiles).
  * Sample/demo creators are filtered out — they never appear here. A
@@ -211,13 +213,13 @@ export function CreatorsMarquee({
         <MarqueeRow
           creators={row1}
           tracked={tracked}
-          reverse
+          reverse={false}
           onSelect={onSelectCreator}
         />
         <MarqueeRow
           creators={row2}
           tracked={tracked}
-          reverse={false}
+          reverse
           onSelect={onSelectCreator}
         />
       </div>
