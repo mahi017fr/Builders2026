@@ -141,10 +141,10 @@ export function PartnershipPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
       <div className="space-y-2 max-w-2xl">
         <h1 className="font-display text-3xl font-bold text-white tracking-tight">
-          Launch Your Next Campaign With BUILDERS
+          Launch Your Next Campaign With AkatsukiLabs
         </h1>
         <p className="text-sm text-zinc-400 leading-relaxed">
-          Partner with BUILDERS to structure, launch, and verify creator-led marketing
+          Partner with AkatsukiLabs to structure, launch, and verify creator-led marketing
           campaigns. Our team manages project onboarding, creator vetting, and audited
           performance reporting.
         </p>
