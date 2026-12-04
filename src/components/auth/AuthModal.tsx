@@ -15,7 +15,7 @@ interface AuthModalProps {
 // X sign-in is handled by <PrivyXButton> (Privy manages the X OAuth —
 // no Twitter Developer App needed). It lives in its own component
 // because it calls usePrivy, which needs <PrivyProvider>. The bridge
-// (/api/firebase-token) links the X handle to an existing BUILDERS
+// (/api/firebase-token) links the X handle to an existing AkatsukiLabs
 // profile when one exists, so creators who joined earlier keep their
 // account, profile and admin access.
 export function AuthModal({
@@ -44,7 +44,7 @@ export function AuthModal({
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="auth-modal-title" className="font-display text-xl font-semibold text-white">
-              Sign in to BUILDERS
+              Sign in to AkatsukiLabs
             </h2>
             <p className="text-xs text-zinc-400 mt-1">
               Access your creator review status, campaign applications, and rewards.
@@ -80,7 +80,7 @@ export function AuthModal({
             }}
             className="hover:text-amber-300 transition-colors cursor-pointer"
           >
-            New creator? Join BUILDERS
+            New creator? Join AkatsukiLabs
           </button>
         </div>
       </div>
