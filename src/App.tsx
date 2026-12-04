@@ -76,15 +76,15 @@ function BuildersAppShell() {
 
   // Full-page boot loader: the whole page stays black/white with only
   // the logo animation until auth is ready AND the real data has
-  // loaded. Minimum one full 3.2s animation cycle so the cloud is
-  // actually seen; hard cap 10s so a slow/failed source never hangs
-  // the site.
+  // loaded. Minimum 2s so the cloud-draw is actually seen (the cloud
+  // is fully revealed by ~62% of its 3.2s cycle); hard cap 10s so a
+  // slow/failed source never hangs the site.
   const { isLoading: authLoading } = useAuth();
   const [dataDone, setDataDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [booted, setBooted] = useState(false);
   const bootStartedAt = useRef(Date.now());
-  const BOOT_MIN_MS = 3200;
+  const BOOT_MIN_MS = 2000;
   const BOOT_MAX_MS = 10000;
 
   // Kick off the real-data fetch once (same core data the home page
