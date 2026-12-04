@@ -143,32 +143,21 @@ html.light .workflow-dots {
   background-image: radial-gradient(rgba(0, 0, 0, 0.09) 1px, transparent 1.5px);
 }
 
-/* Gold glow tagline + CTA section (below How It Works): the brand
-   glow. Strong gold glow in dark mode; softer in light mode so it
-   reads on white. This section is deliberately GOLD, unlike the
-   workflow section above whose dark-mode accents are WHITE — so the
-   sections stay visually distinct. (The "YOUR CAMPAIGNS, ALWAYS
-   RUNNING." flow diagram that used to live here was removed
-   2026-12-04; its flow-only classes — .glow-flow-line, .glow-node,
-   .glow-vline, .glow-flow-wash, glow-flow-dot-y — were removed too.)
-   Only the tagline/CTA classes below remain. The broad yellow wash
-   (.glow-cta-wash) was REMOVED 2026-12-04 ~20:29 at Mahi's request
-   (it read as a smeared yellow band) — the gold glow now comes ONLY
-   from the icon tiles' own box-shadows, tight around the icons. The
-   dark-mode white cloud filter (.glow-cloud-img) was reverted the
-   same day — the cloud is the golden logo in both modes. */
-.glow-icon-tile {
-  box-shadow: 0 0 20px rgba(250, 204, 21, 0.35), 0 0 50px rgba(250, 204, 21, 0.15);
-}
-html.light .glow-icon-tile {
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.3), 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-.glow-icon-tile-strong {
-  box-shadow: 0 0 30px rgba(250, 204, 21, 0.55), 0 0 80px rgba(250, 204, 21, 0.3);
-}
-html.light .glow-icon-tile-strong {
-  box-shadow: 0 0 22px rgba(250, 204, 21, 0.4), 0 2px 10px rgba(0, 0, 0, 0.1);
-}
+/* Gold glow tagline + CTA section (below How It Works). This section
+   is deliberately GOLD, unlike the workflow section above whose
+   dark-mode accents are WHITE — so the sections stay visually
+   distinct. (The "YOUR CAMPAIGNS, ALWAYS RUNNING." flow diagram
+   that used to live here was removed 2026-12-04; its flow-only
+   classes — .glow-flow-line, .glow-node, .glow-vline,
+   .glow-flow-wash, glow-flow-dot-y — were removed too. The broad
+   yellow wash (.glow-cta-wash) was REMOVED 2026-12-04 ~20:29 at
+   Mahi's request — it read as a smeared yellow band. The dark-mode
+   white cloud filter (.glow-cloud-img) was reverted the same day —
+   the cloud is the golden logo in both modes. The icon tiles
+   (.glow-icon-tile / .glow-icon-tile-strong) were REMOVED
+   2026-12-04 ~20:37 at Mahi's request — the 3 icons now sit BARE
+   on the section background, no tile, no border, no glow. No
+   .glow-* classes remain; the section needs no custom CSS.) */
 
 .marquee-row:hover .marquee-track,
 .marquee-row:hover .marquee-track-reverse {
