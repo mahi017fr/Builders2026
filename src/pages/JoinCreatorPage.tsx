@@ -25,7 +25,7 @@ export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps
 
   return (
     <div className="min-h-screen bg-[#000000] text-zinc-100 grid grid-cols-1 lg:grid-cols-12">
-      {/* Left Side — Luminous Halftone Dot-Matrix Light-Wave Panel with Top-Left BUILDERS Logo */}
+      {/* Left Side — Luminous Halftone Dot-Matrix Light-Wave Panel with Top-Left AkatsukiLabs Logo */}
       <aside className="join-panel relative lg:col-span-5 bg-[#020204] flex flex-col justify-between px-8 sm:px-12 lg:px-14 py-10 lg:py-12 overflow-hidden">
         {/* Layer 1: Underlying Soft Light Waves (Warm Cream-Gold, White-Gold & Subtle Cool Slate) */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -93,13 +93,13 @@ export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps
           className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[#020204]/80 to-transparent"
         />
 
-        {/* Top-Left BUILDERS Logo */}
+        {/* Top-Left AkatsukiLabs Logo */}
         <div className="relative z-10 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => onNavigate('home')}
             className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg cursor-pointer"
-            aria-label="Return to BUILDERS home"
+            aria-label="Return to AkatsukiLabs home"
           >
             <BuildersBlockLogo className="[&_svg]:max-w-[140px]" />
           </button>
