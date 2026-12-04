@@ -62,7 +62,7 @@ export const SAMPLE_CAMPAIGNS: Campaign[] = [
     goals:
       'Drive qualified developer and DeFi liquidity awareness ahead of the v2 liquidity mining epoch through long-form X threads and technical walkthrough videos.',
     eligibility:
-      'Approved BUILDERS creators with demonstrated DeFi, Layer-2, or protocol research experience.',
+      'Approved AkatsukiLabs creators with demonstrated DeFi, Layer-2, or protocol research experience.',
     requirements:
       '1 long-form X thread (8+ posts) with architecture diagrams OR 1 YouTube technical walkthrough (6+ minutes) tagging @aetherisl2.',
     bannerUrl: CAMPAIGN_L2_BANNER,
@@ -122,7 +122,7 @@ export const SAMPLE_CAMPAIGNS: Campaign[] = [
     goals:
       'Spotlight 8 flagship ecosystem teams through structured founder interviews and ecosystem maps.',
     eligibility:
-      'Approved BUILDERS creators with interview or podcast production portfolio.',
+      'Approved AkatsukiLabs creators with interview or podcast production portfolio.',
     requirements:
       '20-minute founder interview or written ecosystem spotlight published across X and YouTube.',
     bannerUrl: CAMPAIGN_L2_BANNER,
