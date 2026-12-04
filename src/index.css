@@ -151,7 +151,12 @@ html.light .workflow-dots {
    RUNNING." flow diagram that used to live here was removed
    2026-12-04; its flow-only classes — .glow-flow-line, .glow-node,
    .glow-vline, .glow-flow-wash, glow-flow-dot-y — were removed too.)
-   Only the tagline/CTA classes below remain. */
+   Only the tagline/CTA classes below remain. The broad yellow wash
+   (.glow-cta-wash) was REMOVED 2026-12-04 ~20:29 at Mahi's request
+   (it read as a smeared yellow band) — the gold glow now comes ONLY
+   from the icon tiles' own box-shadows, tight around the icons. The
+   dark-mode white cloud filter (.glow-cloud-img) was reverted the
+   same day — the cloud is the golden logo in both modes. */
 .glow-icon-tile {
   box-shadow: 0 0 20px rgba(250, 204, 21, 0.35), 0 0 50px rgba(250, 204, 21, 0.15);
 }
@@ -163,24 +168,6 @@ html.light .glow-icon-tile {
 }
 html.light .glow-icon-tile-strong {
   box-shadow: 0 0 22px rgba(250, 204, 21, 0.4), 0 2px 10px rgba(0, 0, 0, 0.1);
-}
-.glow-cta-wash {
-  background: radial-gradient(ellipse 55% 45% at 50% 0%, rgba(250, 204, 21, 0.22), transparent 70%);
-}
-html.light .glow-cta-wash {
-  background: radial-gradient(ellipse 55% 45% at 50% 0%, rgba(250, 204, 21, 0.14), transparent 70%);
-}
-/* Tagline CTA cloud icon: GOLD in light mode, WHITE in dark mode.
-   brightness(0) + invert(1) turns the gold cloud solid white while
-   preserving its transparent shape (the filters touch colour only,
-   never alpha), so the cloud keeps its silhouette with no gold left.
-   The tile's gold border/glow and the headline's gold "flowing."
-   are NOT touched — only the icon itself goes white in dark mode. */
-.glow-cloud-img {
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.30));
-}
-html.dark .glow-cloud-img {
-  filter: brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.30));
 }
 
 .marquee-row:hover .marquee-track,
