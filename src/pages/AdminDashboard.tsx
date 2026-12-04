@@ -165,7 +165,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     title: '',
     summary: '',
     goals: '',
-    eligibility: 'Approved BUILDERS creators.',
+    eligibility: 'Approved AkatsukiLabs creators.',
     requirements: '',
     rewardPool: '10000',
     currency: 'USDC',
@@ -526,7 +526,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         </h1>
         <p className="text-sm text-zinc-400">
           You&apos;re signed in as {firebaseUser.email}, which is not an administrator
-          account. This console is strictly restricted to verified BUILDERS
+          account. This console is strictly restricted to verified AkatsukiLabs
           administrators.
         </p>
         <Button variant="secondary" onClick={onBackToSite}>
@@ -665,7 +665,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         title: '',
         summary: '',
         goals: '',
-        eligibility: 'Approved BUILDERS creators.',
+        eligibility: 'Approved AkatsukiLabs creators.',
         requirements: '',
         rewardPool: '10000',
         currency: 'USDC',
@@ -872,7 +872,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         Platform Operations Overview
                       </h1>
                       <p className="text-sm text-zinc-400 mt-1">
-                        Live queues and administrative totals across BUILDERS.
+                        Live queues and administrative totals across AkatsukiLabs.
                       </p>
                     </div>
                     {campaigns.length === 0 && (
