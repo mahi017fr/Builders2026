@@ -756,76 +756,71 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
   border-color: rgba(0, 0, 0, 0.08);
 }
 
-/* ============ Akatsuki logo loading animation (LogoLoader) ============
-   4 gold squares of 15 units, 4-unit gap, rx 1.5; gold gradient
-   #FDE047 -> #FACC15 -> #D97706. Sizes come from CSS vars set by the
-   component (--ll-sq, --ll-gap, --ll-r, --ll-c); per-square centre
-   offsets are --dx/--dy. The cloud image (.ll-cloud) is 1.5x the emblem
-   width and fades in as the final logo.
-   Cycle 3.2s, loops: 1 box -> 4 boxes -> shine -> cloud -> reset. */
+/* ============ Akatsuki "Cloud Aka" loading animation (LogoLoader) ============
+   The cloud draws itself, then the real logo appears. Cycle 3.2s,
+   loops: gold outline draws (pen) -> white swirls draw -> gold fill
+   sweeps in -> real cloud image fades in + shine sweep -> hold -> fade.
+   The outline path is traced from the real cloud image (viewBox
+   1433x940). Draw paths use pathLength=100 so dashoffset 100 -> 0
+   draws any path. The svg fades at 85-100% so the loop reset is hidden. */
 .logo-loader {
   position: relative;
   animation: ll-hold 3.2s ease-in-out infinite;
 }
-.ll-square {
-  position: absolute;
-  width: var(--ll-sq);
-  height: var(--ll-sq);
-  border-radius: var(--ll-r);
-  animation: ll-split 3.2s ease infinite;
-}
-.ll-tl { top: 0; left: 0; }
-.ll-tr { top: 0; left: calc(var(--ll-sq) + var(--ll-gap)); }
-.ll-bl { top: calc(var(--ll-sq) + var(--ll-gap)); left: 0; }
-.ll-br { top: calc(var(--ll-sq) + var(--ll-gap)); left: calc(var(--ll-sq) + var(--ll-gap)); }
-.ll-solid {
-  background: linear-gradient(135deg, #FDE047 0%, #FACC15 55%, #D97706 100%);
-}
-.ll-cloud {
+.ll-cloud-svg {
   position: absolute;
   left: 50%; top: 50%;
-  height: auto;
   transform: translate(-50%, -50%);
+  overflow: visible;
+  animation: ll-draw-reset 3.2s ease infinite;
+}
+.ll-draw-outline {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ll-draw-outline 3.2s ease infinite;
+}
+.ll-draw-swirl {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ll-draw-swirl 3.2s ease infinite;
+}
+.ll-draw-fill {
+  clip-path: inset(0 100% 0 0);
+  animation: ll-draw-fill 3.2s ease infinite;
+}
+.ll-draw-img {
+  opacity: 0;
   filter: drop-shadow(0 2px 8px rgba(0,0,0,0.30));
-  animation: ll-cloud 3.2s ease infinite;
+  animation: ll-draw-img 3.2s ease infinite;
 }
-.ll-shine-clip {
-  position: absolute; inset: 0; overflow: hidden;
-  pointer-events: none; border-radius: 4px;
+.ll-draw-shine {
+  opacity: 0;
+  animation: ll-draw-shine 3.2s ease infinite;
 }
-.ll-shine {
-  position: absolute; top: -10%; left: 0;
-  width: 45%; height: 120%;
-  background: linear-gradient(90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.55) 35%,
-    rgba(253, 224, 71, 0.85) 50%,
-    rgba(255, 255, 255, 0.55) 65%,
-    rgba(255, 255, 255, 0) 100%);
-  filter: blur(1px);
-  animation: ll-shine 3.2s ease infinite;
+@keyframes ll-draw-outline {
+  0%        { stroke-dashoffset: 100; }
+  30%, 100% { stroke-dashoffset: 0; }
 }
-@keyframes ll-split {
-  0%   { transform: translate(var(--dx), var(--dy)) scale(0.92); opacity: 0; }
-  7%   { transform: translate(var(--dx), var(--dy)) scale(1);    opacity: 1; }
-  13%  { transform: translate(var(--dx), var(--dy)) scale(1.07); opacity: 1; }
-  18%  { transform: translate(var(--dx), var(--dy)) scale(1);    opacity: 1; animation-timing-function: cubic-bezier(0.22, 1.15, 0.36, 1); }
-  44%  { transform: translate(0, 0) scale(1); opacity: 1; }
-  55%  { transform: translate(0, 0) scale(1); opacity: 1; }
-  65%  { transform: translate(0, 0) scale(1); opacity: 0; }
-  82%  { transform: translate(0, 0) scale(1); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
-  100% { transform: translate(var(--dx), var(--dy)) scale(0.92); opacity: 0; }
+@keyframes ll-draw-swirl {
+  0%, 25%   { stroke-dashoffset: 100; }
+  45%, 100% { stroke-dashoffset: 0; }
 }
-@keyframes ll-cloud {
-  0%, 53%  { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
-  65%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100%     { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+@keyframes ll-draw-fill {
+  0%, 42%   { clip-path: inset(0 100% 0 0); }
+  55%, 100% { clip-path: inset(0 0% 0 0); }
 }
-@keyframes ll-shine {
-  0%, 43%   { transform: translateX(-190%) skewX(-20deg); opacity: 0; }
-  47%       { opacity: 1; }
-  60%       { transform: translateX(190%) skewX(-20deg); opacity: 1; }
-  63%, 100% { transform: translateX(190%) skewX(-20deg); opacity: 0; }
+@keyframes ll-draw-img {
+  0%, 52%   { opacity: 0; }
+  62%, 100% { opacity: 1; }
+}
+@keyframes ll-draw-shine {
+  0%, 55%   { transform: translateX(0) skewX(-20deg); opacity: 0; }
+  60%       { opacity: 1; }
+  70%, 100% { transform: translateX(1900px) skewX(-20deg); opacity: 0; }
+}
+@keyframes ll-draw-reset {
+  0%, 85%   { opacity: 1; }
+  100%      { opacity: 0; }
 }
 @keyframes ll-hold {
   0%, 60%   { transform: scale(1); }
