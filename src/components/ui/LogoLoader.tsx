@@ -1,19 +1,20 @@
 import React from 'react';
-import { AKATSUKI_CLOUD_SRC } from './BuildersBlockLogo';
 
-// Akatsuki "Cloud Aka" loading animation — the cloud draws itself, then
-// the real logo appears. Cycle 3.2s, loops until the data loads:
+// Akatsuki "Cloud Aka" loading animation — the cloud draws itself in
+// pure SVG/CSS. NO raster image is used in the loader. Cycle 3.2s,
+// loops until the data loads:
 //
 //   1. The gold outline draws like a pen (outer cloud edge).
 //   2. The three white inner swirls draw.
 //   3. A gold fill sweeps in left-to-right inside the outline.
-//   4. The real solid-gold cloud image fades in + a shine sweep.
+//   4. A white outline fades in over the gold one (the logo's white
+//      border) + a shine sweep, clipped to the cloud shape.
 //   5. Hold, then fade + reset for the next loop.
 //
 // The outline path is traced from the real cloud image, so the drawn
-// shape matches the image exactly when it fades in. The AKATSUKI
-// block-letter wordmark sits below the animation in FullPageLoader.
-// Sizes derive from the `size` prop; keyframes live in src/index.css.
+// shape matches the logo exactly. The AKATSUKI block-letter wordmark
+// sits below the animation in FullPageLoader. Sizes derive from the
+// `size` prop; keyframes live in src/index.css.
 
 interface LogoLoaderProps {
   /** Emblem size in px (the 2x2 grid the old animation used). Default 96. */
@@ -80,7 +81,7 @@ export function LogoLoader({ size = 96, className = '', label = 'AkatsukiLabs lo
         {/* Gold fill, swept in left-to-right under the drawn lines. */}
         <path d={CLOUD_OUTLINE} fill="url(#ll-draw-gold)" className="ll-draw-fill" />
 
-        {/* Gold outline, drawn like a pen. */}
+        {/* Gold outline, drawn like a pen; fades out as the white one fades in. */}
         <path
           d={CLOUD_OUTLINE}
           fill="none"
@@ -103,19 +104,19 @@ export function LogoLoader({ size = 96, className = '', label = 'AkatsukiLabs lo
             strokeLinecap="round"
             strokeLinejoin="round"
             pathLength={100}
-            className={`ll-draw-swirl ll-draw-swirl-${i + 1}`}
+            className="ll-draw-swirl"
           />
         ))}
 
-        {/* The real solid-gold cloud image, faded in over the drawing. */}
-        <image
-          href={AKATSUKI_CLOUD_SRC}
-          x="0"
-          y="0"
-          width="1433"
-          height="940"
-          preserveAspectRatio="xMidYMid meet"
-          className="ll-draw-img"
+        {/* The logo's white border, faded in over the gold draw once the fill is in. */}
+        <path
+          d={CLOUD_OUTLINE}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth={44}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="ll-draw-outline-white"
         />
 
         {/* Shine sweep, clipped to the cloud shape. */}
