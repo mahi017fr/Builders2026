@@ -8,7 +8,6 @@ import {
   fetchPublicProfiles,
 } from '../services/firestoreService';
 import { SAMPLE_CREATORS } from '../lib/demoData';
-import { formatNumberCompact } from '../lib/validation';
 import { useAuth } from '../context/AuthContext';
 import { isPrivyXUser } from '../lib/privy';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
@@ -23,7 +22,6 @@ import {
   Button,
   FormField,
   inputBaseClass,
-  ResilientImage,
   useToast,
 } from '../components/ui/Primitives';
 
@@ -590,84 +588,6 @@ export function HomePage({
         onSelectCreator={onSelectCreator}
         onNavigate={onNavigate}
       />
-
-      {/* Leaderboard Preview */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-white/[0.06]">
-        <div className="space-y-5">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display text-2xl font-bold text-white tracking-tight">
-                Leaderboard Preview
-              </h2>
-              <p className="text-xs text-zinc-400 mt-1">
-                Rankings calculated strictly from admin-verified campaign metrics.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('leaderboard')}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-400 hover:text-amber-300 whitespace-nowrap"
-            >
-              <span>Full leaderboard</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="rounded-xl bg-[#0D0D11] border border-white/[0.08] overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
-                  <th className="py-3 px-4 font-medium">Rank</th>
-                  <th className="py-3 px-4 font-medium">Creator</th>
-                  <th className="py-3 px-4 font-medium text-right">Verified Views</th>
-                  <th className="py-3 px-4 font-medium text-right">Campaigns</th>
-                  <th className="py-3 px-4 font-medium text-right">Score</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06] text-sm">
-                {creators.slice(0, 5).map((c, idx) => (
-                  <tr
-                    key={c.uid}
-                    onClick={() => onSelectCreator(c)}
-                    className="hover:bg-white/[0.03] cursor-pointer transition-colors"
-                  >
-                    <td className="py-3.5 px-4 font-mono text-zinc-400 tabular-nums">
-                      #{idx + 1}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3">
-                        <ResilientImage
-                          src={c.avatarUrl}
-                          alt={c.displayName}
-                          className="w-8 h-8 rounded-full object-cover shrink-0 ring-1 ring-amber-400/50"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-medium text-white truncate">
-                            {c.displayName}
-                          </p>
-                          <p className="text-xs text-zinc-500 truncate">
-                            @{c.username}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                      {formatNumberCompact(c.verifiedViews)}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                      {c.completedCampaigns}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono font-semibold text-amber-400 tabular-nums">
-                      {c.creatorScore.toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
 
       {/* How AkatsukiLabs Works */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-white/[0.06]">
