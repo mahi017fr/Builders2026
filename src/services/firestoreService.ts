@@ -696,7 +696,7 @@ export async function adminReviewCreatorApplication(params: {
 
     const notifMsg =
       decision === 'approved'
-        ? 'Your creator profile is now live. You can apply to active BUILDERS campaigns.'
+        ? 'Your creator profile is now live. You can apply to active AkatsukiLabs campaigns.'
         : feedback || `Your creator application status was updated to ${decision}.`;
 
     await writeNotificationAndLog({
@@ -1368,7 +1368,7 @@ export async function adminSeedInitialPlatformData(
       goals:
         'Drive qualified developer and DeFi liquidity awareness ahead of the v2 liquidity epoch through long-form X threads and walkthrough videos.',
       eligibility:
-        'Approved BUILDERS creators with demonstrated DeFi, Layer-2, or protocol research experience.',
+        'Approved AkatsukiLabs creators with demonstrated DeFi, Layer-2, or protocol research experience.',
       requirements:
         '1 long-form X thread (8+ posts) with architecture diagrams OR 1 YouTube technical walkthrough (6+ minutes) tagging @aetherisl2.',
       bannerUrl: CAMPAIGN_L2_BANNER,
