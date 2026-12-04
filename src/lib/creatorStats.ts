@@ -138,6 +138,56 @@ export function getXAvatarMap(): Promise<Record<string, string>> {
   return xAvatarMapPromise;
 }
 
+/** Per-creator tracked X numbers (followers, 7d views, 7d engagement)
+ * from `public/creator-stats.json`, written daily by the creator-stats
+ * workflow. A newly approved creator appears here after the next sync
+ * (or a manual run) — until then the card falls back to the
+ * admin-verified numbers on the profile and omits the 7d line. */
+export interface CreatorTrackedStats {
+  followers: number | null;
+  views7d: number | null;
+  engagement7d: number | null;
+}
+
+let creatorTrackedMapPromise: Promise<Record<string, CreatorTrackedStats>> | null = null;
+
+export function getCreatorTrackedMap(): Promise<
+  Record<string, CreatorTrackedStats>
+> {
+  if (!creatorTrackedMapPromise) {
+    creatorTrackedMapPromise = (async () => {
+      try {
+        const res = await fetch('/creator-stats.json', { cache: 'no-cache' });
+        if (!res.ok) return {};
+        const data = (await res.json()) as {
+          creators?: {
+            username?: unknown;
+            followers?: unknown;
+            views7d?: unknown;
+            engagement7d?: unknown;
+          }[];
+        };
+        const map: Record<string, CreatorTrackedStats> = {};
+        const list = Array.isArray(data?.creators) ? data.creators : [];
+        for (const c of list) {
+          const username =
+            typeof c?.username === 'string' ? c.username.toLowerCase() : '';
+          if (!username) continue;
+          map[username] = {
+            followers: asNumberOrNull(c?.followers),
+            views7d: asNumberOrNull(c?.views7d),
+            engagement7d: asNumberOrNull(c?.engagement7d),
+          };
+        }
+        return map;
+      } catch {
+        return {};
+      }
+    })();
+  }
+  return creatorTrackedMapPromise;
+}
+
 /** The X avatar for one creator, or undefined when it is not tracked yet. */
 export function xAvatarFor(
   creator: { username?: string },
