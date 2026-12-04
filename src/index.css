@@ -118,7 +118,7 @@ html.light .review-giant-word {
    section itself follows the theme — black in dark mode, white in
    light mode — via the remap below. */
 
-/* Subtle architectural glitch animations for hero backdrop and BUILDERS logo */
+/* Subtle architectural glitch animations for hero backdrop and AkatsukiLabs logo */
 @keyframes builders-logo-jitter {
   0%, 91%, 100% {
     transform: translate3d(0, 0, 0);
@@ -756,13 +756,13 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
   border-color: rgba(0, 0, 0, 0.08);
 }
 
-/* ============ BUILDERS logo loading animation (LogoLoader) ============
-   Exact emblem geometry from BuildersBlockLogo.tsx: 4 squares of 15
-   units, 4-unit gap, rx 1.5, stroke 1.2; gold gradient #FDE047 ->
-   #FACC15 -> #D97706; outline squares #FACC15 fill @ 0.35 + stroke.
-   Sizes come from CSS vars set by the component (--ll-sq, --ll-gap,
-   --ll-r, --ll-stroke, --ll-c); per-square centre offsets are --dx/--dy.
-   Cycle 3.2s, loops: 1 box -> 4 boxes -> shine -> exact logo -> reset. */
+/* ============ Akatsuki logo loading animation (LogoLoader) ============
+   4 gold squares of 15 units, 4-unit gap, rx 1.5; gold gradient
+   #FDE047 -> #FACC15 -> #D97706. Sizes come from CSS vars set by the
+   component (--ll-sq, --ll-gap, --ll-r, --ll-c); per-square centre
+   offsets are --dx/--dy. The cloud image (.ll-cloud) is 1.5x the emblem
+   width and fades in as the final logo.
+   Cycle 3.2s, loops: 1 box -> 4 boxes -> shine -> cloud -> reset. */
 .logo-loader {
   position: relative;
   animation: ll-hold 3.2s ease-in-out infinite;
@@ -781,15 +781,13 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
 .ll-solid {
   background: linear-gradient(135deg, #FDE047 0%, #FACC15 55%, #D97706 100%);
 }
-.ll-layer { position: absolute; inset: 0; border-radius: var(--ll-r); }
-.ll-layer-solid {
-  background: linear-gradient(135deg, #FDE047 0%, #FACC15 55%, #D97706 100%);
-  animation: ll-solid-out 3.2s ease infinite;
-}
-.ll-layer-outline {
-  background: rgba(250, 204, 21, 0.35);
-  box-shadow: inset 0 0 0 calc(var(--ll-stroke) / 2) #FACC15, 0 0 0 calc(var(--ll-stroke) / 2) #FACC15;
-  animation: ll-outline-in 3.2s ease infinite;
+.ll-cloud {
+  position: absolute;
+  left: 50%; top: 50%;
+  height: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.30));
+  animation: ll-cloud 3.2s ease infinite;
 }
 .ll-shine-clip {
   position: absolute; inset: 0; overflow: hidden;
@@ -813,16 +811,15 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
   13%  { transform: translate(var(--dx), var(--dy)) scale(1.07); opacity: 1; }
   18%  { transform: translate(var(--dx), var(--dy)) scale(1);    opacity: 1; animation-timing-function: cubic-bezier(0.22, 1.15, 0.36, 1); }
   44%  { transform: translate(0, 0) scale(1); opacity: 1; }
-  82%  { transform: translate(0, 0) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
+  55%  { transform: translate(0, 0) scale(1); opacity: 1; }
+  65%  { transform: translate(0, 0) scale(1); opacity: 0; }
+  82%  { transform: translate(0, 0) scale(1); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
   100% { transform: translate(var(--dx), var(--dy)) scale(0.92); opacity: 0; }
 }
-@keyframes ll-solid-out {
-  0%, 44%   { opacity: 1; }
-  60%, 100% { opacity: 0; }
-}
-@keyframes ll-outline-in {
-  0%, 44%   { opacity: 0; }
-  60%, 100% { opacity: 1; }
+@keyframes ll-cloud {
+  0%, 53%  { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+  65%, 85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100%     { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
 }
 @keyframes ll-shine {
   0%, 43%   { transform: translateX(-190%) skewX(-20deg); opacity: 0; }
