@@ -14,7 +14,14 @@ import type { AppRoute } from '../../types/builders';
  * A glowing icon row (Akatsuki cloud in the centre, gold glow), the
  * headline "Stop chasing creators. Start flowing.", one line of real
  * copy, and two buttons — solid gold "Join as Creator" (-> /join)
- * and outline "See it in action" (smooth-scrolls to the workflow).
+ * and outline "Run Campaign" (-> the Partnership page, where a
+ * project applies to run a campaign). "Run Campaign" used to be
+ * "See it in action" (it scrolled to the workflow); Mahi renamed it
+ * 2026-12-04 ~21:01 and pointed it at the Partnership route instead
+ * — the site HAS a separate Partners/Apply route (`partnership`,
+ * with the project application form), so the button links there
+ * rather than scrolling to the home Partnership CTA card (which
+ * itself leads to the same page via "Apply for Partnership").
  *
  * NO fake numbers or claims anywhere (the reference's "Join
  * thousands of ops teams" line is NOT copied — it would be fake).
@@ -52,12 +59,6 @@ export function GlowTaglineCta({
 }: {
   onNavigate: (route: AppRoute) => void;
 }) {
-  const scrollToWorkflow = () => {
-    document
-      .getElementById('how-it-works')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   return (
     <section className="relative overflow-hidden border-t border-white/[0.06]">
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:pt-8 sm:pb-24 text-center">
@@ -101,10 +102,10 @@ export function GlowTaglineCta({
           </button>
           <button
             type="button"
-            onClick={scrollToWorkflow}
+            onClick={() => onNavigate('partnership')}
             className="rounded-full border-2 border-amber-400 px-6 py-3 text-sm font-semibold text-amber-600 transition-colors hover:bg-amber-400/10 dark:text-amber-400"
           >
-            See it in action
+            Run Campaign
           </button>
         </div>
       </div>
