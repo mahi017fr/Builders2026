@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppRoute, Campaign, CreatorProfile } from './types/builders';
 import { SAMPLE_CAMPAIGNS, SAMPLE_CREATORS } from './lib/demoData';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui/Primitives';
@@ -15,6 +15,9 @@ import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
 import { PrivySessionSync } from './components/auth/PrivySessionSync';
 import { PRIVY_X_ENABLED } from './lib/privy';
+import { fetchPublicCampaigns, fetchPublicProfiles } from './services/firestoreService';
+import { fetchCreatorStats } from './lib/creatorStats';
+import { FullPageLoader } from './components/ui/FullPageLoader';
 import { HomePage } from './pages/HomePage';
 import { ProgramsPage } from './pages/ProgramsPage';
 import { CreatorsPage } from './pages/CreatorsPage';
@@ -71,6 +74,56 @@ function BuildersAppShell() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
 
+  // Full-page boot loader: the whole page stays black/white with only
+  // the logo animation until auth is ready AND the real data has
+  // loaded. Minimum ~2s so the animation is actually seen; hard cap
+  // 10s so a slow/failed source never hangs the site.
+  const { isLoading: authLoading } = useAuth();
+  const [dataDone, setDataDone] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [booted, setBooted] = useState(false);
+  const bootStartedAt = useRef(Date.now());
+  const BOOT_MIN_MS = 2000;
+  const BOOT_MAX_MS = 10000;
+
+  // Kick off the real-data fetch once (same core data the home page
+  // needs: campaigns + public profiles + tracked creator stats).
+  // allSettled so a failed source never blocks; the cap forces it done.
+  useEffect(() => {
+    let cancelled = false;
+    const cap = setTimeout(() => {
+      if (!cancelled) setDataDone(true);
+    }, BOOT_MAX_MS);
+    void Promise.allSettled([
+      fetchPublicCampaigns({ pageSize: 6 }),
+      fetchPublicProfiles({ pageSize: 12, sortBy: 'creatorScore' }),
+      fetchCreatorStats(),
+    ]).then(() => {
+      if (!cancelled) setDataDone(true);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(cap);
+    };
+  }, []);
+
+  // Hide the loader once auth is ready and the real data has settled
+  // (and the animation has had its minimum moment), then fade it out.
+  useEffect(() => {
+    if (booted || leaving) return;
+    if (authLoading || !dataDone) return;
+    const remaining = BOOT_MIN_MS - (Date.now() - bootStartedAt.current);
+    const t = setTimeout(() => setLeaving(true), Math.max(0, remaining));
+    return () => clearTimeout(t);
+  }, [authLoading, dataDone, booted, leaving]);
+
+  // Unmount the overlay after the fade finishes.
+  useEffect(() => {
+    if (!leaving) return;
+    const t = setTimeout(() => setBooted(true), 500);
+    return () => clearTimeout(t);
+  }, [leaving]);
+
   // Back/forward buttons: follow the URL back to its route.
   useEffect(() => {
     const onPopState = () => {
@@ -121,6 +174,8 @@ function BuildersAppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#050507] text-zinc-100">
+      {!booted && <FullPageLoader leaving={leaving} />}
+
       {!isFullscreenJoin && (
         <Navbar
           currentRoute={route}
