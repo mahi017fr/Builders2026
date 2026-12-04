@@ -257,7 +257,7 @@ export function VerifiedCreatorsSpotlight({
         </p>
         <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold text-white tracking-tight leading-tight mt-3">
           Real creators. Real audiences.
-          <br className="hidden sm:block" /> Verified by BUILDERS.
+          <br className="hidden sm:block" /> Verified by AkatsukiLabs.
         </h2>
         <p className="text-sm sm:text-base text-zinc-400 leading-relaxed max-w-2xl mx-auto mt-4">
           Every face in this spotlight passed manual portfolio, audience-authenticity
