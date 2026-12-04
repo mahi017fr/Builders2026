@@ -170,6 +170,18 @@ html.light .glow-icon-tile-strong {
 html.light .glow-cta-wash {
   background: radial-gradient(ellipse 55% 45% at 50% 0%, rgba(250, 204, 21, 0.14), transparent 70%);
 }
+/* Tagline CTA cloud icon: GOLD in light mode, WHITE in dark mode.
+   brightness(0) + invert(1) turns the gold cloud solid white while
+   preserving its transparent shape (the filters touch colour only,
+   never alpha), so the cloud keeps its silhouette with no gold left.
+   The tile's gold border/glow and the headline's gold "flowing."
+   are NOT touched — only the icon itself goes white in dark mode. */
+.glow-cloud-img {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.30));
+}
+html.dark .glow-cloud-img {
+  filter: brightness(0) invert(1) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.30));
+}
 
 .marquee-row:hover .marquee-track,
 .marquee-row:hover .marquee-track-reverse {
