@@ -60,7 +60,14 @@ const LETTER_GRIDS: Record<string, number[][]> = {
   ],
 };
 
-export function BuildersBlockLogo({ className = '' }: { className?: string }) {
+export function BuildersBlockLogo({
+  className = '',
+  lettersOnly = false,
+}: {
+  className?: string;
+  /** Render only the "BUILDERS" block letters (no 4-square emblem, no glitch slices) — for use under the logo loader. */
+  lettersOnly?: boolean;
+}) {
   const letters = ['B', 'U', 'I', 'L', 'D', 'E', 'R', 'S'];
   const blockSize = 6;
   const gap = 1.5;
@@ -70,7 +77,8 @@ export function BuildersBlockLogo({ className = '' }: { className?: string }) {
 
   // 4-square architectural corner block emblem on the left
   const emblemOffset = 46;
-  const totalWidth = emblemOffset + letters.length * letterWidth + (letters.length - 1) * letterGap;
+  const lettersWidth = letters.length * letterWidth + (letters.length - 1) * letterGap;
+  const totalWidth = emblemOffset + lettersWidth;
   const totalHeight = 5 * step + 4;
 
   const renderLogoArtwork = (gradientId: string, overrideFill?: string) => (
@@ -86,49 +94,51 @@ export function BuildersBlockLogo({ className = '' }: { className?: string }) {
       )}
 
       {/* Four-corner architectural square block mark */}
-      <g transform="translate(0, 2)">
-        <rect
-          x="0"
-          y="0"
-          width="15"
-          height="15"
-          rx="1.5"
-          fill={overrideFill || `url(#${gradientId})`}
-        />
-        <rect
-          x="19"
-          y="0"
-          width="15"
-          height="15"
-          rx="1.5"
-          fill={overrideFill || '#FACC15'}
-          fillOpacity="0.35"
-          stroke={overrideFill || '#FACC15'}
-          strokeWidth="1.2"
-        />
-        <rect
-          x="0"
-          y="19"
-          width="15"
-          height="15"
-          rx="1.5"
-          fill={overrideFill || '#FACC15'}
-          fillOpacity="0.35"
-          stroke={overrideFill || '#FACC15'}
-          strokeWidth="1.2"
-        />
-        <rect
-          x="19"
-          y="19"
-          width="15"
-          height="15"
-          rx="1.5"
-          fill={overrideFill || `url(#${gradientId})`}
-        />
-      </g>
+      {!lettersOnly && (
+        <g transform="translate(0, 2)">
+          <rect
+            x="0"
+            y="0"
+            width="15"
+            height="15"
+            rx="1.5"
+            fill={overrideFill || `url(#${gradientId})`}
+          />
+          <rect
+            x="19"
+            y="0"
+            width="15"
+            height="15"
+            rx="1.5"
+            fill={overrideFill || '#FACC15'}
+            fillOpacity="0.35"
+            stroke={overrideFill || '#FACC15'}
+            strokeWidth="1.2"
+          />
+          <rect
+            x="0"
+            y="19"
+            width="15"
+            height="15"
+            rx="1.5"
+            fill={overrideFill || '#FACC15'}
+            fillOpacity="0.35"
+            stroke={overrideFill || '#FACC15'}
+            strokeWidth="1.2"
+          />
+          <rect
+            x="19"
+            y="19"
+            width="15"
+            height="15"
+            rx="1.5"
+            fill={overrideFill || `url(#${gradientId})`}
+          />
+        </g>
+      )}
 
       {/* Modular square-block letterforms spelling BUILDERS */}
-      <g transform={`translate(${emblemOffset}, 2)`}>
+      <g transform={`translate(${lettersOnly ? 0 : emblemOffset}, 2)`}>
         {letters.map((char, letterIndex) => {
           const grid = LETTER_GRIDS[char];
           const xOffset = letterIndex * (letterWidth + letterGap);
@@ -159,9 +169,9 @@ export function BuildersBlockLogo({ className = '' }: { className?: string }) {
 
   return (
     <div className={`inline-flex items-center ${className}`}>
-      <div className="relative inline-flex items-center animate-logo-jitter">
+      <div className={`relative inline-flex items-center ${lettersOnly ? '' : 'animate-logo-jitter'}`}>
         <svg
-          viewBox={`0 0 ${totalWidth} ${totalHeight}`}
+          viewBox={`0 0 ${lettersOnly ? lettersWidth : totalWidth} ${totalHeight}`}
           className="w-full max-w-[280px] sm:max-w-[320px] h-auto select-none relative z-10"
           role="img"
           aria-label="BUILDERS modular golden square-block logo"
@@ -169,25 +179,29 @@ export function BuildersBlockLogo({ className = '' }: { className?: string }) {
           {renderLogoArtwork('buildersGoldBlock')}
         </svg>
 
-        {/* Subtle upper glitch slice */}
-        <svg
-          viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full animate-logo-slice-a"
-          style={{ clipPath: 'inset(0 0 54% 0)' }}
-        >
-          {renderLogoArtwork('buildersGoldGlitchTop', '#FEF08A')}
-        </svg>
+        {!lettersOnly && (
+          <>
+            {/* Subtle upper glitch slice */}
+            <svg
+              viewBox={`0 0 ${totalWidth} ${totalHeight}`}
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-0 w-full h-full animate-logo-slice-a"
+              style={{ clipPath: 'inset(0 0 54% 0)' }}
+            >
+              {renderLogoArtwork('buildersGoldGlitchTop', '#FEF08A')}
+            </svg>
 
-        {/* Subtle lower glitch slice */}
-        <svg
-          viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full animate-logo-slice-b"
-          style={{ clipPath: 'inset(52% 0 0 0)' }}
-        >
-          {renderLogoArtwork('buildersGoldGlitchBot', '#F59E0B')}
-        </svg>
+            {/* Subtle lower glitch slice */}
+            <svg
+              viewBox={`0 0 ${totalWidth} ${totalHeight}`}
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-0 w-full h-full animate-logo-slice-b"
+              style={{ clipPath: 'inset(52% 0 0 0)' }}
+            >
+              {renderLogoArtwork('buildersGoldGlitchBot', '#F59E0B')}
+            </svg>
+          </>
+        )}
       </div>
     </div>
   );
