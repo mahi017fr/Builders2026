@@ -26,6 +26,18 @@ import type { AppRoute } from '../../types/builders';
  * mode, softer in light mode). This section is deliberately GOLD,
  * unlike the workflow section above whose dark-mode accents are
  * WHITE — so the sections stay visually distinct.
+ *
+ * CORRECTIONS (Mahi, 2026-12-04 ~20:29, from his screenshot):
+ * - The cloud is the GOLDEN main logo in BOTH modes (the dark-mode
+ *   white filter from the 19:35 change was REVERTED — it did not
+ *   match the site's golden logo). Only the two flanking SVG icons
+ *   (Users, TrendingUp) are white in dark mode (`dark:text-white`).
+ * - The broad yellow wash (`.glow-cta-wash`) is REMOVED — it read as
+ *   a smeared yellow band. The gold glow now comes ONLY from the
+ *   icon tiles' own box-shadows (`.glow-icon-tile` /
+ *   `.glow-icon-tile-strong`), tight around the icons.
+ * - Top padding is small (`pt-6 sm:pt-8`) so the icon row sits close
+ *   under the workflow — no big empty gap above the icons.
  */
 
 export function GlowTaglineCta({
@@ -41,8 +53,7 @@ export function GlowTaglineCta({
 
   return (
     <section className="relative overflow-hidden border-t border-white/[0.06]">
-      <div aria-hidden="true" className="glow-cta-wash pointer-events-none absolute inset-0" />
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:pt-8 sm:pb-24 text-center">
         {/* Glowing icon row: Akatsuki cloud in the centre */}
         <div className="flex items-center justify-center gap-4 sm:gap-6">
           <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400 dark:text-white">
@@ -52,7 +63,8 @@ export function GlowTaglineCta({
             <img
               src={AKATSUKI_CLOUD_SRC}
               alt="Akatsuki cloud"
-              className="glow-cloud-img h-14 w-14 sm:h-16 sm:w-16 object-contain"
+              className="h-14 w-14 sm:h-16 sm:w-16 object-contain"
+              style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.30))' }}
             />
           </span>
           <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400 dark:text-white">
