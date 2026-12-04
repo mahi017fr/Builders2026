@@ -4,6 +4,7 @@ import { AppRoute } from '../../types/builders';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Button } from '../ui/Primitives';
+import { AKATSUKI_CLOUD_SRC } from '../ui/BuildersBlockLogo';
 
 interface NavbarProps {
   currentRoute: AppRoute;
@@ -32,54 +33,20 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-3.5 pb-2 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none">
       <div className="max-w-5xl mx-auto rounded-full bg-[#000000] border border-white/[0.08] px-2.5 sm:px-3 py-2 flex items-center justify-between gap-6 shadow-[0_14px_40px_rgba(0,0,0,0.85)] pointer-events-auto">
-        {/* Zone 1: Golden Four-Square Emblem + BUILDERS Wordmark */}
+        {/* Zone 1: Gold Akatsuki cloud + AKATSUKI wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
           className="inline-flex items-center gap-2.5 pl-2.5 pr-2 py-1 rounded-full whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
         >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 34 34"
-            fill="none"
+          <img
+            src={AKATSUKI_CLOUD_SRC}
+            alt=""
             aria-hidden="true"
-            className="shrink-0"
-          >
-            <defs>
-              <linearGradient id="navBuildersGold" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#FDE047" />
-                <stop offset="55%" stopColor="#FACC15" />
-                <stop offset="100%" stopColor="#D97706" />
-              </linearGradient>
-            </defs>
-            <rect x="0" y="0" width="15" height="15" rx="1.5" fill="url(#navBuildersGold)" />
-            <rect
-              x="19"
-              y="0"
-              width="15"
-              height="15"
-              rx="1.5"
-              fill="#FACC15"
-              fillOpacity="0.35"
-              stroke="#FACC15"
-              strokeWidth="1.2"
-            />
-            <rect
-              x="0"
-              y="19"
-              width="15"
-              height="15"
-              rx="1.5"
-              fill="#FACC15"
-              fillOpacity="0.35"
-              stroke="#FACC15"
-              strokeWidth="1.2"
-            />
-            <rect x="19" y="19" width="15" height="15" rx="1.5" fill="url(#navBuildersGold)" />
-          </svg>
+            className="h-6 w-auto shrink-0 [filter:drop-shadow(0_1px_4px_rgba(0,0,0,0.35))]"
+          />
           <span className="font-display text-base font-bold tracking-tight text-white">
-            BUILDERS
+            AKATSUKI
           </span>
         </button>
 
