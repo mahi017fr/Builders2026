@@ -107,6 +107,42 @@ html.light .review-giant-word {
   animation: builders-scroll-left 20s linear infinite;
 }
 
+/* Creators marquee (home page): two rows scrolling in opposite
+   directions. Each track holds two identical halves and translates by
+   exactly -50%, so the loop restarts seamlessly. The duration is set
+   inline per row (same ~40px/s speed whatever the row length). Pause
+   on hover; frozen for prefers-reduced-motion. */
+@keyframes builders-scroll-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.marquee-track {
+  animation: builders-scroll-left 40s linear infinite;
+  will-change: transform;
+}
+
+.marquee-track-reverse {
+  animation: builders-scroll-right 40s linear infinite;
+  will-change: transform;
+}
+
+.marquee-row:hover .marquee-track,
+.marquee-row:hover .marquee-track-reverse {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .marquee-track-reverse {
+    animation-play-state: paused;
+  }
+}
+
 .creator-marquee-group:hover .animate-creator-up,
 .creator-marquee-group:hover .animate-creator-down {
   animation-play-state: paused;
