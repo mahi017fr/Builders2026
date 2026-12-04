@@ -33,11 +33,18 @@ import type { AppRoute } from '../../types/builders';
  *   match the site's golden logo). Only the two flanking SVG icons
  *   (Users, TrendingUp) are white in dark mode (`dark:text-white`).
  * - The broad yellow wash (`.glow-cta-wash`) is REMOVED — it read as
- *   a smeared yellow band. The gold glow now comes ONLY from the
- *   icon tiles' own box-shadows (`.glow-icon-tile` /
- *   `.glow-icon-tile-strong`), tight around the icons.
+ *   a smeared yellow band. (At the time, the gold glow came only
+ *   from the icon tiles' box-shadows — but the tiles themselves
+ *   were removed later, see below, so there is no tile glow either.)
  * - Top padding is small (`pt-6 sm:pt-8`) so the icon row sits close
  *   under the workflow — no big empty gap above the icons.
+ * TILES REMOVED (Mahi, 2026-12-04 ~20:37): the icon row's rounded
+ * tiles are GONE entirely — no background, no padding, no border,
+ * no gold glow. The 3 icons sit BARE on the section background.
+ * Colours unchanged (flanking SVGs white in dark / gold in light,
+ * cloud golden in both modes); icons sized up so they read clearly
+ * without a tile (cloud biggest, h-20 sm:h-24). The `.glow-icon-tile`
+ * / `.glow-icon-tile-strong` CSS was removed too.
  */
 
 export function GlowTaglineCta({
@@ -54,22 +61,21 @@ export function GlowTaglineCta({
   return (
     <section className="relative overflow-hidden border-t border-white/[0.06]">
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:pt-8 sm:pb-24 text-center">
-        {/* Glowing icon row: Akatsuki cloud in the centre */}
-        <div className="flex items-center justify-center gap-4 sm:gap-6">
-          <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400 dark:text-white">
-            <Users className="h-6 w-6" />
-          </span>
-          <span className="glow-icon-tile-strong flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl border border-amber-400/60 bg-[#0D0D11]">
-            <img
-              src={AKATSUKI_CLOUD_SRC}
-              alt="Akatsuki cloud"
-              className="h-14 w-14 sm:h-16 sm:w-16 object-contain"
-              style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.30))' }}
-            />
-          </span>
-          <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400 dark:text-white">
-            <TrendingUp className="h-6 w-6" />
-          </span>
+        {/* Bare icon row — NO tiles: the icons sit directly on the
+            section background (no bg, no padding, no border, no
+            glow). Flanking SVGs are white in dark mode / gold in
+            light; the centre cloud is the golden main logo in both
+            modes. Icons are sized up so they read clearly without
+            a tile around them (cloud biggest). */}
+        <div className="flex items-center justify-center gap-6 sm:gap-8">
+          <Users className="h-9 w-9 sm:h-10 sm:w-10 text-amber-400 dark:text-white" />
+          <img
+            src={AKATSUKI_CLOUD_SRC}
+            alt="Akatsuki cloud"
+            className="h-20 w-20 sm:h-24 sm:w-24 object-contain"
+            style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.30))' }}
+          />
+          <TrendingUp className="h-9 w-9 sm:h-10 sm:w-10 text-amber-400 dark:text-white" />
         </div>
 
         <h2
