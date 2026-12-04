@@ -289,7 +289,7 @@ export function CreatorDashboard({
           Creator Portal Sign-In Required
         </h1>
         <p className="text-sm text-zinc-400">
-          Please sign in to access your BUILDERS creator dashboard, verification
+          Please sign in to access your AkatsukiLabs creator dashboard, verification
           application, and campaign submissions.
         </p>
         <Button onClick={() => onNavigate('home')}>Return Home</Button>
@@ -341,8 +341,8 @@ export function CreatorDashboard({
             </h1>
           </div>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Your BUILDERS creator account has been suspended by an administrator. Please
-            contact BUILDERS support if you believe this was in error.
+            Your AkatsukiLabs creator account has been suspended by an administrator. Please
+            contact AkatsukiLabs support if you believe this was in error.
           </p>
           <Button variant="secondary" onClick={() => void logout()}>
             Sign Out
@@ -402,7 +402,7 @@ export function CreatorDashboard({
                     ? 'Update Your Creator Application'
                     : creatorApplication?.status === 'rejected'
                     ? 'Resubmit Creator Application'
-                    : 'Join BUILDERS as Creator'}
+                    : 'Join AkatsukiLabs as Creator'}
                 </h1>
                 <p className="text-sm text-zinc-400 mt-1">
                   Provide your Email, X handle, Telegram, Name, and Country to start your
@@ -922,7 +922,7 @@ export function CreatorDashboard({
                   </p>
                   <p className="text-sm text-zinc-400">
                     Your verification application for @{creatorApplication.username} is
-                    currently queued for BUILDERS admin review. You will receive a
+                    currently queued for AkatsukiLabs admin review. You will receive a
                     notification once reviewed.
                   </p>
                 </div>
@@ -1148,7 +1148,7 @@ export function CreatorDashboard({
                   </FormField>
 
                   <FormField
-                    label="Why Do You Want to Join BUILDERS?"
+                    label="Why Do You Want to Join AkatsukiLabs?"
                     required
                     error={verErrors.reason}
                   >
@@ -1314,7 +1314,7 @@ export function CreatorDashboard({
                     Active Creator Programs
                   </h1>
                   <p className="text-sm text-zinc-400 mt-1">
-                    Apply directly to open BUILDERS campaigns.
+                    Apply directly to open AkatsukiLabs campaigns.
                   </p>
                 </div>
                 <Button
@@ -1761,7 +1761,7 @@ export function CreatorDashboard({
                 </h1>
                 <p className="text-sm text-zinc-400 mt-1">
                   Reward allocations and payout statuses administered manually by
-                  BUILDERS.
+                  AkatsukiLabs.
                 </p>
               </div>
               {rewards.length === 0 ? (
