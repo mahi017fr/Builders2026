@@ -755,3 +755,83 @@ html.light .creators-spotlight .hover\:border-amber-400\/60:hover {
 html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not([hidden]) {
   border-color: rgba(0, 0, 0, 0.08);
 }
+
+/* ============ BUILDERS logo loading animation (LogoLoader) ============
+   Exact emblem geometry from BuildersBlockLogo.tsx: 4 squares of 15
+   units, 4-unit gap, rx 1.5, stroke 1.2; gold gradient #FDE047 ->
+   #FACC15 -> #D97706; outline squares #FACC15 fill @ 0.35 + stroke.
+   Sizes come from CSS vars set by the component (--ll-sq, --ll-gap,
+   --ll-r, --ll-stroke, --ll-c); per-square centre offsets are --dx/--dy.
+   Cycle 3.2s, loops: 1 box -> 4 boxes -> shine -> exact logo -> reset. */
+.logo-loader {
+  position: relative;
+  animation: ll-hold 3.2s ease-in-out infinite;
+}
+.ll-square {
+  position: absolute;
+  width: var(--ll-sq);
+  height: var(--ll-sq);
+  border-radius: var(--ll-r);
+  animation: ll-split 3.2s ease infinite;
+}
+.ll-tl { top: 0; left: 0; }
+.ll-tr { top: 0; left: calc(var(--ll-sq) + var(--ll-gap)); }
+.ll-bl { top: calc(var(--ll-sq) + var(--ll-gap)); left: 0; }
+.ll-br { top: calc(var(--ll-sq) + var(--ll-gap)); left: calc(var(--ll-sq) + var(--ll-gap)); }
+.ll-solid {
+  background: linear-gradient(135deg, #FDE047 0%, #FACC15 55%, #D97706 100%);
+}
+.ll-layer { position: absolute; inset: 0; border-radius: var(--ll-r); }
+.ll-layer-solid {
+  background: linear-gradient(135deg, #FDE047 0%, #FACC15 55%, #D97706 100%);
+  animation: ll-solid-out 3.2s ease infinite;
+}
+.ll-layer-outline {
+  background: rgba(250, 204, 21, 0.35);
+  box-shadow: inset 0 0 0 calc(var(--ll-stroke) / 2) #FACC15, 0 0 0 calc(var(--ll-stroke) / 2) #FACC15;
+  animation: ll-outline-in 3.2s ease infinite;
+}
+.ll-shine-clip {
+  position: absolute; inset: 0; overflow: hidden;
+  pointer-events: none; border-radius: 4px;
+}
+.ll-shine {
+  position: absolute; top: -10%; left: 0;
+  width: 45%; height: 120%;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 35%,
+    rgba(253, 224, 71, 0.85) 50%,
+    rgba(255, 255, 255, 0.55) 65%,
+    rgba(255, 255, 255, 0) 100%);
+  filter: blur(1px);
+  animation: ll-shine 3.2s ease infinite;
+}
+@keyframes ll-split {
+  0%   { transform: translate(var(--dx), var(--dy)) scale(0.92); opacity: 0; }
+  7%   { transform: translate(var(--dx), var(--dy)) scale(1);    opacity: 1; }
+  13%  { transform: translate(var(--dx), var(--dy)) scale(1.07); opacity: 1; }
+  18%  { transform: translate(var(--dx), var(--dy)) scale(1);    opacity: 1; animation-timing-function: cubic-bezier(0.22, 1.15, 0.36, 1); }
+  44%  { transform: translate(0, 0) scale(1); opacity: 1; }
+  82%  { transform: translate(0, 0) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0.4); }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.92); opacity: 0; }
+}
+@keyframes ll-solid-out {
+  0%, 44%   { opacity: 1; }
+  60%, 100% { opacity: 0; }
+}
+@keyframes ll-outline-in {
+  0%, 44%   { opacity: 0; }
+  60%, 100% { opacity: 1; }
+}
+@keyframes ll-shine {
+  0%, 43%   { transform: translateX(-190%) skewX(-20deg); opacity: 0; }
+  47%       { opacity: 1; }
+  60%       { transform: translateX(190%) skewX(-20deg); opacity: 1; }
+  63%, 100% { transform: translateX(190%) skewX(-20deg); opacity: 0; }
+}
+@keyframes ll-hold {
+  0%, 60%   { transform: scale(1); }
+  71%       { transform: scale(1.03); }
+  82%, 100% { transform: scale(1); }
+}
