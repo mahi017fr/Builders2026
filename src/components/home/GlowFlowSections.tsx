@@ -45,18 +45,17 @@ export function GlowTaglineCta({
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
         {/* Glowing icon row: Akatsuki cloud in the centre */}
         <div className="flex items-center justify-center gap-4 sm:gap-6">
-          <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400">
+          <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400 dark:text-white">
             <Users className="h-6 w-6" />
           </span>
           <span className="glow-icon-tile-strong flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl border border-amber-400/60 bg-[#0D0D11]">
             <img
               src={AKATSUKI_CLOUD_SRC}
               alt="Akatsuki cloud"
-              className="h-14 w-14 sm:h-16 sm:w-16 object-contain"
-              style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.30))' }}
+              className="glow-cloud-img h-14 w-14 sm:h-16 sm:w-16 object-contain"
             />
           </span>
-          <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400">
+          <span className="glow-icon-tile flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-amber-400/50 bg-[#0D0D11] text-amber-400 dark:text-white">
             <TrendingUp className="h-6 w-6" />
           </span>
         </div>
