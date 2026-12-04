@@ -308,7 +308,7 @@ export function HomePage({
 
         {/* Main Centered Hero Content */}
         <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-20 sm:pb-24 text-center flex flex-col items-center">
-          {/* Preserved Golden Square-Block BUILDERS Logo */}
+          {/* Preserved Golden Square-Block AkatsukiLabs Logo */}
           <div className="mb-8 flex justify-center">
             <BuildersBlockLogo className="justify-center [&_svg]:max-w-[190px] sm:[&_svg]:max-w-[215px]" />
           </div>
@@ -343,7 +343,7 @@ export function HomePage({
           {/* Hero Value Proposition */}
           <p className="mt-5 text-sm sm:text-base text-zinc-400 leading-relaxed max-w-lg mx-auto">
             Join thousands of creators earning securely with your creativity,
-            growing faster, and building their brand with BUILDERS
+            growing faster, and building their brand with AkatsukiLabs
           </p>
 
           {/* Classic Dual Action Buttons */}
@@ -669,11 +669,11 @@ export function HomePage({
       </section>
 
 
-      {/* How BUILDERS Works */}
+      {/* How AkatsukiLabs Works */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-white/[0.06]">
         <div className="max-w-2xl mb-10 space-y-2">
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            How BUILDERS Works
+            How AkatsukiLabs Works
           </h2>
           <p className="text-sm text-zinc-400">
             Structured execution for Web3 protocol teams and verified independent creators.
@@ -748,7 +748,7 @@ export function HomePage({
               <li className="flex gap-3">
                 <span className="font-mono text-xs text-amber-400 pt-0.5">02.</span>
                 <div>
-                  <p className="font-medium text-zinc-100">Campaign Structuring by BUILDERS</p>
+                  <p className="font-medium text-zinc-100">Campaign Structuring by AkatsukiLabs</p>
                   <p className="text-zinc-400 mt-0.5">
                     Administrators configure slot caps, eligibility criteria, and deliverable specs.
                   </p>
@@ -785,7 +785,7 @@ export function HomePage({
               className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight"
               style={{ textWrap: 'balance' }}
             >
-              Launch Your Next Campaign With BUILDERS.
+              Launch Your Next Campaign With AkatsukiLabs.
             </h2>
             <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
               Partner with our operations team to deploy structured creator programs,
