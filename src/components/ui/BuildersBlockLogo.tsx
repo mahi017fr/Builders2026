@@ -1,12 +1,40 @@
 import React from 'react';
 
-// 5-column x 5-row modular square-block matrix for "B U I L D E R S"
+// Akatsuki cloud mark + modular square-block wordmark.
+// The cloud is the transparent gold Akatsuki cloud image
+// (src/assets/images/akatsuki-cloud.webp); the wordmark spells AKATSUKI
+// in the same 5-column x 5-row block letters the old BUILDERS wordmark
+// used. (Component kept its original name — only the displayed brand
+// changed, per the rebrand: routes, file and variable names unchanged.)
+
+// 5-column x 5-row modular square-block matrix for the letters.
 const LETTER_GRIDS: Record<string, number[][]> = {
-  B: [
-    [1, 1, 1, 1, 0],
+  A: [
+    [0, 1, 1, 1, 0],
     [1, 0, 0, 0, 1],
-    [1, 1, 1, 1, 0],
+    [1, 1, 1, 1, 1],
     [1, 0, 0, 0, 1],
+    [1, 0, 0, 0, 1],
+  ],
+  K: [
+    [1, 0, 0, 0, 1],
+    [1, 0, 0, 1, 0],
+    [1, 1, 1, 0, 0],
+    [1, 0, 0, 1, 0],
+    [1, 0, 0, 0, 1],
+  ],
+  T: [
+    [1, 1, 1, 1, 1],
+    [0, 0, 1, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 1, 0, 0],
+  ],
+  S: [
+    [0, 1, 1, 1, 1],
+    [1, 0, 0, 0, 0],
+    [0, 1, 1, 1, 0],
+    [0, 0, 0, 0, 1],
     [1, 1, 1, 1, 0],
   ],
   U: [
@@ -22,6 +50,13 @@ const LETTER_GRIDS: Record<string, number[][]> = {
     [0, 0, 1, 0, 0],
     [0, 0, 1, 0, 0],
     [1, 1, 1, 1, 1],
+  ],
+  B: [
+    [1, 1, 1, 1, 0],
+    [1, 0, 0, 0, 1],
+    [1, 1, 1, 1, 0],
+    [1, 0, 0, 0, 1],
+    [1, 1, 1, 1, 0],
   ],
   L: [
     [1, 0, 0, 0, 0],
@@ -51,94 +86,64 @@ const LETTER_GRIDS: Record<string, number[][]> = {
     [1, 0, 0, 1, 0],
     [1, 0, 0, 0, 1],
   ],
-  S: [
-    [0, 1, 1, 1, 1],
-    [1, 0, 0, 0, 0],
-    [0, 1, 1, 1, 0],
-    [0, 0, 0, 0, 1],
-    [1, 1, 1, 1, 0],
-  ],
 };
+
+// Transparent gold Akatsuki cloud (black background removed). The vite
+// config copies src/assets into dist, so this root-relative URL resolves
+// in dev and production, like the creator portraits.
+export const AKATSUKI_CLOUD_SRC = '/src/assets/images/akatsuki-cloud.webp';
 
 export function BuildersBlockLogo({
   className = '',
   lettersOnly = false,
 }: {
   className?: string;
-  /** Render only the "BUILDERS" block letters (no 4-square emblem, no glitch slices) — for use under the logo loader. */
+  /** Render only the "AKATSUKI" block letters (no cloud mark) — for use under the logo loader. */
   lettersOnly?: boolean;
 }) {
-  const letters = ['B', 'U', 'I', 'L', 'D', 'E', 'R', 'S'];
+  const letters = ['A', 'K', 'A', 'T', 'S', 'U', 'K', 'I'];
   const blockSize = 6;
   const gap = 1.5;
   const step = blockSize + gap;
   const letterWidth = 5 * step;
   const letterGap = 8;
 
-  // 4-square architectural corner block emblem on the left
-  const emblemOffset = 46;
+  // Cloud mark: the source image is 1433x940 (~1.52:1). Rendered 73x48
+  // units so it stands just taller than the 41.5-unit letterforms.
+  const cloudWidth = 73;
+  const cloudHeight = 48;
+  const cloudGap = 10;
+  const lettersOffset = cloudWidth + cloudGap;
   const lettersWidth = letters.length * letterWidth + (letters.length - 1) * letterGap;
-  const totalWidth = emblemOffset + lettersWidth;
-  const totalHeight = 5 * step + 4;
+  const totalWidth = lettersOffset + lettersWidth;
+  const totalHeight = cloudHeight;
 
-  const renderLogoArtwork = (gradientId: string, overrideFill?: string) => (
+  const renderLogoArtwork = (gradientId: string) => (
     <>
-      {!overrideFill && (
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FDE047" />
-            <stop offset="55%" stopColor="#FACC15" />
-            <stop offset="100%" stopColor="#D97706" />
-          </linearGradient>
-        </defs>
-      )}
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FDE047" />
+          <stop offset="55%" stopColor="#FACC15" />
+          <stop offset="100%" stopColor="#D97706" />
+        </linearGradient>
+      </defs>
 
-      {/* Four-corner architectural square block mark */}
+      {/* Gold Akatsuki cloud mark. The drop-shadow keeps the cloud's white
+          outline readable on light backgrounds (invisible on dark). */}
       {!lettersOnly && (
-        <g transform="translate(0, 2)">
-          <rect
-            x="0"
-            y="0"
-            width="15"
-            height="15"
-            rx="1.5"
-            fill={overrideFill || `url(#${gradientId})`}
-          />
-          <rect
-            x="19"
-            y="0"
-            width="15"
-            height="15"
-            rx="1.5"
-            fill={overrideFill || '#FACC15'}
-            fillOpacity="0.35"
-            stroke={overrideFill || '#FACC15'}
-            strokeWidth="1.2"
-          />
-          <rect
-            x="0"
-            y="19"
-            width="15"
-            height="15"
-            rx="1.5"
-            fill={overrideFill || '#FACC15'}
-            fillOpacity="0.35"
-            stroke={overrideFill || '#FACC15'}
-            strokeWidth="1.2"
-          />
-          <rect
-            x="19"
-            y="19"
-            width="15"
-            height="15"
-            rx="1.5"
-            fill={overrideFill || `url(#${gradientId})`}
-          />
-        </g>
+        <image
+          href={AKATSUKI_CLOUD_SRC}
+          x="0"
+          y="0"
+          width={cloudWidth}
+          height={cloudHeight}
+          preserveAspectRatio="xMidYMid meet"
+          style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.30))' }}
+        />
       )}
 
-      {/* Modular square-block letterforms spelling BUILDERS */}
-      <g transform={`translate(${lettersOnly ? 0 : emblemOffset}, 2)`}>
+      {/* Modular square-block letterforms spelling AKATSUKI */}
+      <g transform={`translate(${lettersOnly ? 0 : lettersOffset}, 2)`}>
         {letters.map((char, letterIndex) => {
           const grid = LETTER_GRIDS[char];
           const xOffset = letterIndex * (letterWidth + letterGap);
@@ -155,7 +160,7 @@ export function BuildersBlockLogo({
                       width={blockSize}
                       height={blockSize}
                       rx="1"
-                      fill={overrideFill || `url(#${gradientId})`}
+                      fill={`url(#${gradientId})`}
                     />
                   );
                 })
@@ -174,34 +179,10 @@ export function BuildersBlockLogo({
           viewBox={`0 0 ${lettersOnly ? lettersWidth : totalWidth} ${totalHeight}`}
           className="w-full max-w-[280px] sm:max-w-[320px] h-auto select-none relative z-10"
           role="img"
-          aria-label="BUILDERS modular golden square-block logo"
+          aria-label="Akatsuki cloud logo and AKATSUKI modular golden square-block wordmark"
         >
-          {renderLogoArtwork('buildersGoldBlock')}
+          {renderLogoArtwork('akatsukiGoldBlock')}
         </svg>
-
-        {!lettersOnly && (
-          <>
-            {/* Subtle upper glitch slice */}
-            <svg
-              viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-              aria-hidden="true"
-              className="pointer-events-none select-none absolute inset-0 w-full h-full animate-logo-slice-a"
-              style={{ clipPath: 'inset(0 0 54% 0)' }}
-            >
-              {renderLogoArtwork('buildersGoldGlitchTop', '#FEF08A')}
-            </svg>
-
-            {/* Subtle lower glitch slice */}
-            <svg
-              viewBox={`0 0 ${totalWidth} ${totalHeight}`}
-              aria-hidden="true"
-              className="pointer-events-none select-none absolute inset-0 w-full h-full animate-logo-slice-b"
-              style={{ clipPath: 'inset(52% 0 0 0)' }}
-            >
-              {renderLogoArtwork('buildersGoldGlitchBot', '#F59E0B')}
-            </svg>
-          </>
-        )}
       </div>
     </div>
   );
