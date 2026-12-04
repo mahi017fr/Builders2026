@@ -13,6 +13,7 @@ import { isPrivyXUser } from '../lib/privy';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
 import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreatorsSpotlight';
+import { CreatorsMarquee } from '../components/creators/CreatorsMarquee';
 import {
   computeProfileStats,
   fetchCreatorStats,
@@ -587,6 +588,14 @@ export function HomePage({
         stats={creatorStats ?? computeProfileStats(creators)}
         onSelectCreator={onSelectCreator}
         onNavigate={onNavigate}
+      />
+
+      {/* Creators Marquee — two-row scrolling creator cards, in place
+          of the removed Leaderboard Preview. Real approved creators
+          only; the separate /leaderboard page is untouched. */}
+      <CreatorsMarquee
+        creators={creators}
+        onSelectCreator={onSelectCreator}
       />
 
       {/* How AkatsukiLabs Works */}
