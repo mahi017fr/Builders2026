@@ -1,10 +1,10 @@
 {
-  "updatedAt": "2026-12-03T12:06:26.977Z",
+  "updatedAt": "2026-12-04T02:46:21.946Z",
   "source": "x-tracked",
   "note": "Free public X sources only. Missing values are null, never zero-filled.",
   "totals": {
     "totalFollowers": 12606,
-    "weeklyViews": 6337,
+    "weeklyViews": 6348,
     "avgWeeklyEngagement": 264
   },
   "creators": [
@@ -12,10 +12,10 @@
       "username": "hasibulhasanm2",
       "displayName": "hasibulhasanm2",
       "followers": 4767,
-      "views7d": 360,
-      "engagement7d": 25,
+      "views7d": 371,
+      "engagement7d": 24,
       "avatarUrl": "https://pbs.twimg.com/profile_images/1979567307299880964/jtyBPk_O.jpg",
-      "fetchedAt": "2026-12-03T12:06:26.977Z",
+      "fetchedAt": "2026-12-04T02:46:21.946Z",
       "source": "VxTwitter"
     },
     {
@@ -25,7 +25,7 @@
       "views7d": 5977,
       "engagement7d": 503,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2113663679619309569/B2YizKMq.jpg",
-      "fetchedAt": "2026-12-03T12:06:26.977Z",
+      "fetchedAt": "2026-12-04T02:46:21.946Z",
       "source": "VxTwitter"
     }
   ]
