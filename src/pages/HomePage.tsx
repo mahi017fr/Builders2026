@@ -15,6 +15,7 @@ import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreatorsSpotlight';
 import { CreatorsMarquee } from '../components/creators/CreatorsMarquee';
 import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
+import { HomeGlowSections } from '../components/home/GlowFlowSections';
 import {
   computeProfileStats,
   fetchCreatorStats,
@@ -601,6 +602,10 @@ export function HomePage({
 
       {/* How AkatsukiLabs Works — connected workflow (two lanes) */}
       <HowItWorksWorkflow creators={creators} />
+
+      {/* Gold glow sections: "YOUR CAMPAIGNS, ALWAYS RUNNING." flow
+          diagram + "Stop chasing creators. Start flowing." tagline/CTA */}
+      <HomeGlowSections onNavigate={onNavigate} />
 
       {/* Partnership CTA */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-t border-white/[0.06]">
