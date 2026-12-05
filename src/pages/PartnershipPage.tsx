@@ -12,7 +12,6 @@ export function PartnershipPage() {
   const [form, setForm] = useState({
     projectName: '',
     website: '',
-    logoUrl: '',
     xUrl: '',
     discord: '',
     telegram: '',
@@ -63,7 +62,6 @@ export function PartnershipPage() {
       await submitProjectPartnershipApplication({
         projectName: parsed.data.projectName,
         website: parsed.data.website,
-        logoUrl: parsed.data.logoUrl || undefined,
         xUrl: parsed.data.xUrl,
         discord: parsed.data.discord || undefined,
         telegram: parsed.data.telegram || undefined,
@@ -113,7 +111,6 @@ export function PartnershipPage() {
                 setForm({
                   projectName: '',
                   website: '',
-                  logoUrl: '',
                   xUrl: '',
                   discord: '',
                   telegram: '',
@@ -215,21 +212,6 @@ export function PartnershipPage() {
               value={form.xUrl}
               onChange={(e) => setForm({ ...form, xUrl: e.target.value })}
               placeholder="https://x.com/protocol"
-              className={inputBaseClass}
-            />
-          </FormField>
-
-          <FormField
-            label="Logo Image URL (optional)"
-            htmlFor="part-logo"
-            error={errors.logoUrl}
-          >
-            <input
-              id="part-logo"
-              type="url"
-              value={form.logoUrl}
-              onChange={(e) => setForm({ ...form, logoUrl: e.target.value })}
-              placeholder="https://protocol.xyz/logo.png"
               className={inputBaseClass}
             />
           </FormField>
