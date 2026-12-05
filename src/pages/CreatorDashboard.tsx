@@ -1815,13 +1815,6 @@ export function CreatorDashboard({
                     Current rank: <span className="font-mono text-white">{myRank}</span>
                   </p>
                 </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onNavigate('leaderboard')}
-                >
-                  Public Leaderboard
-                </Button>
               </div>
               <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
