@@ -51,8 +51,11 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
             src="/videos/akatsuki-promo.mp4"
             poster="/videos/akatsuki-promo-poster.jpg"
             controls
+            autoPlay
+            muted
+            loop
             playsInline
-            preload="metadata"
+            preload="auto"
             aria-label="AkatsukiLabs promo video"
           />
           <span className="absolute top-3 right-3 rounded-full bg-black/60 text-white text-xs font-medium px-2.5 py-1 pointer-events-none">
