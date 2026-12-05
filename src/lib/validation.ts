@@ -83,7 +83,6 @@ export const profileEditSchema = z.object({
 export const projectApplicationSchema = z.object({
   projectName: z.string().trim().min(2, 'Project name is required').max(120),
   website: safeUrlSchema.refine((u) => u.length <= 300, 'Website max 300 chars'),
-  logoUrl: optionalUrlSchema,
   xUrl: safeUrlSchema.refine((u) => u.length <= 300, 'X profile max 300 chars'),
   discord: z.string().trim().max(120).optional().or(z.literal('')),
   telegram: z.string().trim().max(120).optional().or(z.literal('')),
