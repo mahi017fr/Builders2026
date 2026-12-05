@@ -16,6 +16,7 @@ import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreato
 import { CreatorsMarquee } from '../components/creators/CreatorsMarquee';
 import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
 import { GlowTaglineCta } from '../components/home/GlowFlowSections';
+import { PromoVideoSection } from '../components/home/PromoVideoSection';
 import {
   computeProfileStats,
   fetchCreatorStats,
@@ -639,6 +640,10 @@ export function HomePage({
           </div>
         </div>
       </section>
+
+      {/* Promo film — the 20s AkatsukiLabs video, embedded with a player.
+          Last section on the page, before the footer. */}
+      <PromoVideoSection />
     </div>
   );
 }
