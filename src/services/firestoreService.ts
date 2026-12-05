@@ -265,7 +265,6 @@ export async function fetchPlatformSettings(): Promise<PlatformSettings> {
 export async function submitProjectPartnershipApplication(payload: {
   projectName: string;
   website: string;
-  logoUrl?: string;
   xUrl: string;
   discord?: string;
   telegram?: string;
@@ -816,7 +815,6 @@ export async function adminUpdateProjectApplication(params: {
         data: {
           name: params.application.projectName,
           website: params.application.website,
-          logoUrl: params.application.logoUrl,
           xUrl: params.application.xUrl,
           discord: params.application.discord,
           telegram: params.application.telegram,
