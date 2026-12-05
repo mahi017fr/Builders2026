@@ -351,17 +351,17 @@ export function HomePage({
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
-              onClick={() => onNavigate('programs')}
+              onClick={() => onNavigate('join')}
               className="rounded-full bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm px-6 py-2.5 transition-colors shadow-[0_0_24px_rgba(255,255,255,0.16)] cursor-pointer whitespace-nowrap"
             >
-              Get Started
+              Join Creator
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('join')}
+              onClick={() => onNavigate('partnership')}
               className="rounded-full bg-[#0B0B10]/90 hover:bg-white/[0.06] text-zinc-200 border border-white/[0.14] hover:border-amber-400/40 font-medium text-sm px-6 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
             >
-              Join the community
+              Run Campaign
             </button>
           </div>
         </div>
