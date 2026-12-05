@@ -54,15 +54,6 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
               <li>
                 <button
                   type="button"
-                  onClick={() => onNavigate('leaderboard')}
-                  className="hover:text-white transition-colors"
-                >
-                  Leaderboard
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
                   onClick={() => onNavigate('partnership')}
                   className="hover:text-white transition-colors"
                 >
