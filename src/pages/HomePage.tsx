@@ -594,7 +594,7 @@ export function HomePage({
 
       {/* Creators Marquee — two-row scrolling creator cards, in place
           of the removed Leaderboard Preview. Real approved creators
-          only; the separate /leaderboard page is untouched. */}
+          only; the separate /leaderboard page was removed 2026-12-05. */}
       <CreatorsMarquee
         creators={creators}
         onSelectCreator={onSelectCreator}
