@@ -20,7 +20,6 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
   const navItems: { label: string; route: AppRoute }[] = [
     { label: 'Programs', route: 'programs' },
     { label: 'Creators', route: 'creators' },
-    { label: 'Leaderboard', route: 'leaderboard' },
     { label: 'Partners', route: 'partnership' },
     { label: 'About', route: 'about' },
   ];
