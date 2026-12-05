@@ -1,7 +1,9 @@
 /**
  * PromoVideoSection — the AkatsukiLabs promo film, embedded with a native
- * player. Sits at the bottom of the home page (after the Partnership CTA),
- * so the film is the last thing before the footer.
+ * player. Sits at the bottom of the home page, so the film is the last
+ * thing before the footer. The two partner buttons (Apply for Partnership
+ * / Read Methodology) sit right below the video — they moved here from
+ * the Partnership CTA section, which Mahi had removed 2026-12-05.
  *
  * The video + poster live in public/videos/ (uploaded via the GitHub web UI;
  * binary files cannot go through the contents API):
@@ -13,7 +15,14 @@
  * (remaps to dark in light mode), and the eyebrow is amber in light /
  * white in dark via dark: variants.
  */
-export function PromoVideoSection() {
+import type { AppRoute } from '../../types/builders';
+import { Button } from '../ui/Primitives';
+
+interface PromoVideoSectionProps {
+  onNavigate: (route: AppRoute) => void;
+}
+
+export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
   return (
     <section
       id="promo-video"
@@ -50,6 +59,20 @@ export function PromoVideoSection() {
             0:20
           </span>
         </div>
+      </div>
+
+      {/* Partner buttons — moved here from the removed Partnership CTA. */}
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <Button size="lg" onClick={() => onNavigate('partnership')}>
+          Apply for Partnership
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          onClick={() => onNavigate('about')}
+        >
+          Read Methodology
+        </Button>
       </div>
     </section>
   );
