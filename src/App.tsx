@@ -21,7 +21,6 @@ import { FullPageLoader } from './components/ui/FullPageLoader';
 import { HomePage } from './pages/HomePage';
 import { ProgramsPage } from './pages/ProgramsPage';
 import { CreatorsPage } from './pages/CreatorsPage';
-import { LeaderboardPage } from './pages/LeaderboardPage';
 import { PartnershipPage } from './pages/PartnershipPage';
 import { AboutLegalPage } from './pages/AboutLegalPage';
 import { CreatorDashboard } from './pages/CreatorDashboard';
@@ -47,7 +46,7 @@ function parseRoute(pathname: string): ParsedRoute {
     const creator = SAMPLE_CREATORS.find((c) => c.uid === second || c.username === second) ?? null;
     return creator ? { route: 'creator-detail', campaign: null, creator } : noSelection('creators');
   }
-  const simple: AppRoute[] = ['join', 'leaderboard', 'partnership', 'about', 'terms', 'privacy', 'dashboard', 'admin'];
+  const simple: AppRoute[] = ['join', 'partnership', 'about', 'terms', 'privacy', 'dashboard', 'admin'];
   if (simple.includes(first as AppRoute)) return noSelection(first as AppRoute);
   return noSelection('home');
 }
@@ -212,12 +211,6 @@ function BuildersAppShell() {
           <CreatorsPage
             selectedCreator={selectedCreator}
             onSelectCreator={handleSelectCreator}
-          />
-        )}
-
-        {route === 'leaderboard' && (
-          <LeaderboardPage
-            onSelectCreator={(prof) => handleSelectCreator(prof)}
           />
         )}
 
