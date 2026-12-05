@@ -610,40 +610,9 @@ export function HomePage({
           Mahi's request; this section is untouched. */}
       <GlowTaglineCta onNavigate={onNavigate} />
 
-      {/* Partnership CTA */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-t border-white/[0.06]">
-        <div className="rounded-xl bg-[#0D0D11] border border-amber-400/25 p-8 sm:p-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-          <div className="space-y-3 max-w-2xl">
-            <h2
-              className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight"
-              style={{ textWrap: 'balance' }}
-            >
-              Launch Your Next Campaign With AkatsukiLabs.
-            </h2>
-            <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-              Partner with our operations team to deploy structured creator programs,
-              verified technical threads, and measurable ecosystem growth without noisy
-              unvetted marketplaces.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Button size="lg" onClick={() => onNavigate('partnership')}>
-              Apply for Partnership
-            </Button>
-            <Button
-              size="lg"
-              variant="secondary"
-              onClick={() => onNavigate('about')}
-            >
-              Read Methodology
-            </Button>
-          </div>
-        </div>
-      </section>
-
       {/* Promo film — the 20s AkatsukiLabs video, embedded with a player.
           Last section on the page, before the footer. */}
-      <PromoVideoSection />
+      <PromoVideoSection onNavigate={onNavigate} />
     </div>
   );
 }
