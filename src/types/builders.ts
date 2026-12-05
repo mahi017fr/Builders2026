@@ -44,7 +44,6 @@ export type AppRoute =
   | 'program-detail'
   | 'creators'
   | 'creator-detail'
-  | 'leaderboard'
   | 'partnership'
   | 'about'
   | 'terms'
@@ -141,7 +140,6 @@ export interface ProjectApplication {
   applicationId: string;
   projectName: string;
   website: string;
-  logoUrl?: string;
   xUrl: string;
   discord?: string;
   telegram?: string;
