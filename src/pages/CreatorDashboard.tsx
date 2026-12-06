@@ -15,7 +15,6 @@ import {
   EyeOff,
   Heart,
   LayoutDashboard,
-  Lock,
   LogOut,
   QrCode,
   Search,
@@ -232,13 +231,6 @@ function toDate(v: any): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "Dec 5 2026" — reward / payout row dates. */
-function formatRewardDate(v: any): string {
-  const d = toDate(v);
-  if (!d) return '—';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 /**
  * Real, scannable QR code for the creator's payout wallet address.
  * Uses the `qrcode` package (QRCode.toDataURL) — the image encodes
@@ -345,7 +337,7 @@ function ProgressGauge({ pct }: { pct: number }) {
       viewBox="0 0 200 118"
       role="img"
       aria-label={`Campaign progress ${Math.round(clamped)} percent`}
-      className="w-full max-w-[230px] mx-auto cd-gauge-glow"
+      className="w-full max-w-[230px] mx-auto"
     >
       <path
         d="M20 104 A 82 82 0 0 1 180 104"
@@ -372,7 +364,7 @@ function ProgressGauge({ pct }: { pct: number }) {
         fill="currentColor"
         fontSize="25"
         fontWeight="700"
-        fontFamily="'JetBrains Mono', monospace"
+        fontFamily="'Outfit', sans-serif"
         className="text-[#F5B82E] dark:text-white"
       >
         {Math.round(clamped)}%
@@ -384,7 +376,7 @@ function ProgressGauge({ pct }: { pct: number }) {
         fill="#a5a5a5"
         fontSize="8.5"
         letterSpacing="2.5"
-        fontFamily="'JetBrains Mono', monospace"
+        fontFamily="'Inter', sans-serif"
       >
         CAMPAIGN PROGRESS
       </text>
@@ -854,63 +846,9 @@ export function CreatorDashboard({
   // Campaign posts = campaign deliverables the creator has submitted.
   const campaignPostsCount = submissions.length;
 
-  // Featured live campaign for the Campaigns panel (first active).
+  // Featured live campaign (first active) — its title shows in the
+  // Today on X "Campaign posts" card.
   const featuredCampaign = activeCampaigns.length > 0 ? activeCampaigns[0] : null;
-  const featuredApp = featuredCampaign
-    ? applications.find((a) => a.campaignId === featuredCampaign.campaignId)
-    : undefined;
-  const featuredSubs = featuredCampaign
-    ? submissions.filter((s) => s.campaignId === featuredCampaign.campaignId)
-    : [];
-  const featuredReward = featuredCampaign
-    ? rewards.find((r) => r.campaignId === featuredCampaign.campaignId)
-    : undefined;
-  // Tracker step for the featured campaign (3 steps: Post → Verify → Earn).
-  // 0 = not started, 1 = Post is current, 2 = Verify is current,
-  // 3 = Earn is current / done. Driven by the real application +
-  // submission + reward state for this campaign.
-  const trackerStep = !featuredCampaign
-    ? 0
-    : featuredReward && featuredReward.status === 'paid'
-    ? 3
-    : featuredSubs.some((s) => s.status === 'approved') || featuredReward
-    ? 3
-    : featuredSubs.length > 0
-    ? 2
-    : featuredApp && featuredApp.status === 'approved'
-    ? 1
-    : 0;
-  const trackerDone = (step: number) => trackerStep > step;
-  const trackerNow = (step: number) => trackerStep === step;
-
-  // Recent activity: rewards (earned, +) + payout requests (sent, −),
-  // newest first. The Recent rewards panel shows the top 5.
-  const activityRows = [
-    ...rewards.map((r) => ({
-      key: `r-${r.rewardId}`,
-      kind: 'reward' as const,
-      title: r.campaignTitle,
-      date: formatRewardDate(r.createdAt),
-      dateMs: toDate(r.createdAt)?.getTime() ?? 0,
-      amount: r.amount,
-      currency: r.currency,
-      sign: '+' as const,
-      status: r.status,
-    })),
-    ...payouts.map((p) => ({
-      key: `p-${p.payoutId}`,
-      kind: 'payout' as const,
-      title: 'Withdrawal to payout wallet',
-      date: formatRewardDate(p.createdAt),
-      dateMs: toDate(p.createdAt)?.getTime() ?? 0,
-      amount: p.amount,
-      currency: p.currency,
-      sign: '−' as const,
-      status: p.status === 'paid' ? 'sent' : p.status,
-    })),
-  ]
-    .sort((a, b) => b.dateMs - a.dateMs)
-    .slice(0, 5);
 
   const handleVerificationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1311,7 +1249,7 @@ export function CreatorDashboard({
               console button lives in the title row, next to the bell. */}
 
         {/* Main Viewport — pb-24 on mobile clears the fixed bottom nav */}
-        <div className="flex-1 min-w-0 space-y-5 pb-24 lg:pb-0">
+        <div className="flex-1 min-w-0 space-y-4 pb-24 lg:pb-0">
           {/* Title row — DESKTOP ONLY (hidden on mobile). Full width now
               (the Creator ID card was removed). The mobile overview
               starts with the phone header instead. The bell (only way
@@ -1334,7 +1272,7 @@ export function CreatorDashboard({
                   : 'Notifications'}
               </p>
               {tab === 'overview' ? (
-                <h1 className="cd-title-grad font-display font-extrabold leading-[0.94] tracking-[-0.02em] text-[clamp(58px,8.4vw,108px)] mt-1.5 mb-3">
+                <h1 className="cd-title-grad font-display font-extrabold leading-[0.94] tracking-[-0.02em] text-[clamp(36px,4.5vw,60px)] mt-1.5 mb-2">
                   Dashboard
                 </h1>
               ) : (
@@ -1500,7 +1438,7 @@ export function CreatorDashboard({
           <main className="space-y-6">
 
           {tab === 'overview' && (
-            <div className="space-y-6 lg:space-y-[26px]">
+            <div className="space-y-5 lg:space-y-5">
               {/* Mobile phone header — avatar, handle + verified, name,
                   QR button + bell. Desktop uses the title row above. */}
               <div className="lg:hidden flex items-center gap-3">
@@ -1980,267 +1918,6 @@ export function CreatorDashboard({
                   </div>
                 )}
               </section>
-
-              {/* Two columns — Campaigns panel + Recent rewards panel. */}
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-4">
-                <section
-                  aria-label="Featured campaign"
-                  className="rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[26px_28px]"
-                >
-                  <div className="flex items-center justify-between mb-[18px]">
-                    <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Campaigns</h2>
-                    <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
-                      {featuredCampaign ? '1 Live' : '0 Live'}
-                    </span>
-                  </div>
-                  {featuredCampaign ? (
-                    <>
-                      <div className="flex items-start gap-3.5">
-                        <div className="w-12 h-12 rounded-[14px] border border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 flex items-center justify-center shrink-0 overflow-hidden">
-                          <img
-                            src="/src/assets/images/akatsuki-cloud.webp"
-                            alt=""
-                            aria-hidden="true"
-                            className="w-6 h-4 object-contain"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-display text-[20px] font-bold text-[#f4f4f4] leading-tight">
-                            {featuredCampaign.title}
-                          </h3>
-                          <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[10.5px] font-bold tracking-[0.16em] uppercase text-[#5fe08a]">
-                            <span className="w-[7px] h-[7px] rounded-full bg-[#5fe08a]" />
-                            Live
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-2 mt-4 mb-1">
-                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
-                          Pool{' '}
-                          <b className="font-mono font-bold text-[#f4f4f4]">
-                            {featuredCampaign.rewardPool.toLocaleString()}{' '}
-                            {featuredCampaign.currency || 'USDC'}
-                          </b>
-                        </span>
-                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
-                          Slots{' '}
-                          <b className="font-mono font-bold text-[#f4f4f4]">
-                            {featuredCampaign.maxSlots}
-                          </b>
-                        </span>
-                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
-                          Apply by{' '}
-                          <b className="font-mono font-bold text-[#f4f4f4]">
-                            {toDate(featuredCampaign.applicationDeadline)
-                              ? toDate(featuredCampaign.applicationDeadline)!.toLocaleDateString(
-                                  'en-US',
-                                  { month: 'short', day: 'numeric' },
-                                )
-                              : '—'}
-                          </b>
-                        </span>
-                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
-                          Ends{' '}
-                          <b className="font-mono font-bold text-[#f4f4f4]">
-                            {toDate(featuredCampaign.endDate)
-                              ? toDate(featuredCampaign.endDate)!.toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                })
-                              : '—'}
-                          </b>
-                        </span>
-                      </div>
-                      {/* 3-step tracker — Post → Verify → Earn. Apply is a
-                          separate button below; the specimen screenshot's
-                          4-step version (Apply as step 1) is stale. */}
-                      <div className="mt-[22px] mb-1.5 flex items-start">
-                        {[
-                          { n: 1, name: 'Post' },
-                          { n: 2, name: 'Verify' },
-                          { n: 3, name: 'Earn' },
-                        ].map((step, i) => (
-                          <div key={step.n} className="flex items-start flex-1 last:flex-none">
-                            <div className="w-[74px] shrink-0 text-center">
-                              <span
-                                className={`mx-auto w-[30px] h-[30px] rounded-full border-[1.5px] flex items-center justify-center font-mono text-[11px] font-bold ${
-                                  trackerDone(step.n)
-                                    ? 'bg-[#F5B82E] dark:bg-white border-[#F5B82E] dark:border-white text-[#1a1200]'
-                                    : trackerNow(step.n)
-                                    ? 'border-[#F5B82E] dark:border-white text-[#F5B82E] dark:text-white'
-                                    : 'border-[#2b2b2b] text-[#a5a5a5]'
-                                }`}
-                              >
-                                {trackerDone(step.n) ? <Check className="w-4 h-4" /> : step.n}
-                              </span>
-                              <span
-                                className={`block mt-2 font-mono text-[10px] tracking-[0.16em] uppercase ${
-                                  trackerDone(step.n) || trackerNow(step.n)
-                                    ? 'text-[#f4f4f4]'
-                                    : 'text-[#a5a5a5]'
-                                }`}
-                              >
-                                {step.name}
-                              </span>
-                            </div>
-                            {i < 2 && (
-                              <div
-                                aria-hidden="true"
-                                className={`flex-1 h-[1.5px] mt-[15px] ${
-                                  trackerDone(step.n + 1) || trackerNow(step.n + 1)
-                                    ? 'bg-[#F5B82E] dark:bg-white'
-                                    : 'bg-[#2b2b2b]'
-                                }`}
-                              />
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="mt-[18px] flex flex-wrap items-center gap-3.5">
-                        {featuredApp?.status === 'approved' ? (
-                          <span className="inline-flex items-center gap-2 rounded-full bg-[#5fe08a]/10 border border-[#5fe08a]/40 text-[#5fe08a] text-sm font-bold px-7 py-2.5 min-h-[44px]">
-                            <Check className="w-4 h-4" />
-                            Applied — you&apos;re in
-                          </span>
-                        ) : featuredApp?.status === 'pending' ? (
-                          <span className="inline-flex items-center gap-2 rounded-full bg-[#F5B82E]/10 dark:bg-white/10 border border-[#F5B82E]/40 dark:border-white/40 text-[#F5B82E] dark:text-white text-sm font-bold px-7 py-2.5 min-h-[44px]">
-                            <Lock className="w-4 h-4" />
-                            Locked — under review
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setTab('programs')}
-                            className="rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold px-7 py-2.5 min-h-[44px] hover:opacity-90"
-                          >
-                            Apply now
-                          </button>
-                        )}
-                        <span className="text-[13px] text-[#a5a5a5]">
-                          <b className="font-mono font-bold text-[#F5B82E] dark:text-white">
-                            {Math.max(
-                              0,
-                              featuredCampaign.maxSlots - featuredCampaign.filledSlots,
-                            )}{' '}
-                            of {featuredCampaign.maxSlots}
-                          </b>{' '}
-                          slots open
-                        </span>
-                      </div>
-                      <p className="mt-5 rounded-2xl border border-dashed border-[#262626] px-4 py-3.5 text-[13.5px] text-[#a5a5a5]">
-                        More campaigns are matched to you after verification.
-                      </p>
-                    </>
-                  ) : (
-                    <div className="text-center py-8">
-                      <img
-                        src="/src/assets/images/akatsuki-cloud.webp"
-                        alt=""
-                        aria-hidden="true"
-                        className="w-[88px] h-[58px] object-contain mx-auto opacity-40"
-                      />
-                      <h3 className="font-display text-[17px] font-bold text-[#f4f4f4] mt-4">
-                        No live campaigns yet
-                      </h3>
-                      <p className="text-[13.5px] text-[#a5a5a5] mt-1.5 max-w-[30ch] mx-auto">
-                        New reward pools appear here as soon as they go live.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setTab('programs')}
-                        className="mt-5 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold px-7 py-2.5 min-h-[44px] hover:opacity-90"
-                      >
-                        Explore programs
-                      </button>
-                    </div>
-                  )}
-                </section>
-
-                <section
-                  aria-label="Recent rewards"
-                  className="rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[26px_28px]"
-                >
-                  <div className="flex items-center justify-between mb-[18px]">
-                    <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Recent rewards</h2>
-                    <button
-                      type="button"
-                      onClick={() => setTab('rewards')}
-                      className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5] hover:text-[#f4f4f4]"
-                    >
-                      USDC
-                    </button>
-                  </div>
-                  {activityRows.length === 0 ? (
-                    <div className="text-center py-8">
-                      <img
-                        src="/src/assets/images/akatsuki-cloud.webp"
-                        alt=""
-                        aria-hidden="true"
-                        className="w-[170px] h-[111px] object-contain mx-auto opacity-[0.07]"
-                      />
-                      <h3 className="font-display text-[17px] font-bold text-[#f4f4f4] mt-4">
-                        No rewards yet
-                      </h3>
-                      <p className="text-[13.5px] text-[#a5a5a5] mt-1.5 max-w-[30ch] mx-auto">
-                        Rewards from your campaigns will show up here.
-                      </p>
-                    </div>
-                  ) : (
-                    <ul>
-                      {activityRows.map((row) => (
-                        <li
-                          key={row.key}
-                          className="flex items-center gap-3.5 py-[13px] border-b border-[#262626] last:border-b-0"
-                        >
-                          <span className="w-[42px] h-[42px] rounded-xl border border-[#262626] bg-[#171717] flex items-center justify-center shrink-0">
-                            {row.kind === 'reward' ? (
-                              <Award className="w-[19px] h-[19px] text-[#F5B82E] dark:text-white" />
-                            ) : (
-                              <ArrowUpRight className="w-[19px] h-[19px] text-[#F5B82E] dark:text-white" />
-                            )}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block text-[14.5px] font-semibold text-[#f4f4f4] truncate">
-                              {row.title}
-                            </span>
-                            <span className="block font-mono text-[12.5px] text-[#a5a5a5] mt-0.5">
-                              {row.date}
-                            </span>
-                          </span>
-                          <span className="text-right shrink-0">
-                            <span className="block font-mono text-[14.5px] font-bold text-[#f4f4f4]">
-                              {row.sign}
-                              {row.amount.toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 2,
-                              })}
-                            </span>
-                            <span
-                              className={`inline-block mt-1 font-mono text-[10px] font-bold tracking-[0.14em] uppercase px-2.5 py-[3px] rounded-full border ${
-                                row.status === 'paid'
-                                  ? 'border-[#5fe08a]/40 bg-[#5fe08a]/10 text-[#5fe08a]'
-                                  : row.status === 'pending' || row.status === 'approved'
-                                  ? 'border-[#F5B82E]/40 dark:border-white/40 bg-[#F5B82E]/10 dark:bg-white/10 text-[#F5B82E] dark:text-white'
-                                  : 'border-[#262626] text-[#a5a5a5]'
-                              }`}
-                            >
-                              {row.status === 'sent'
-                                ? 'Sent'
-                                : row.status === 'paid'
-                                ? 'Paid'
-                                : row.status === 'pending'
-                                ? 'Pending'
-                                : row.status === 'approved'
-                                ? 'Approved'
-                                : row.status}
-                            </span>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              </div>
             </div>
           )}
 
