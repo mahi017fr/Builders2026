@@ -79,6 +79,8 @@ export interface CreatorProfile {
   youtubeUrl?: string;
   portfolioUrl?: string;
   specialty?: string;
+  /** USDC payout wallet address, set by the creator (Receive modal / profile). */
+  walletAddress?: string;
   reviewedAudienceSize?: number;
   lastReviewedAt?: any;
   creatorScore: number;
@@ -266,6 +268,20 @@ export interface Reward {
   txReference?: string;
   notes?: string;
   updatedBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export interface PayoutRequest {
+  payoutId: string;
+  creatorUid: string;
+  creatorName: string;
+  amount: number;
+  currency: string;
+  walletAddress: string;
+  status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
+  txReference?: string;
+  adminFeedback?: string;
   createdAt: any;
   updatedAt: any;
 }
