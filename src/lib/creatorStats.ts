@@ -138,15 +138,18 @@ export function getXAvatarMap(): Promise<Record<string, string>> {
   return xAvatarMapPromise;
 }
 
-/** Per-creator tracked X numbers (followers, 7d views, 7d engagement)
+/** Per-creator tracked X numbers (followers, 7d + 24h views/engagement)
  * from `public/creator-stats.json`, written daily by the creator-stats
  * workflow. A newly approved creator appears here after the next sync
  * (or a manual run) — until then the card falls back to the
- * admin-verified numbers on the profile and omits the 7d line. */
+ * admin-verified numbers on the profile and omits the 7d line.
+ * The 24h fields are null until the sync that writes them has run. */
 export interface CreatorTrackedStats {
   followers: number | null;
   views7d: number | null;
   engagement7d: number | null;
+  views24h: number | null;
+  engagement24h: number | null;
 }
 
 let creatorTrackedMapPromise: Promise<Record<string, CreatorTrackedStats>> | null = null;
@@ -165,6 +168,8 @@ export function getCreatorTrackedMap(): Promise<
             followers?: unknown;
             views7d?: unknown;
             engagement7d?: unknown;
+            views24h?: unknown;
+            engagement24h?: unknown;
           }[];
         };
         const map: Record<string, CreatorTrackedStats> = {};
@@ -177,6 +182,8 @@ export function getCreatorTrackedMap(): Promise<
             followers: asNumberOrNull(c?.followers),
             views7d: asNumberOrNull(c?.views7d),
             engagement7d: asNumberOrNull(c?.engagement7d),
+            views24h: asNumberOrNull(c?.views24h),
+            engagement24h: asNumberOrNull(c?.engagement24h),
           };
         }
         return map;
