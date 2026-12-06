@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -6,15 +7,22 @@ import {
   Bell,
   Briefcase,
   Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
   Copy,
   Eye,
   EyeOff,
   Heart,
   LayoutDashboard,
+  Lock,
   LogOut,
+  QrCode,
+  Search,
   ShieldAlert,
   Trophy,
   UserCheck,
+  UserPlus,
   Users,
   Wallet,
   X,
@@ -75,6 +83,7 @@ import {
   useToast,
 } from '../components/ui/Primitives';
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
+import { PrivyXButton } from '../components/auth/PrivyXButton';
 import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
 import { isPrivyXUser } from '../lib/privy';
 import {
@@ -207,6 +216,187 @@ function truncateWallet(addr: string): string {
   return a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
+/** Robustly turn a Firestore Timestamp / string / number into a Date. */
+function toDate(v: any): Date | null {
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  if (typeof v?.toDate === 'function') {
+    try {
+      return v.toDate();
+    } catch {
+      return null;
+    }
+  }
+  if (typeof v?.seconds === 'number') return new Date(v.seconds * 1000);
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** "Dec 2026" — the Creator ID card's Member since value. */
+function formatMonthYear(v: any): string {
+  const d = toDate(v);
+  if (!d) return '—';
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+/** "Dec 5 2026" — reward / payout row dates. */
+function formatRewardDate(v: any): string {
+  const d = toDate(v);
+  if (!d) return '—';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+ * Real, scannable QR code for the creator's payout wallet address.
+ * Uses the `qrcode` package (QRCode.toDataURL) — the image encodes
+ * the exact address string, so any wallet app can scan it. Renders
+ * nothing when there is no address (never a QR for an empty address).
+ */
+function WalletQR({ address, size = 188 }: { address: string; size?: number }) {
+  const [src, setSrc] = useState<string>('');
+  useEffect(() => {
+    let alive = true;
+    const addr = (address || '').trim();
+    if (!addr) {
+      setSrc('');
+      return;
+    }
+    QRCode.toDataURL(addr, {
+      width: size,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#141414', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (alive) setSrc(url);
+      })
+      .catch(() => {
+        if (alive) setSrc('');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [address, size]);
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt={`QR code for wallet address ${address}`}
+      width={size}
+      height={size}
+      className="rounded-[18px] bg-white p-3 shrink-0"
+    />
+  );
+}
+
+/**
+ * Gold sparkline (SVG polyline) from a series of numbers. Used in the
+ * Today on X cards. Returns null when there is no usable series.
+ */
+function Sparkline({
+  values,
+  width = 104,
+  height = 30,
+}: {
+  values: number[];
+  width?: number;
+  height?: number;
+}) {
+  const pts = (values || []).filter((v) => Number.isFinite(v));
+  if (pts.length < 2) return null;
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = max - min || 1;
+  const stepX = width / (pts.length - 1);
+  const coords = pts
+    .map((v, i) => {
+      const x = i * stepX;
+      const y = height - 3 - ((v - min) / span) * (height - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <polyline
+        points={coords}
+        fill="none"
+        stroke="#F5B82E"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Semicircular campaign-progress gauge. `pct` is the paid share of the
+ * total balance (0–100). Geometry matches the design specimen:
+ * arc M20 104 A 82 82 0 0 1 180 104, dasharray 257.6.
+ */
+function ProgressGauge({ pct }: { pct: number }) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const dasharray = 257.6;
+  const offset = dasharray * (1 - clamped / 100);
+  return (
+    <svg
+      width="230"
+      height="118"
+      viewBox="0 0 200 118"
+      role="img"
+      aria-label={`Campaign progress ${Math.round(clamped)} percent`}
+      className="w-full max-w-[230px] mx-auto"
+      style={{ filter: 'drop-shadow(0 0 7px rgba(245,184,46,0.55))' }}
+    >
+      <path
+        d="M20 104 A 82 82 0 0 1 180 104"
+        fill="none"
+        stroke="#2b2b2b"
+        strokeWidth="7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M20 104 A 82 82 0 0 1 180 104"
+        fill="none"
+        stroke="#F5B82E"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeDasharray={dasharray}
+        strokeDashoffset={offset}
+        style={{ transition: 'stroke-dashoffset 1s ease' }}
+      />
+      <text
+        x="100"
+        y="86"
+        textAnchor="middle"
+        fill="#F5B82E"
+        fontSize="25"
+        fontWeight="700"
+        fontFamily="'JetBrains Mono', monospace"
+      >
+        {Math.round(clamped)}%
+      </text>
+      <text
+        x="100"
+        y="106"
+        textAnchor="middle"
+        fill="#a5a5a5"
+        fontSize="8.5"
+        letterSpacing="2.5"
+        fontFamily="'JetBrains Mono', monospace"
+      >
+        CAMPAIGN PROGRESS
+      </text>
+    </svg>
+  );
+}
+
 interface CreatorDashboardProps {
   onNavigate: (route: AppRoute) => void;
   onSelectCampaign: (camp: Campaign) => void;
@@ -324,12 +514,29 @@ export function CreatorDashboard({
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [receiveInput, setReceiveInput] = useState('');
   const [receiveBusy, setReceiveBusy] = useState(false);
+  const [receiveError, setReceiveError] = useState('');
   const [copiedWallet, setCopiedWallet] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
+  const [sendStep, setSendStep] = useState<1 | 2>(1);
   const [sendAmount, setSendAmount] = useState('');
+  const [sendDest, setSendDest] = useState('');
+  const [sendErrors, setSendErrors] = useState<{ amount?: string; dest?: string }>({});
   const [sendBusy, setSendBusy] = useState(false);
   // Mobile-only: hide the balance amount behind the eye toggle.
   const [balanceHidden, setBalanceHidden] = useState(false);
+
+  // Esc closes any open modal / sheet.
+  useEffect(() => {
+    if (!receiveOpen && !sendOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setReceiveOpen(false);
+        setSendOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [receiveOpen, sendOpen]);
 
   const loadDashboardData = async () => {
     // X users (Privy) have no real email, so emailVerified is false for
@@ -622,6 +829,99 @@ export function CreatorDashboard({
       engagement: m.engagementTotal,
     }));
 
+  // ---- New-design derived values (all real data, missing → "—") ----
+  // Member since: the account's real join date (application date as fallback).
+  const memberSince = formatMonthYear(
+    userAccount?.createdAt ?? creatorApplication?.createdAt ?? null
+  );
+
+  // X is connected when the creator has an X identity: a profile
+  // username/xUrl, or a Privy X sign-in. Otherwise the stats grid is
+  // replaced by the Connect X panel.
+  const isXConnected = Boolean(
+    creatorProfile?.username ||
+      creatorProfile?.xUrl ||
+      (firebaseUser && isPrivyXUser(firebaseUser)) ||
+      userAccount?.xUsername
+  );
+
+  // Paid share of the total balance — drives the campaign-progress gauge.
+  const paidSharePct = totalBalance > 0 ? (paidRewards / totalBalance) * 100 : 0;
+
+  // Earnings in the last 7 days (rewards by createdAt) — the mobile
+  // week badge. Hidden when there is nothing to show.
+  const weekEarnings = rewards
+    .filter((r) => {
+      const d = toDate(r.createdAt);
+      return d && Date.now() - d.getTime() <= 7 * 24 * 60 * 60 * 1000;
+    })
+    .reduce((acc, r) => acc + r.amount, 0);
+
+  // Sparkline series from the verified metrics (real time series).
+  const sparkViews = chartData.map((m) => m.views);
+  const sparkEngagement = chartData.map((m) => m.engagement);
+
+  // Campaign posts = campaign deliverables the creator has submitted.
+  const campaignPostsCount = submissions.length;
+
+  // Featured live campaign for the Campaigns panel (first active).
+  const featuredCampaign = activeCampaigns.length > 0 ? activeCampaigns[0] : null;
+  const featuredApp = featuredCampaign
+    ? applications.find((a) => a.campaignId === featuredCampaign.campaignId)
+    : undefined;
+  const featuredSubs = featuredCampaign
+    ? submissions.filter((s) => s.campaignId === featuredCampaign.campaignId)
+    : [];
+  const featuredReward = featuredCampaign
+    ? rewards.find((r) => r.campaignId === featuredCampaign.campaignId)
+    : undefined;
+  // Tracker step for the featured campaign (3 steps: Post → Verify → Earn).
+  // 0 = not started, 1 = Post is current, 2 = Verify is current,
+  // 3 = Earn is current / done. Driven by the real application +
+  // submission + reward state for this campaign.
+  const trackerStep = !featuredCampaign
+    ? 0
+    : featuredReward && featuredReward.status === 'paid'
+    ? 3
+    : featuredSubs.some((s) => s.status === 'approved') || featuredReward
+    ? 3
+    : featuredSubs.length > 0
+    ? 2
+    : featuredApp && featuredApp.status === 'approved'
+    ? 1
+    : 0;
+  const trackerDone = (step: number) => trackerStep > step;
+  const trackerNow = (step: number) => trackerStep === step;
+
+  // Recent activity: rewards (earned, +) + payout requests (sent, −),
+  // newest first. The Recent rewards panel shows the top 5.
+  const activityRows = [
+    ...rewards.map((r) => ({
+      key: `r-${r.rewardId}`,
+      kind: 'reward' as const,
+      title: r.campaignTitle,
+      date: formatRewardDate(r.createdAt),
+      dateMs: toDate(r.createdAt)?.getTime() ?? 0,
+      amount: r.amount,
+      currency: r.currency,
+      sign: '+' as const,
+      status: r.status,
+    })),
+    ...payouts.map((p) => ({
+      key: `p-${p.payoutId}`,
+      kind: 'payout' as const,
+      title: 'Withdrawal to payout wallet',
+      date: formatRewardDate(p.createdAt),
+      dateMs: toDate(p.createdAt)?.getTime() ?? 0,
+      amount: p.amount,
+      currency: p.currency,
+      sign: '−' as const,
+      status: p.status === 'paid' ? 'sent' : p.status,
+    })),
+  ]
+    .sort((a, b) => b.dateMs - a.dateMs)
+    .slice(0, 5);
+
   const handleVerificationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const portfolioLinks = verForm.portfolioLinksText
@@ -810,17 +1110,17 @@ export function CreatorDashboard({
   const handleSaveWallet = async () => {
     const input = receiveInput.trim();
     if (!input) {
-      showToast({ type: 'error', title: 'Enter your USDC wallet address' });
+      setReceiveError('Enter your USDC wallet address');
       return;
     }
     const parsed = walletAddressSchema.safeParse(input);
     if (!parsed.success) {
-      showToast({
-        type: 'error',
-        title: parsed.error.issues[0]?.message || 'Invalid wallet address',
-      });
+      setReceiveError(
+        parsed.error.issues[0]?.message || 'Invalid wallet address'
+      );
       return;
     }
+    setReceiveError('');
     if (!creatorProfile) return;
     setReceiveBusy(true);
     try {
@@ -850,53 +1150,73 @@ export function CreatorDashboard({
     }
   };
 
-  // ---- Send / Withdraw (USDC payout request) ----
+  // ---- Send / Withdraw (USDC payout request) — 2 steps ----
+  // Step 1: amount + destination (prefilled with the saved wallet).
+  // Step 2: review (Amount / To / Network fee) then Done submits.
   const openSend = () => {
-    setSendAmount('');
-    setSendOpen(true);
-  };
-
-  const handleSendSubmit = async () => {
     if (!walletAddress) {
       showToast({
         type: 'error',
         title: 'Add your payout wallet first',
         description: 'Set your USDC wallet address in Receive before withdrawing.',
       });
-      setSendOpen(false);
       openReceive();
       return;
     }
+    setSendAmount('');
+    setSendDest(walletAddress);
+    setSendErrors({});
+    setSendStep(1);
+    setSendOpen(true);
+  };
+
+  /** Step 1 validation — inline red errors; valid input advances to review. */
+  const handleSendNext = () => {
+    const errs: { amount?: string; dest?: string } = {};
     const amount = Math.floor(Number(sendAmount));
     if (!Number.isFinite(amount) || amount <= 0) {
-      showToast({ type: 'error', title: 'Enter an amount greater than 0 USDC' });
-      return;
+      errs.amount = 'Enter an amount greater than 0 USDC';
+    } else if (amount > pendingRewards) {
+      errs.amount = `Amount exceeds available balance (${pendingRewards.toLocaleString()} USDC)`;
     }
-    if (amount > pendingRewards) {
-      showToast({
-        type: 'error',
-        title: 'Amount exceeds available balance',
-        description: `Available to withdraw: ${pendingRewards.toLocaleString()} USDC.`,
-      });
-      return;
+    const dest = sendDest.trim();
+    if (!dest) {
+      errs.dest = 'Enter a destination wallet address';
+    } else {
+      const parsed = walletAddressSchema.safeParse(dest);
+      if (!parsed.success) {
+        errs.dest = parsed.error.issues[0]?.message || 'Enter a valid wallet address';
+      }
     }
-    if (!creatorProfile) return;
+    setSendErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+    setSendStep(2);
+  };
+
+  /** Step 2 Done — creates the real payout request to the reviewed address. */
+  const handleSendConfirm = async () => {
+    const amount = Math.floor(Number(sendAmount));
+    const dest = sendDest.trim();
+    if (!creatorProfile || !Number.isFinite(amount) || amount <= 0 || !dest) return;
     setSendBusy(true);
     try {
       await createPayoutRequest({
         creatorUid: firebaseUser.uid,
         creatorName: creatorProfile.displayName,
         amount,
-        walletAddress,
+        walletAddress: dest,
       });
       showToast({
         type: 'success',
         title: 'Withdrawal requested',
         description: `${amount.toLocaleString()} USDC → ${truncateWallet(
-          walletAddress
+          dest
         )}. An admin will review and pay it out.`,
       });
       setSendAmount('');
+      setSendDest('');
+      setSendErrors({});
+      setSendStep(1);
       setSendOpen(false);
       await loadDashboardData();
     } catch (err: any) {
@@ -907,78 +1227,16 @@ export function CreatorDashboard({
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
-      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
-        {/* Sidebar — profile card + at most 5 menus */}
-        <aside className="lg:w-72 shrink-0 space-y-5 lg:sticky lg:top-6 self-start">
-          {/* Profile card is desktop-only. On mobile it was a redundant box
-              above the Dashboard header — Mahi asked for it removed (the
-              wallet + verification live in the Balance card / Profile tab). */}
-          <div className="hidden lg:block rounded-2xl bg-[#0D0D11] border border-white/[0.08] p-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <ResilientImage
-                src={sidebarAvatar}
-                alt={firebaseUser.displayName || 'Creator'}
-                className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
-                fallbackTitle={(firebaseUser.displayName || 'C')[0]}
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-white truncate">
-                  {creatorProfile?.displayName || firebaseUser.displayName || 'Creator'}
-                </p>
-                <p className="text-xs text-zinc-400 truncate">
-                  {creatorProfile
-                    ? `@${creatorProfile.username}`
-                    : firebaseUser.email}
-                </p>
-              </div>
-            </div>
-            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
-              <span className="text-zinc-500">Verification</span>
-              <StatusLabel
-                status={
-                  creatorProfile?.verificationStatus ||
-                  creatorApplication?.status ||
-                  'unverified'
-                }
-              />
-            </div>
-            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
-              <span className="text-zinc-500 shrink-0">USDC Wallet</span>
-              {walletAddress ? (
-                <button
-                  type="button"
-                  onClick={copyWallet}
-                  title={walletAddress}
-                  className="font-mono text-zinc-200 hover:text-amber-300 truncate"
-                >
-                  {truncateWallet(walletAddress)}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={openReceive}
-                  className="text-amber-400 hover:text-amber-300 font-medium shrink-0"
-                >
-                  Add wallet
-                </button>
-              )}
-            </div>
-            {isAdmin && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => onNavigate('admin')}
-                className="w-full"
-              >
-                Open Admin Console
-              </Button>
-            )}
-          </div>
-
-          {/* Desktop-only sidebar nav. On mobile the nav lives in the
-              fixed bottom pill bar (see below) — never both at once. */}
-          <nav aria-label="Creator dashboard navigation" className="hidden lg:flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+    <div className="cd-grid-bg min-h-screen bg-[#0a0a0a]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-[30px] lg:py-8">
+        <div className="flex gap-[30px]">
+          {/* Left pill dock — replaces the old sidebar. Desktop only;
+              on mobile the nav lives in the fixed bottom pill bar.
+              52×52 icon buttons, active = gold fill / dark ink. */}
+          <nav
+            aria-label="Creator dashboard navigation"
+            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-[98px] self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0"
+          >
             {SECTION_MENUS.map((item) => {
               const Icon = item.icon;
               const active = currentSection === item.id;
@@ -987,84 +1245,253 @@ export function CreatorDashboard({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.defaultTab)}
-                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                  className={`group relative w-[52px] h-[52px] rounded-full flex items-center justify-center transition-colors ${
                     active
-                      ? 'bg-amber-400/15 text-amber-300 border border-amber-400/35'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
+                      ? 'bg-[#F5B82E] text-[#1a1200]'
+                      : 'text-[#a5a5a5] hover:text-[#f4f4f4] hover:bg-white/[0.06]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </span>
+                  <Icon className="w-[22px] h-[22px] shrink-0" />
                   {item.id === 'campaigns' && pendingApplications.length > 0 && (
-                    <span className="font-mono text-xs text-amber-400 tabular-nums">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-[10px] font-bold flex items-center justify-center tabular-nums">
                       {pendingApplications.length}
                     </span>
                   )}
+                  <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
+                    {item.label}
+                  </span>
                 </button>
               );
             })}
+            <div aria-hidden="true" className="w-[26px] h-px bg-[#262626] my-1" />
+            <button
+              type="button"
+              onClick={() => setTab('profile')}
+              aria-label="My Profile"
+              className="w-[52px] h-[52px] rounded-full border border-[#F5B82E] bg-[#F5B82E]/10 flex items-center justify-center overflow-hidden shrink-0"
+            >
+              {sidebarAvatar ? (
+                <ResilientImage
+                  src={sidebarAvatar}
+                  alt={creatorProfile?.displayName || 'Creator'}
+                  className="w-full h-full object-cover"
+                  fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
+                />
+              ) : (
+                <span className="font-display text-[15px] font-bold text-[#F5B82E]">
+                  {(creatorProfile?.displayName || firebaseUser.displayName || 'C')[0]}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              aria-label="Sign Out"
+              className="group relative w-[52px] h-[52px] rounded-full flex items-center justify-center text-[#a5a5a5] hover:text-[#f4f4f4] hover:bg-white/[0.06] transition-colors"
+            >
+              <LogOut className="w-[22px] h-[22px] shrink-0" />
+              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
+                Sign Out
+              </span>
+            </button>
           </nav>
-
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="hidden lg:flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition-colors w-full"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>Sign Out</span>
-          </button>
-        </aside>
+          {/* The old sidebar profile card is REMOVED — its content now
+              lives in the Creator ID card (title row, desktop) and the
+              mobile Profile screen. The admin console button moves
+              into the ID card. */}
 
         {/* Main Viewport — pb-24 on mobile clears the fixed bottom nav */}
         <div className="flex-1 min-w-0 space-y-5 pb-24 lg:pb-0">
-          {/* Slim top bar — page title, notification bell, creator identity */}
-          <header className="rounded-2xl bg-[#0D0D11] border border-white/[0.08] px-5 py-4 flex items-center justify-between gap-4">
+          {/* Title row — DESKTOP ONLY (hidden on mobile). The mobile
+              overview starts with the phone header instead, and the ID
+              card must not reappear on the mobile Dashboard home. The
+              bell (only way into Notifications) sits top-right here on
+              desktop; on mobile it lives in the phone header (overview)
+              and in the compact mobile header below (other tabs). */}
+          <div className="hidden lg:grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_auto] items-end">
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-white truncate">
-                {TAB_META[tab].title}
-              </h1>
-              <p className="text-xs sm:text-sm text-zinc-400 truncate">
+              <p className="cd-label text-[#F5B82E]">
+                {tab === 'overview'
+                  ? 'Creator Dashboard'
+                  : currentSection === 'campaigns'
+                  ? 'Campaigns'
+                  : currentSection === 'rewards'
+                  ? 'Rewards'
+                  : currentSection === 'profile'
+                  ? 'Profile'
+                  : currentSection === 'leaderboard'
+                  ? 'Leaderboard'
+                  : 'Notifications'}
+              </p>
+              {tab === 'overview' ? (
+                <h1 className="cd-title-grad font-display font-extrabold leading-[0.94] tracking-[-0.02em] text-[clamp(58px,8.4vw,108px)] mt-1.5 mb-3">
+                  Dashboard
+                </h1>
+              ) : (
+                <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#f4f4f4] tracking-[-0.02em] mt-1.5">
+                  {TAB_META[tab].title}
+                </h1>
+              )}
+              <p
+                className={
+                  tab === 'overview'
+                    ? 'text-base text-[#a5a5a5] max-w-[46ch]'
+                    : 'text-sm text-[#a5a5a5] mt-2'
+                }
+              >
                 {TAB_META[tab].subtitle}
               </p>
+              {creatorApplication?.status === 'pending' && tab === 'overview' && (
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#F5B82E] bg-[#F5B82E]/10 px-3.5 py-2 font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-[#F5B82E]">
+                  <Clock className="w-3.5 h-3.5" />
+                  Under 24h review
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-col items-stretch lg:items-end gap-3">
               <button
                 type="button"
                 onClick={() => setTab('notifications')}
                 aria-label="Notifications"
-                className={`relative w-10 h-10 rounded-xl border flex items-center justify-center transition-colors ${
+                className={`relative self-end w-10 h-10 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                   tab === 'notifications'
-                    ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
-                    : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:text-white hover:bg-white/[0.06]'
+                    ? 'bg-[#F5B82E]/10 text-[#F5B82E] border-[#F5B82E]/40'
+                    : 'bg-[#121212] text-[#a5a5a5] border-[#262626] hover:text-[#f4f4f4]'
                 }`}
               >
-                <Bell className="w-4.5 h-4.5" />
+                <Bell className="w-[18px] h-[18px]" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-amber-400 text-zinc-900 text-[11px] font-bold flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-[11px] font-bold flex items-center justify-center tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </button>
-              <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-white/[0.08]">
-                <ResilientImage
-                  src={sidebarAvatar}
-                  alt={creatorProfile?.displayName || 'Creator'}
-                  className="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0"
-                  fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-white truncate max-w-[140px]">
-                    {creatorProfile?.displayName || firebaseUser.displayName || 'Creator'}
-                  </p>
-                  <p className="text-xs text-zinc-400 truncate max-w-[140px]">
-                    {creatorProfile ? `@${creatorProfile.username}` : 'Creator'}
-                  </p>
+              {tab === 'overview' && (
+                <div className="relative w-full max-w-[480px] lg:w-[348px] overflow-hidden rounded-3xl bg-[#121212] border border-[#F5B82E] p-5">
+                  <img
+                    src="/src/assets/images/akatsuki-cloud.webp"
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-[26px] -bottom-[30px] w-[150px] h-[98px] object-contain opacity-10"
+                  />
+                  <div className="relative">
+                    <div className="flex items-start gap-3">
+                      <ResilientImage
+                        src={sidebarAvatar}
+                        alt={creatorProfile?.displayName || 'Creator'}
+                        className="w-[54px] h-[54px] rounded-full object-cover border-[1.5px] border-[#F5B82E] bg-[#F5B82E]/10 shrink-0"
+                        fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-[19px] font-bold leading-[1.15] text-[#f4f4f4] truncate">
+                          {creatorProfile?.displayName || firebaseUser.displayName || 'Creator'}
+                        </p>
+                        <p className="font-mono text-[12.5px] text-[#a5a5a5] truncate mt-[3px]">
+                          {creatorProfile ? `@${creatorProfile.username}` : firebaseUser.email}
+                        </p>
+                      </div>
+                      <span
+                        className={`rotate-6 shrink-0 rounded-lg border-[1.5px] px-2 py-1.5 font-mono text-[10px] font-bold tracking-[0.18em] uppercase ${
+                          creatorApplication?.status === 'pending'
+                            ? 'border-[#F5B82E] text-[#F5B82E]'
+                            : 'border-[#5fe08a] text-[#5fe08a]'
+                        }`}
+                      >
+                        {creatorApplication?.status === 'pending'
+                          ? 'In Review'
+                          : 'Verified Creator'}
+                      </span>
+                    </div>
+                    <div className="mt-4 space-y-[9px] text-[13.5px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
+                          Verification
+                        </span>
+                        {creatorApplication?.status === 'pending' ? (
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#F5B82E]">
+                            <Clock className="w-3.5 h-3.5" />
+                            Under 24h review
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-[#5fe08a]">Approved</span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
+                          USDC Wallet
+                        </span>
+                        {walletAddress ? (
+                          <button
+                            type="button"
+                            onClick={() => void copyWallet()}
+                            title={walletAddress}
+                            className="font-mono text-[12.5px] text-[#f4f4f4] hover:text-[#F5B82E] truncate"
+                          >
+                            {truncateWallet(walletAddress)}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={openReceive}
+                            className="text-[13.5px] font-semibold text-[#F5B82E] hover:opacity-80"
+                          >
+                            Add wallet
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
+                          Member since
+                        </span>
+                        <span className="font-mono text-[12.5px] text-[#f4f4f4]">
+                          {memberSince}
+                        </span>
+                      </div>
+                    </div>
+                    {isAdmin && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => onNavigate('admin')}
+                        className="w-full mt-4"
+                      >
+                        Open Admin Console
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
-          </header>
+          </div>
+
+          {/* Mobile compact header — non-overview tabs only (the overview
+              uses the phone header). Keeps the bell reachable on mobile
+              from every tab, since Notifications is not in the bottom nav. */}
+          {tab !== 'overview' && (
+            <div className="lg:hidden flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="font-display text-[26px] font-extrabold text-[#f4f4f4] tracking-[-0.02em] leading-tight truncate">
+                  {TAB_META[tab].title}
+                </h1>
+                <p className="text-[13px] text-[#a5a5a5] mt-0.5 truncate">
+                  {TAB_META[tab].subtitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab('notifications')}
+                aria-label="Notifications"
+                className="relative w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#a5a5a5] shrink-0"
+              >
+                <Bell className="w-5 h-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-[10px] right-[11px] w-[7px] h-[7px] rounded-full bg-[#F5B82E]" />
+                )}
+              </button>
+            </div>
+          )}
 
           {/* Sub-tabs inside the Campaigns / Profile sections */}
           {currentSection === 'campaigns' && (
@@ -1135,340 +1562,731 @@ export function CreatorDashboard({
           <main className="space-y-6">
 
           {tab === 'overview' && (
-            <div className="space-y-6">
-              {loadingData ? (
-                <LoadingRows count={3} />
-              ) : (
-                <>
-                  {/* Total Balance — wallet-style hero, gold-accented.
-                      Total earned = paid + pending/approved rewards.
-                      On mobile it echoes the reference wallet card:
-                      rounded-3xl, eye toggle on the amount, and
-                      Receive / Send as pills inside the card. */}
-                  <div className="relative overflow-hidden rounded-3xl lg:rounded-2xl border border-amber-400/30 bg-[#0D0D11] p-6 sm:p-8">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl"
-                    />
-                    <div className="relative">
-                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-amber-400 dark:text-white">
-                        <Wallet className="w-4 h-4" />
-                        <span>Total Balance</span>
-                      </div>
-                      <div className="mt-3 flex items-center gap-3">
-                        <p className="font-mono text-4xl sm:text-5xl font-bold text-white tabular-nums">
-                          {balanceHidden ? '••••••' : totalBalance.toLocaleString()}{' '}
-                          <span className="text-xl sm:text-2xl text-zinc-400">USDC</span>
+            <div className="space-y-6 lg:space-y-[26px]">
+              {/* Mobile phone header — avatar, handle + verified, name,
+                  QR button + bell. Desktop uses the title row above. */}
+              <div className="lg:hidden flex items-center gap-3">
+                <ResilientImage
+                  src={sidebarAvatar}
+                  alt={creatorProfile?.displayName || 'Creator'}
+                  className="w-[46px] h-[46px] rounded-full object-cover border-[1.5px] border-[#F5B82E] bg-[#F5B82E]/10 shrink-0"
+                  fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-mono text-[13.5px] font-semibold text-[#f4f4f4] truncate">
+                    {creatorProfile ? `@${creatorProfile.username}` : 'Creator'}
+                    {isApprovedCreator && (
+                      <CheckCircle2 className="w-4 h-4 text-[#5fe08a] shrink-0" />
+                    )}
+                  </p>
+                  <p className="text-[12.5px] text-[#a5a5a5] truncate">
+                    {creatorProfile?.displayName || firebaseUser.displayName || 'Creator'}
+                    {isApprovedCreator ? ' · Verified creator' : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openReceive}
+                  aria-label="Show my QR code"
+                  className="w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#F5B82E] shrink-0"
+                >
+                  <QrCode className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('notifications')}
+                  aria-label="Notifications"
+                  className="relative w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#a5a5a5] shrink-0"
+                >
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-[10px] right-[11px] w-[7px] h-[7px] rounded-full bg-[#F5B82E]" />
+                  )}
+                </button>
+              </div>
+
+              {/* Balance card — desktop: halftone + Doto + gauge + square
+                  actions. Mobile: wallet card (USDC selector, week badge,
+                  Doto balance, eye, Receive/Send pills, More). */}
+              <div className="relative overflow-hidden rounded-[26px] lg:rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[30px_32px]">
+                <div aria-hidden="true" className="cd-halftone absolute inset-y-0 right-0 w-[58%] pointer-events-none" />
+                <div className="relative">
+                  {/* Mobile top row: USDC selector + week badge */}
+                  <div className="lg:hidden flex items-center justify-between gap-2 mb-5">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13px] font-semibold text-[#f4f4f4] min-h-[40px]">
+                      <span className="w-[9px] h-[9px] rounded-full bg-[#F5B82E]" />
+                      USDC Wallet
+                    </span>
+                    {weekEarnings > 0 && (
+                      <span className="rounded-full border border-[#5fe08a]/40 bg-[#5fe08a]/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#5fe08a] whitespace-nowrap">
+                        +{weekEarnings.toFixed(2)} this week
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid gap-[30px] lg:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="min-w-0">
+                      <p className="cd-label text-[#F5B82E]">Total Balance</p>
+                      <div className="mt-3 flex items-center gap-3.5">
+                        <p className="font-doto font-extrabold leading-none text-[#F5B82E] tracking-[0.01em] text-[clamp(46px,6vw,64px)] tabular-nums">
+                          {balanceHidden ? (
+                            '••.••'
+                          ) : (
+                            <>
+                              {totalBalance.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </>
+                          )}
+                          <span className="font-display font-bold text-[24px] text-[#f4f4f4] ml-3.5">
+                            USDC
+                          </span>
                         </p>
                         <button
                           type="button"
                           onClick={() => setBalanceHidden((v) => !v)}
                           aria-label={balanceHidden ? 'Show balance' : 'Hide balance'}
-                          className="lg:hidden w-9 h-9 rounded-full border border-white/[0.08] bg-white/[0.03] flex items-center justify-center text-zinc-400 hover:text-white shrink-0"
+                          className="w-11 h-11 rounded-full border border-[#262626] bg-[#171717] flex items-center justify-center text-[#a5a5a5] hover:text-[#f4f4f4] shrink-0"
                         >
                           {balanceHidden ? (
-                            <EyeOff className="w-4.5 h-4.5" />
+                            <EyeOff className="w-5 h-5" />
                           ) : (
-                            <Eye className="w-4.5 h-4.5" />
+                            <Eye className="w-5 h-5" />
                           )}
                         </button>
                       </div>
-                      <p className="mt-2 text-sm text-zinc-400">
-                        Paid:{' '}
-                        <span className="font-mono text-emerald-400 tabular-nums">
-                          {paidRewards.toLocaleString()} USDC
+                      <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]">
+                          <span className="w-2 h-2 rounded-full bg-[#5fe08a]" />
+                          Paid
+                          <span className="font-mono text-[13px] text-[#a5a5a5]">
+                            {paidRewards.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
                         </span>
-                        {' · '}
-                        Pending:{' '}
-                        <span className="font-mono text-amber-400 tabular-nums">
-                          {pendingRewards.toLocaleString()} USDC
+                        <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]">
+                          <span className="w-2 h-2 rounded-full bg-[#F5B82E]" />
+                          Pending
+                          <span className="font-mono text-[13px] text-[#a5a5a5]">
+                            {pendingRewards.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
                         </span>
-                      </p>
-                      {/* Mobile-only Receive / Send pills — like the
-                          reference's Deposit / Withdraw pills. Desktop
-                          keeps the 3-button grid below the card. */}
-                      <div className="mt-5 flex gap-2.5 lg:hidden">
-                        <button
-                          type="button"
-                          onClick={openReceive}
-                          className="flex-1 rounded-full bg-amber-400 hover:bg-amber-300 text-zinc-900 px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-semibold transition-colors"
-                        >
-                          <ArrowDownToLine className="w-4 h-4" />
-                          Receive
-                        </button>
-                        <button
-                          type="button"
-                          onClick={openSend}
-                          className="flex-1 rounded-full border border-white/[0.14] bg-white/[0.03] hover:bg-white/[0.06] text-white px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-semibold transition-colors"
-                        >
-                          <ArrowUpRight className="w-4 h-4 text-amber-400" />
-                          Send
-                        </button>
                       </div>
-                      <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                        <span className="shrink-0">Payout wallet</span>
-                        {walletAddress ? (
-                          <>
-                            <span
-                              className="font-mono text-zinc-200"
-                              title={walletAddress}
-                            >
-                              {truncateWallet(walletAddress)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => void copyWallet()}
-                              className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-medium"
-                            >
-                              {copiedWallet ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5" /> Copied
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3.5 h-3.5" /> Copy
-                                </>
-                              )}
-                            </button>
-                          </>
-                        ) : (
+                      {walletAddress ? (
+                        <p className="mt-[18px] flex flex-wrap items-center gap-2.5 text-sm text-[#a5a5a5]">
+                          <span className="cd-label !text-[11px]">Payout wallet</span>
+                          <span className="font-mono text-[13.5px] text-[#f4f4f4]">
+                            {truncateWallet(walletAddress)}
+                          </span>
                           <button
                             type="button"
                             onClick={openReceive}
-                            className="text-amber-400 hover:text-amber-300 font-medium"
+                            className="text-[#F5B82E] font-semibold hover:opacity-80"
                           >
-                            Add your USDC wallet →
+                            (Change)
                           </button>
-                        )}
-                      </div>
+                        </p>
+                      ) : (
+                        <div className="mt-[18px] rounded-2xl border border-dashed border-[#F5B82E] bg-[#F5B82E]/10 px-4.5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                          <p className="text-sm font-semibold text-[#f4f4f4] flex-1">
+                            Add your USDC wallet to receive payouts.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={openReceive}
+                            className="rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold px-4.5 py-2 min-h-[38px] shrink-0 hover:opacity-90"
+                          >
+                            Add wallet
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </div>
-
-                  {/* Quick actions — desktop 3-button grid.
-                      On mobile it is replaced by the 4-button
-                      Quick Actions row below (reference-style). */}
-                  <div className="hidden lg:grid grid-cols-3 gap-3">
-                    <button
-                      type="button"
-                      onClick={openReceive}
-                      className="rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-900 px-3 py-3.5 flex flex-col items-center gap-1.5 transition-colors"
-                    >
-                      <ArrowDownToLine className="w-5 h-5" />
-                      <span className="text-sm font-semibold">Receive</span>
-                      <span className="text-[11px] opacity-70">USDC wallet</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openSend}
-                      className="rounded-xl bg-[#0D0D11] hover:bg-[#16161C] border border-white/[0.08] text-white px-3 py-3.5 flex flex-col items-center gap-1.5 transition-colors"
-                    >
-                      <ArrowUpRight className="w-5 h-5 text-amber-400" />
-                      <span className="text-sm font-semibold">Send</span>
-                      <span className="text-[11px] text-zinc-400">Withdraw USDC</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab('rewards')}
-                      className="rounded-xl bg-[#0D0D11] hover:bg-[#16161C] border border-white/[0.08] text-white px-3 py-3.5 flex flex-col items-center gap-1.5 transition-colors"
-                    >
-                      <Award className="w-5 h-5 text-amber-400" />
-                      <span className="text-sm font-semibold">Rewards</span>
-                      <span className="text-[11px] text-zinc-400">View ledger</span>
-                    </button>
-                  </div>
-
-                  {/* Quick Actions — mobile only, reference-style row
-                      directly under the balance card. Same actions as
-                      the desktop grid, plus a Campaigns shortcut. */}
-                  <div className="lg:hidden">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400 mb-3">
-                      Quick Actions
-                    </p>
-                    <div className="grid grid-cols-4 gap-2.5">
+                    {/* Desktop square actions — 148×148 */}
+                    <div className="hidden lg:flex gap-3.5 items-start">
                       <button
                         type="button"
                         onClick={openReceive}
-                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                        className="w-[148px] h-[148px] rounded-3xl bg-[#F5B82E] text-[#1a1200] p-[18px] flex flex-col justify-between text-left hover:opacity-90 transition-opacity"
                       >
-                        <ArrowDownToLine className="w-5 h-5 text-amber-400" />
-                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
-                          Receive
+                        <ArrowDownToLine className="w-[26px] h-[26px]" />
+                        <span>
+                          <span className="block font-display text-[19px] font-bold leading-tight">
+                            Receive
+                          </span>
+                          <span className="block text-[12.5px] text-[#1a1200]/70 mt-0.5">
+                            Show address &amp; QR
+                          </span>
                         </span>
                       </button>
                       <button
                         type="button"
                         onClick={openSend}
-                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                        disabled={pendingRewards <= 0 || !walletAddress}
+                        className="w-[148px] h-[148px] rounded-3xl bg-[#171717] border border-[#262626] text-[#f4f4f4] p-[18px] flex flex-col justify-between text-left hover:border-[#F5B82E] transition-colors disabled:opacity-40 disabled:hover:border-[#262626]"
                       >
-                        <ArrowUpRight className="w-5 h-5 text-amber-400" />
-                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
-                          Send
+                        <ArrowUpRight className="w-[26px] h-[26px] text-[#F5B82E]" />
+                        <span>
+                          <span className="block font-display text-[19px] font-bold leading-tight">
+                            Send
+                          </span>
+                          <span className="block text-[12.5px] text-[#a5a5a5] mt-0.5">
+                            Withdraw USDC
+                          </span>
                         </span>
+                      </button>
+                    </div>
+                  </div>
+                  {/* Mobile actions — Receive / Send pills + More */}
+                  {walletAddress ? (
+                    <div className="lg:hidden mt-6 flex gap-2.5">
+                      <button
+                        type="button"
+                        onClick={openReceive}
+                        className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-[15px] font-bold min-h-[50px] hover:opacity-90"
+                      >
+                        Receive
                       </button>
                       <button
                         type="button"
-                        onClick={() => setTab('rewards')}
-                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                        onClick={openSend}
+                        disabled={pendingRewards <= 0}
+                        className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-[15px] font-bold min-h-[50px] disabled:opacity-40"
                       >
-                        <Award className="w-5 h-5 text-amber-400" />
-                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
-                          Rewards
-                        </span>
+                        Send
                       </button>
+                      <button
+                        type="button"
+                        onClick={openReceive}
+                        aria-label="More wallet options"
+                        className="w-[50px] h-[50px] rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] flex items-center justify-center shrink-0"
+                      >
+                        <span className="text-lg leading-none tracking-widest">•••</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="lg:hidden mt-6">
+                      <button
+                        type="button"
+                        onClick={openReceive}
+                        className="w-full rounded-full bg-[#F5B82E] text-[#1a1200] text-[15px] font-bold min-h-[52px] hover:opacity-90"
+                      >
+                        Add your USDC wallet
+                      </button>
+                    </div>
+                  )}
+                  {/* Gauge row — desktop only */}
+                  <div className="hidden lg:grid mt-7 pt-6 border-t border-[#262626] grid-cols-[230px_minmax(0,1fr)] gap-7 items-center">
+                    <ProgressGauge pct={paidSharePct} />
+                    <div className="flex gap-[34px]">
+                      <div>
+                        <p className="cd-label">Next payout</p>
+                        <p className="font-display text-[21px] font-bold text-[#f4f4f4] mt-1.5">
+                          {pendingRewards.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}{' '}
+                          USDC
+                        </p>
+                        <p className="text-[13px] text-[#a5a5a5] mt-1">
+                          Pending rewards clear after campaign verification.
+                        </p>
+                      </div>
+                      <div>
+                        <p className="cd-label">Payout threshold</p>
+                        <p className="font-display text-[21px] font-bold text-[#f4f4f4] mt-1.5">
+                          10 USDC
+                        </p>
+                        <p className="text-[13px] text-[#a5a5a5] mt-1">
+                          Minimum balance for a withdrawal request.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Stats ticker — desktop only, 36s loop, pause on hover.
+                  Real values only; missing data shows "—". */}
+              <div
+                aria-hidden="true"
+                className="cd-ticker hidden lg:block border-y border-[#262626] py-[11px] overflow-hidden"
+              >
+                <div className="cd-ticker-track flex w-max">
+                  {[
+                    {
+                      k: 'Followers',
+                      v:
+                        myTracked?.followers != null
+                          ? myTracked.followers.toLocaleString()
+                          : '—',
+                    },
+                    {
+                      k: 'Engagement 7d',
+                      v:
+                        myTracked?.engagement7d != null
+                          ? formatNumberCompact(myTracked.engagement7d)
+                          : '—',
+                    },
+                    { k: 'Impressions 7d', v: '—' },
+                    { k: 'Campaign posts', v: String(campaignPostsCount) },
+                    { k: 'New followers this week', v: '—' },
+                    {
+                      k: 'Paid out',
+                      v: `${paidRewards.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })} USDC`,
+                    },
+                  ]
+                    .concat([
+                      {
+                        k: 'Followers',
+                        v:
+                          myTracked?.followers != null
+                            ? myTracked.followers.toLocaleString()
+                            : '—',
+                      },
+                      {
+                        k: 'Engagement 7d',
+                        v:
+                          myTracked?.engagement7d != null
+                            ? formatNumberCompact(myTracked.engagement7d)
+                            : '—',
+                      },
+                      { k: 'Impressions 7d', v: '—' },
+                      { k: 'Campaign posts', v: String(campaignPostsCount) },
+                      { k: 'New followers this week', v: '—' },
+                      {
+                        k: 'Paid out',
+                        v: `${paidRewards.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })} USDC`,
+                      },
+                    ])
+                    .map((item, i) => (
+                      <span
+                        key={i}
+                        className="px-[22px] font-mono text-[11.5px] font-medium tracking-[0.2em] uppercase text-[#a5a5a5] whitespace-nowrap"
+                      >
+                        {item.k}{' '}
+                        <b className="text-[#F5B82E] font-bold">{item.v}</b>
+                      </span>
+                    ))}
+                </div>
+              </div>
+
+              {/* Quick Actions — mobile only. Join / Rewards / Connect X /
+                  Leaderboard, wired to real tabs and the Privy X flow. */}
+              <div className="lg:hidden">
+                <div className="flex items-center justify-between mx-0.5 mb-3.5">
+                  <h3 className="font-display text-[17px] font-bold text-[#f4f4f4]">
+                    Quick Actions
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('rewards')}
+                    className="text-[13px] font-semibold text-[#F5B82E]"
+                  >
+                    More
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setTab('programs')}
+                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
+                  >
+                    <UserPlus className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Join</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('rewards')}
+                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
+                  >
+                    <Award className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Rewards</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('verification')}
+                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
+                  >
+                    <X className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Connect X</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('leaderboard')}
+                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
+                  >
+                    <Trophy className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">
+                      Leaderboard
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Today on X — section head + 4 stat cards. Loading shows
+                  skeleton cards; X not connected shows the Connect X panel.
+                  Impressions 7d has no data source — it shows "—", never
+                  an invented number. Engagement is the real 7d count. */}
+              <section aria-label="Today on X">
+                <div className="flex items-baseline justify-between gap-3 mb-4">
+                  <h2 className="cd-label !text-[11px] text-[#F5B82E]">Today on X</h2>
+                  <span className="text-[13px] text-[#a5a5a5]">
+                    Synced from your connected X account
+                  </span>
+                </div>
+                {loadingData ? (
+                  <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible pb-1">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div
+                        key={i}
+                        className="cd-skeleton min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 h-[132px]"
+                      />
+                    ))}
+                  </div>
+                ) : !isXConnected ? (
+                  <div className="rounded-3xl border border-[#262626] bg-[#121212] p-6 sm:p-8 text-center">
+                    <img
+                      src="/src/assets/images/akatsuki-cloud.webp"
+                      alt=""
+                      aria-hidden="true"
+                      className="w-[88px] h-[58px] object-contain mx-auto opacity-40"
+                    />
+                    <h3 className="font-display text-xl font-bold text-[#f4f4f4] mt-4">
+                      Connect X to see your stats
+                    </h3>
+                    <p className="text-sm text-[#a5a5a5] mt-2 max-w-[46ch] mx-auto">
+                      Link your X account to sync today&apos;s views, engagement and
+                      followers into your dashboard.
+                    </p>
+                    <PrivyXButton
+                      label="Connect X"
+                      onBeforeRedirect={undefined}
+                      className="mt-5"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
+                      <p className="cd-label">Followers</p>
+                      <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
+                        {myTracked?.followers != null
+                          ? formatNumberCompact(myTracked.followers)
+                          : '—'}
+                      </p>
+                      <p className="text-[13px] text-[#a5a5a5] mt-1.5">Current on X</p>
+                      <div className="mt-2">
+                        <Sparkline values={sparkViews} width={104} height={30} />
+                      </div>
+                    </div>
+                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
+                      <p className="cd-label">Engagement 7d</p>
+                      <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
+                        {myTracked?.engagement7d != null
+                          ? formatNumberCompact(myTracked.engagement7d)
+                          : '—'}
+                      </p>
+                      <p className="text-[13px] text-[#a5a5a5] mt-1.5">
+                        Likes + replies + reposts, 7d
+                      </p>
+                      <div className="mt-2">
+                        <Sparkline values={sparkEngagement} width={104} height={30} />
+                      </div>
+                    </div>
+                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
+                      <p className="cd-label">Impressions 7d</p>
+                      <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
+                        —
+                      </p>
+                      <p className="text-[13px] text-[#a5a5a5] mt-1.5">
+                        No impression data
+                      </p>
+                    </div>
+                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
+                      <p className="cd-label">Campaign posts</p>
+                      <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
+                        {campaignPostsCount}
+                      </p>
+                      <p className="text-[13px] text-[#a5a5a5] mt-1.5 truncate">
+                        {featuredCampaign
+                          ? featuredCampaign.title
+                          : 'Campaign deliverables'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Two columns — Campaigns panel + Recent rewards panel. */}
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-4">
+                <section
+                  aria-label="Featured campaign"
+                  className="rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[26px_28px]"
+                >
+                  <div className="flex items-center justify-between mb-[18px]">
+                    <h2 className="cd-label !text-[11px] text-[#F5B82E]">Campaigns</h2>
+                    <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
+                      {featuredCampaign ? '1 Live' : '0 Live'}
+                    </span>
+                  </div>
+                  {featuredCampaign ? (
+                    <>
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-12 h-12 rounded-[14px] border border-[#F5B82E] bg-[#F5B82E]/10 flex items-center justify-center shrink-0 overflow-hidden">
+                          <img
+                            src="/src/assets/images/akatsuki-cloud.webp"
+                            alt=""
+                            aria-hidden="true"
+                            className="w-6 h-4 object-contain"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-display text-[20px] font-bold text-[#f4f4f4] leading-tight">
+                            {featuredCampaign.title}
+                          </h3>
+                          <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[10.5px] font-bold tracking-[0.16em] uppercase text-[#5fe08a]">
+                            <span className="w-[7px] h-[7px] rounded-full bg-[#5fe08a]" />
+                            Live
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2 mt-4 mb-1">
+                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
+                          Pool{' '}
+                          <b className="font-mono font-bold text-[#f4f4f4]">
+                            {featuredCampaign.rewardPool.toLocaleString()}{' '}
+                            {featuredCampaign.currency || 'USDC'}
+                          </b>
+                        </span>
+                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
+                          Slots{' '}
+                          <b className="font-mono font-bold text-[#f4f4f4]">
+                            {featuredCampaign.maxSlots}
+                          </b>
+                        </span>
+                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
+                          Apply by{' '}
+                          <b className="font-mono font-bold text-[#f4f4f4]">
+                            {toDate(featuredCampaign.applicationDeadline)
+                              ? toDate(featuredCampaign.applicationDeadline)!.toLocaleDateString(
+                                  'en-US',
+                                  { month: 'short', day: 'numeric' },
+                                )
+                              : '—'}
+                          </b>
+                        </span>
+                        <span className="rounded-full border border-[#262626] bg-[#171717] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#a5a5a5]">
+                          Ends{' '}
+                          <b className="font-mono font-bold text-[#f4f4f4]">
+                            {toDate(featuredCampaign.endDate)
+                              ? toDate(featuredCampaign.endDate)!.toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })
+                              : '—'}
+                          </b>
+                        </span>
+                      </div>
+                      {/* 3-step tracker — Post → Verify → Earn. Apply is a
+                          separate button below; the specimen screenshot's
+                          4-step version (Apply as step 1) is stale. */}
+                      <div className="mt-[22px] mb-1.5 flex items-start">
+                        {[
+                          { n: 1, name: 'Post' },
+                          { n: 2, name: 'Verify' },
+                          { n: 3, name: 'Earn' },
+                        ].map((step, i) => (
+                          <div key={step.n} className="flex items-start flex-1 last:flex-none">
+                            <div className="w-[74px] shrink-0 text-center">
+                              <span
+                                className={`mx-auto w-[30px] h-[30px] rounded-full border-[1.5px] flex items-center justify-center font-mono text-[11px] font-bold ${
+                                  trackerDone(step.n)
+                                    ? 'bg-[#F5B82E] border-[#F5B82E] text-[#1a1200]'
+                                    : trackerNow(step.n)
+                                    ? 'border-[#F5B82E] text-[#F5B82E]'
+                                    : 'border-[#2b2b2b] text-[#a5a5a5]'
+                                }`}
+                              >
+                                {trackerDone(step.n) ? <Check className="w-4 h-4" /> : step.n}
+                              </span>
+                              <span
+                                className={`block mt-2 font-mono text-[10px] tracking-[0.16em] uppercase ${
+                                  trackerDone(step.n) || trackerNow(step.n)
+                                    ? 'text-[#f4f4f4]'
+                                    : 'text-[#a5a5a5]'
+                                }`}
+                              >
+                                {step.name}
+                              </span>
+                            </div>
+                            {i < 2 && (
+                              <div
+                                aria-hidden="true"
+                                className={`flex-1 h-[1.5px] mt-[15px] ${
+                                  trackerDone(step.n + 1) || trackerNow(step.n + 1)
+                                    ? 'bg-[#F5B82E]'
+                                    : 'bg-[#2b2b2b]'
+                                }`}
+                              />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-[18px] flex flex-wrap items-center gap-3.5">
+                        {featuredApp?.status === 'approved' ? (
+                          <span className="inline-flex items-center gap-2 rounded-full bg-[#5fe08a]/10 border border-[#5fe08a]/40 text-[#5fe08a] text-sm font-bold px-7 py-2.5 min-h-[44px]">
+                            <Check className="w-4 h-4" />
+                            Applied — you&apos;re in
+                          </span>
+                        ) : featuredApp?.status === 'pending' ? (
+                          <span className="inline-flex items-center gap-2 rounded-full bg-[#F5B82E]/10 border border-[#F5B82E]/40 text-[#F5B82E] text-sm font-bold px-7 py-2.5 min-h-[44px]">
+                            <Lock className="w-4 h-4" />
+                            Locked — under review
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setTab('programs')}
+                            className="rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold px-7 py-2.5 min-h-[44px] hover:opacity-90"
+                          >
+                            Apply now
+                          </button>
+                        )}
+                        <span className="text-[13px] text-[#a5a5a5]">
+                          <b className="font-mono font-bold text-[#F5B82E]">
+                            {Math.max(
+                              0,
+                              featuredCampaign.maxSlots - featuredCampaign.filledSlots,
+                            )}{' '}
+                            of {featuredCampaign.maxSlots}
+                          </b>{' '}
+                          slots open
+                        </span>
+                      </div>
+                      <p className="mt-5 rounded-2xl border border-dashed border-[#262626] px-4 py-3.5 text-[13.5px] text-[#a5a5a5]">
+                        More campaigns are matched to you after verification.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="text-center py-8">
+                      <img
+                        src="/src/assets/images/akatsuki-cloud.webp"
+                        alt=""
+                        aria-hidden="true"
+                        className="w-[88px] h-[58px] object-contain mx-auto opacity-40"
+                      />
+                      <h3 className="font-display text-[17px] font-bold text-[#f4f4f4] mt-4">
+                        No live campaigns yet
+                      </h3>
+                      <p className="text-[13.5px] text-[#a5a5a5] mt-1.5 max-w-[30ch] mx-auto">
+                        New reward pools appear here as soon as they go live.
+                      </p>
                       <button
                         type="button"
                         onClick={() => setTab('programs')}
-                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                        className="mt-5 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold px-7 py-2.5 min-h-[44px] hover:opacity-90"
                       >
-                        <Briefcase className="w-5 h-5 text-amber-400" />
-                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
-                          Campaigns
-                        </span>
+                        Explore programs
                       </button>
                     </div>
-                  </div>
+                  )}
+                </section>
 
-                  {/* Today's X stats — real 24h tracked numbers (missing = "—") */}
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400 mb-3">
-                      Today on X
-                    </p>
-                    <div className="grid grid-cols-3 gap-3 sm:gap-4">
-                      <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
-                        <div className="flex items-center gap-2 text-xs text-zinc-400">
-                          <Eye className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Today&apos;s Views</span>
-                        </div>
-                        <p className="font-mono text-xl sm:text-2xl font-semibold text-white mt-2 tabular-nums">
-                          {myTracked?.views24h == null
-                            ? '—'
-                            : formatNumberCompact(myTracked.views24h)}
-                        </p>
-                        <p className="text-[11px] text-zinc-500 mt-1">Last 24 hours</p>
-                      </div>
-                      <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
-                        <div className="flex items-center gap-2 text-xs text-zinc-400">
-                          <Heart className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Today&apos;s Engagement</span>
-                        </div>
-                        <p className="font-mono text-xl sm:text-2xl font-semibold text-white mt-2 tabular-nums">
-                          {myTracked?.engagement24h == null
-                            ? '—'
-                            : formatNumberCompact(myTracked.engagement24h)}
-                        </p>
-                        <p className="text-[11px] text-zinc-500 mt-1">
-                          Likes + replies + reposts, 24h
-                        </p>
-                      </div>
-                      <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
-                        <div className="flex items-center gap-2 text-xs text-zinc-400">
-                          <Users className="w-4 h-4 text-amber-400 shrink-0" />
-                          <span>Followers</span>
-                        </div>
-                        <p className="font-mono text-xl sm:text-2xl font-semibold text-white mt-2 tabular-nums">
-                          {myTracked?.followers == null
-                            ? '—'
-                            : myTracked.followers.toLocaleString()}
-                        </p>
-                        <p className="text-[11px] text-zinc-500 mt-1">Current on X</p>
-                      </div>
-                    </div>
+                <section
+                  aria-label="Recent rewards"
+                  className="rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[26px_28px]"
+                >
+                  <div className="flex items-center justify-between mb-[18px]">
+                    <h2 className="cd-label !text-[11px] text-[#F5B82E]">Recent rewards</h2>
+                    <button
+                      type="button"
+                      onClick={() => setTab('rewards')}
+                      className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5] hover:text-[#f4f4f4]"
+                    >
+                      USDC
+                    </button>
                   </div>
-
-                  {/* Verified Performance Chart */}
-                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h2 className="font-display text-base font-semibold text-white">
-                          Verified Performance History
-                        </h2>
-                        <p className="text-xs text-zinc-400">
-                          Plotted exclusively from admin-verified metric snapshots.
-                        </p>
-                      </div>
-                    </div>
-                    {chartData.length === 0 ? (
-                      <p className="text-sm text-zinc-500 py-8 text-center">
-                        Verified metric records will appear here once your campaign
-                        submissions are audited.
-                      </p>
-                    ) : (
-                      <div className="h-64 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={chartData}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#27272A" />
-                            <XAxis dataKey="date" stroke="#71717A" fontSize={12} />
-                            <YAxis stroke="#71717A" fontSize={12} />
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: '#121217',
-                                borderColor: 'rgba(255,255,255,0.1)',
-                                borderRadius: '8px',
-                                fontSize: '12px',
-                              }}
-                            />
-                            <Area
-                              type="monotone"
-                              dataKey="views"
-                              stroke="#FACC15"
-                              fill="#FACC15"
-                              fillOpacity={0.18}
-                              name="Verified Views"
-                            />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Compact strip — the other overview facts, de-cluttered */}
-                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] px-5 py-4 grid grid-cols-2 sm:grid-cols-5 gap-4">
-                    <div>
-                      <p className="text-[11px] text-zinc-500">Active Campaigns</p>
-                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
-                        {approvedApplications.length}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 tabular-nums">
-                        {creatorProfile?.completedCampaigns ?? 0} completed ·{' '}
-                        {pendingApplications.length} pending
+                  {activityRows.length === 0 ? (
+                    <div className="text-center py-8">
+                      <img
+                        src="/src/assets/images/akatsuki-cloud.webp"
+                        alt=""
+                        aria-hidden="true"
+                        className="w-[170px] h-[111px] object-contain mx-auto opacity-[0.07]"
+                      />
+                      <h3 className="font-display text-[17px] font-bold text-[#f4f4f4] mt-4">
+                        No rewards yet
+                      </h3>
+                      <p className="text-[13.5px] text-[#a5a5a5] mt-1.5 max-w-[30ch] mx-auto">
+                        Rewards from your campaigns will show up here.
                       </p>
                     </div>
-                    <div>
-                      <p className="text-[11px] text-zinc-500">Leaderboard Rank</p>
-                      <p className="font-mono text-lg font-semibold text-amber-400 tabular-nums mt-0.5">
-                        {myRank}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 tabular-nums">
-                        Score: {(creatorProfile?.creatorScore ?? 0).toLocaleString()}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-zinc-500">Submissions</p>
-                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
-                        {submissions.length}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 tabular-nums">
-                        {submissions.filter((s) => s.status === 'approved').length}{' '}
-                        verified
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-zinc-500">Verified Views</p>
-                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
-                        {formatNumberCompact(creatorProfile?.verifiedViews ?? 0)}
-                      </p>
-                      <p className="text-[11px] text-zinc-500">Admin-audited</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-zinc-500">Verified Engagement</p>
-                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
-                        {formatNumberCompact(creatorProfile?.verifiedEngagement ?? 0)}
-                      </p>
-                      <p className="text-[11px] text-zinc-500">Likes + comments + shares</p>
-                    </div>
-                  </div>
-                </>
-              )}
+                  ) : (
+                    <ul>
+                      {activityRows.map((row) => (
+                        <li
+                          key={row.key}
+                          className="flex items-center gap-3.5 py-[13px] border-b border-[#262626] last:border-b-0"
+                        >
+                          <span className="w-[42px] h-[42px] rounded-xl border border-[#262626] bg-[#171717] flex items-center justify-center shrink-0">
+                            {row.kind === 'reward' ? (
+                              <Award className="w-[19px] h-[19px] text-[#F5B82E]" />
+                            ) : (
+                              <ArrowUpRight className="w-[19px] h-[19px] text-[#F5B82E]" />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[14.5px] font-semibold text-[#f4f4f4] truncate">
+                              {row.title}
+                            </span>
+                            <span className="block font-mono text-[12.5px] text-[#a5a5a5] mt-0.5">
+                              {row.date}
+                            </span>
+                          </span>
+                          <span className="text-right shrink-0">
+                            <span className="block font-mono text-[14.5px] font-bold text-[#f4f4f4]">
+                              {row.sign}
+                              {row.amount.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </span>
+                            <span
+                              className={`inline-block mt-1 font-mono text-[10px] font-bold tracking-[0.14em] uppercase px-2.5 py-[3px] rounded-full border ${
+                                row.status === 'paid'
+                                  ? 'border-[#5fe08a]/40 bg-[#5fe08a]/10 text-[#5fe08a]'
+                                  : row.status === 'pending' || row.status === 'approved'
+                                  ? 'border-[#F5B82E]/40 bg-[#F5B82E]/10 text-[#F5B82E]'
+                                  : 'border-[#262626] text-[#a5a5a5]'
+                              }`}
+                            >
+                              {row.status === 'sent'
+                                ? 'Sent'
+                                : row.status === 'paid'
+                                ? 'Paid'
+                                : row.status === 'pending'
+                                ? 'Pending'
+                                : row.status === 'approved'
+                                ? 'Approved'
+                                : row.status}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
             </div>
           )}
 
@@ -2531,17 +3349,17 @@ export function CreatorDashboard({
         </div>
       </div>
 
-      {/* Mobile bottom navigation — floating pill bar, reference-style.
-          Fixed at the bottom, mobile only (lg:hidden); desktop keeps
-          the sidebar. The ACTIVE menu gets a gold pill with its label
-          (like the reference's dark "Home" pill); the others are icons.
-          Tapping a menu switches to that section's default tab, exactly
-          like the desktop sidebar. z-40 sits below the modals (z-50). */}
+      {/* Mobile bottom navigation — floating pill bar. Fixed at the
+          bottom, mobile only (lg:hidden); desktop uses the pill dock.
+          The ACTIVE menu expands into a labelled gold pill; the others
+          are icons. In LIGHT mode the active pill is black bg / white
+          text with a 6px gold dot (specimen). Tapping a menu switches
+          to that section's default tab. z-40 sits below modals (z-50). */}
       <nav
         aria-label="Creator dashboard navigation"
         className="lg:hidden fixed bottom-3 inset-x-3 z-40"
       >
-        <div className="mx-auto max-w-md rounded-full bg-[#0D0D11] border border-white/[0.08] shadow-2xl px-2 py-1.5 flex items-center justify-between">
+        <div className="mx-auto max-w-md rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-1.5 flex items-center justify-between">
           {SECTION_MENUS.map((item) => {
             const Icon = item.icon;
             const active = currentSection === item.id;
@@ -2552,22 +3370,30 @@ export function CreatorDashboard({
                 onClick={() => setTab(item.defaultTab)}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex items-center gap-2 rounded-full transition-colors ${
+                className={`relative flex items-center gap-2 rounded-full transition-colors min-h-[46px] ${
                   active
-                    ? 'bg-amber-400 text-zinc-900 px-4 py-2.5'
-                    : 'text-zinc-400 hover:text-zinc-100 px-3 py-2.5'
+                    ? 'bg-[#F5B82E] text-[#1a1200] px-4 py-2.5 [html.light_&]:bg-[#0B0B0B] [html.light_&]:text-white'
+                    : 'text-[#a5a5a5] hover:text-[#f4f4f4] px-3 py-2.5'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" />
                 {active && (
-                  <span className="text-xs font-semibold whitespace-nowrap">
-                    {item.label}
-                  </span>
+                  <>
+                    <span className="text-xs font-semibold whitespace-nowrap">
+                      {item.label}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="hidden [html.light_&]:block w-[6px] h-[6px] rounded-full bg-[#F5B82E] shrink-0"
+                    />
+                  </>
                 )}
                 {item.id === 'campaigns' && pendingApplications.length > 0 && (
                   <span
                     className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
-                      active ? 'bg-zinc-900 text-amber-400' : 'bg-amber-400 text-zinc-900'
+                      active
+                        ? 'bg-[#1a1200] text-[#F5B82E] [html.light_&]:bg-white [html.light_&]:text-[#9A6400]'
+                        : 'bg-[#F5B82E] text-[#1a1200]'
                     }`}
                   >
                     {pendingApplications.length}
@@ -2590,173 +3416,281 @@ export function CreatorDashboard({
         onCancel={() => setWithdrawTarget(null)}
       />
 
-      {/* Receive USDC — payout wallet address + copy */}
+      {/* Receive USDC — payout wallet address + REAL QR. Desktop: centred
+          modal (420px). Mobile: bottom sheet with a grab handle. */}
       {receiveOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Receive USDC"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setReceiveOpen(false);
+          }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-[#0D0D11] border border-amber-400/25 p-6 space-y-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-display text-lg font-semibold text-white">
-                  Receive USDC
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Your USDC payout wallet address. Rewards are paid to this wallet.
+          <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
+            <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
+            <p className="cd-label text-[#F5B82E]">Receive</p>
+            <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
+              Your USDC address
+            </h3>
+            <p className="text-sm text-[#a5a5a5] mt-1">
+              Share this address or QR to receive USDC payouts.
+            </p>
+            {walletAddress ? (
+              <>
+                <div className="mt-4 flex justify-center">
+                  <WalletQR address={walletAddress} size={188} />
+                </div>
+                <div className="mt-4 rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px]">
+                  <code className="font-mono text-[12.5px] text-[#f4f4f4] break-all">
+                    {walletAddress}
+                  </code>
+                </div>
+                <div className="mt-[22px] flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setReceiveOpen(false)}
+                    className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px]"
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyWallet()}
+                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] inline-flex items-center justify-center gap-1.5"
+                  >
+                    {copiedWallet ? (
+                      <>
+                        <Check className="w-4 h-4" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" /> Copy address
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-[#a5a5a5] mt-4">
+                  No payout wallet saved yet. Add the USDC wallet address where
+                  your rewards should be sent.
                 </p>
-              </div>
+                <div className="mt-4">
+                  <label
+                    htmlFor="receive-wallet-input"
+                    className="cd-label block mb-2 text-[#a5a5a5]"
+                  >
+                    USDC payout wallet address
+                  </label>
+                  <input
+                    id="receive-wallet-input"
+                    type="text"
+                    value={receiveInput}
+                    onChange={(e) => {
+                      setReceiveInput(e.target.value);
+                      if (receiveError) setReceiveError('');
+                    }}
+                    placeholder="0x…"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[48px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E]"
+                  />
+                  {receiveError && (
+                    <p className="text-[13px] text-[#ff8a7a] mt-2">{receiveError}</p>
+                  )}
+                  <p className="text-xs text-[#a5a5a5] mt-2">
+                    EVM (0x…) or Solana address. Letters and numbers only.
+                  </p>
+                </div>
+                <div className="mt-[22px] flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setReceiveOpen(false)}
+                    className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveWallet()}
+                    disabled={receiveBusy}
+                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
+                  >
+                    {receiveBusy ? 'Saving…' : 'Save wallet'}
+                  </button>
+                </div>
+              </>
+            )}
+            {walletAddress && (
               <button
                 type="button"
-                onClick={() => setReceiveOpen(false)}
-                aria-label="Close"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] shrink-0"
+                onClick={() => setReceiveInput(walletAddress)}
+                className="mt-4 w-full text-center text-[13.5px] font-semibold text-[#F5B82E] hover:opacity-80"
               >
-                <X className="w-4 h-4" />
+                Change payout wallet address
               </button>
-            </div>
-
-            {walletAddress ? (
-              <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-2">
-                <p className="text-xs text-zinc-400">Payout wallet address</p>
-                <p className="font-mono text-sm text-white break-all">{walletAddress}</p>
-                <button
-                  type="button"
-                  onClick={() => void copyWallet()}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-400 hover:text-amber-300"
-                >
-                  {copiedWallet ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" /> Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" /> Copy address
-                    </>
-                  )}
-                </button>
-              </div>
-            ) : (
-              <p className="text-sm text-zinc-400">
-                No payout wallet saved yet. Add the USDC wallet address where your
-                rewards should be sent.
-              </p>
             )}
-
-            <FormField
-              label={walletAddress ? 'Change payout wallet address' : 'USDC payout wallet address'}
-              hint="EVM (0x…) or Solana address. Letters and numbers only."
-            >
-              <input
-                type="text"
-                value={receiveInput}
-                onChange={(e) => setReceiveInput(e.target.value)}
-                placeholder="0x…"
-                autoComplete="off"
-                spellCheck={false}
-                className={inputBaseClass}
-              />
-            </FormField>
-
-            <div className="flex items-center justify-end gap-3 pt-1">
-              <Button variant="secondary" onClick={() => setReceiveOpen(false)}>
-                Close
-              </Button>
-              <Button onClick={() => void handleSaveWallet()} disabled={receiveBusy}>
-                {receiveBusy ? 'Saving…' : 'Save wallet address'}
-              </Button>
-            </div>
           </div>
         </div>
       )}
 
-      {/* Send / Withdraw USDC — payout request */}
+      {/* Send / Withdraw USDC — 2-step payout request. Step 1: amount +
+          destination (validated inline). Step 2: review, then Done creates
+          the real payout request for admin review. Desktop: centred modal.
+          Mobile: bottom sheet with a grab handle. */}
       {sendOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Send USDC"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSendOpen(false);
+          }}
         >
-          <div className="w-full max-w-md rounded-2xl bg-[#0D0D11] border border-amber-400/25 p-6 space-y-5 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-display text-lg font-semibold text-white">
-                  Send / Withdraw USDC
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Request a withdrawal of your available rewards. An admin reviews
-                  and pays it out.
+          <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
+            <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
+            <p className="cd-label text-[#F5B82E]">Send · Withdraw USDC</p>
+            <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
+              {sendStep === 1 ? 'Withdraw to wallet' : 'Check the details'}
+            </h3>
+            <p className="text-sm text-[#a5a5a5] mt-1">
+              {sendStep === 1
+                ? 'Request a withdrawal of your available rewards. An admin reviews and pays it out.'
+                : 'Review the withdrawal before it is sent for admin approval.'}
+            </p>
+            {sendStep === 1 ? (
+              <>
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <label
+                      htmlFor="send-amount-input"
+                      className="cd-label block mb-2 text-[#a5a5a5]"
+                    >
+                      Amount · Balance{' '}
+                      {pendingRewards.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      USDC
+                    </label>
+                    <input
+                      id="send-amount-input"
+                      type="number"
+                      min={0}
+                      max={pendingRewards}
+                      step="any"
+                      value={sendAmount}
+                      onChange={(e) => {
+                        setSendAmount(e.target.value);
+                        if (sendErrors.amount) setSendErrors((p) => ({ ...p, amount: undefined }));
+                      }}
+                      placeholder="0.00"
+                      inputMode="decimal"
+                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E]"
+                    />
+                    {sendErrors.amount && (
+                      <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.amount}</p>
+                    )}
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="send-dest-input"
+                      className="cd-label block mb-2 text-[#a5a5a5]"
+                    >
+                      Destination wallet
+                    </label>
+                    <input
+                      id="send-dest-input"
+                      type="text"
+                      value={sendDest}
+                      onChange={(e) => {
+                        setSendDest(e.target.value);
+                        if (sendErrors.dest) setSendErrors((p) => ({ ...p, dest: undefined }));
+                      }}
+                      placeholder="0x…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E]"
+                    />
+                    {sendErrors.dest && (
+                      <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.dest}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-[22px] flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSendOpen(false)}
+                    className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendNext}
+                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px]"
+                  >
+                    Continue
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-4">
+                  <div className="flex items-center justify-between py-[11px] border-b border-[#262626] text-sm">
+                    <span className="text-[#a5a5a5]">Amount</span>
+                    <span className="font-mono font-bold text-[#f4f4f4]">
+                      {Number(sendAmount || 0).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      USDC
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-[11px] border-b border-[#262626] text-sm">
+                    <span className="text-[#a5a5a5] shrink-0">To</span>
+                    <span className="font-mono text-[#f4f4f4] truncate" title={sendDest}>
+                      {truncateWallet(sendDest)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-[11px] border-b border-[#262626] text-sm">
+                    <span className="text-[#a5a5a5]">Network fee</span>
+                    <span className="font-semibold text-[#f4f4f4]">
+                      Covered by AkatsukiLabs
+                    </span>
+                  </div>
+                </div>
+                <p className="text-[13px] text-[#a5a5a5] mt-4">
+                  An admin reviews this withdrawal before it is paid to your
+                  wallet. You can track it under Rewards → Withdrawal Requests.
                 </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSendOpen(false)}
-                aria-label="Close"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-1.5">
-              <p className="text-xs text-zinc-400">Available to withdraw</p>
-              <p className="font-mono text-2xl font-semibold text-white tabular-nums">
-                {pendingRewards.toLocaleString()} USDC
-              </p>
-              <p className="text-xs text-zinc-500">Pending + approved rewards</p>
-            </div>
-
-            <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 flex items-center justify-between gap-3 text-sm">
-              <span className="text-zinc-400">To wallet</span>
-              {walletAddress ? (
-                <span className="font-mono text-zinc-100 truncate" title={walletAddress}>
-                  {truncateWallet(walletAddress)}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSendOpen(false);
-                    openReceive();
-                  }}
-                  className="text-amber-400 hover:text-amber-300 font-medium"
-                >
-                  Add wallet address →
-                </button>
-              )}
-            </div>
-
-            <FormField label="Amount (USDC)" hint={`Maximum ${pendingRewards.toLocaleString()} USDC`}>
-              <input
-                type="number"
-                min={1}
-                max={pendingRewards}
-                step={1}
-                value={sendAmount}
-                onChange={(e) => setSendAmount(e.target.value)}
-                placeholder="0"
-                inputMode="numeric"
-                className={inputBaseClass}
-              />
-            </FormField>
-
-            <div className="flex items-center justify-end gap-3 pt-1">
-              <Button variant="secondary" onClick={() => setSendOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                onClick={() => void handleSendSubmit()}
-                disabled={sendBusy || pendingRewards <= 0}
-              >
-                {sendBusy ? 'Requesting…' : 'Request Withdrawal'}
-              </Button>
-            </div>
+                <div className="mt-[22px] flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setSendStep(1)}
+                    className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px]"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSendConfirm()}
+                    disabled={sendBusy}
+                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
+                  >
+                    {sendBusy ? 'Requesting…' : 'Done'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
