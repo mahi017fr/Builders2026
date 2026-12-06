@@ -21,7 +21,6 @@ import {
   ShieldAlert,
   Trophy,
   UserCheck,
-  UserPlus,
   Users,
   Wallet,
   X,
@@ -1770,59 +1769,6 @@ export function CreatorDashboard({
                         <b className="text-[#F5B82E] dark:text-white font-bold">{item.v}</b>
                       </span>
                     ))}
-                </div>
-              </div>
-
-              {/* Quick Actions — mobile only. Join / Rewards / Connect X /
-                  Leaderboard, wired to real tabs and the Privy X flow. */}
-              <div className="lg:hidden">
-                <div className="flex items-center justify-between mx-0.5 mb-3.5">
-                  <h3 className="font-display text-[17px] font-bold text-[#f4f4f4]">
-                    Quick Actions
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setTab('rewards')}
-                    className="text-[13px] font-semibold text-[#F5B82E] dark:text-white"
-                  >
-                    More
-                  </button>
-                </div>
-                <div className="grid grid-cols-4 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setTab('programs')}
-                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
-                  >
-                    <UserPlus className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
-                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Join</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('rewards')}
-                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
-                  >
-                    <Award className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
-                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Rewards</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('verification')}
-                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
-                  >
-                    <X className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
-                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Connect X</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('leaderboard')}
-                    className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
-                  >
-                    <Trophy className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
-                    <span className="text-[11.5px] font-semibold text-[#f4f4f4]">
-                      Leaderboard
-                    </span>
-                  </button>
                 </div>
               </div>
 

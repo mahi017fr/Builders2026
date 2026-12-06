@@ -236,7 +236,7 @@ function BuildersAppShell() {
         )}
       </div>
 
-      {!isFullscreenJoin && (
+      {!isFullscreenJoin && !isDashboard && (
         <Footer onNavigate={navigateTo} onOpenAuth={openAuth} />
       )}
 
