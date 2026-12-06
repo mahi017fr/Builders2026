@@ -105,7 +105,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'username', 'displayName', 'avatarUrl', 'country', 'showCountry',
           'bio', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
-          'specialty', 'reviewedAudienceSize', 'lastReviewedAt',
+          'specialty', 'walletAddress', 'reviewedAudienceSize', 'lastReviewedAt',
           'creatorScore', 'weeklyScore', 'monthlyScore', 'verifiedViews',
           'verifiedEngagement', 'completedCampaigns', 'pinned', 'isPublic', 'verificationStatus', 'updatedAt'
         ])
@@ -124,6 +124,7 @@ service cloud.firestore {
         && isOptionalString(data, 'youtubeUrl', 300)
         && isOptionalString(data, 'portfolioUrl', 300)
         && isOptionalString(data, 'specialty', 120)
+        && isOptionalString(data, 'walletAddress', 100)
         && (!('reviewedAudienceSize' in data) || (data.reviewedAudienceSize is number && data.reviewedAudienceSize >= 0))
         && (!('lastReviewedAt' in data) || data.lastReviewedAt is timestamp)
         && data.creatorScore is number && data.creatorScore >= 0
@@ -400,6 +401,30 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPayoutRequest(data, payoutId) {
+      return data.keys().hasAll([
+          'payoutId', 'creatorUid', 'creatorName', 'amount', 'currency',
+          'walletAddress', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'payoutId', 'creatorUid', 'creatorName', 'amount', 'currency',
+          'walletAddress', 'status', 'txReference', 'adminFeedback',
+          'createdAt', 'updatedAt'
+        ])
+        && data.payoutId == payoutId
+        && isValidId(data.payoutId)
+        && isValidId(data.creatorUid)
+        && isValidString(data.creatorName, 1, 100)
+        && data.amount is number && data.amount > 0
+        && data.currency == 'USDC'
+        && isValidString(data.walletAddress, 20, 100)
+        && data.status in ['pending', 'approved', 'paid', 'rejected', 'cancelled']
+        && isOptionalString(data, 'txReference', 200)
+        && isOptionalString(data, 'adminFeedback', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidNotification(data, notificationId) {
       return data.keys().hasAll(['notificationId', 'recipientUid', 'title', 'message', 'category', 'isRead', 'createdAt'])
         && data.keys().hasOnly(['notificationId', 'recipientUid', 'title', 'message', 'category', 'linkView', 'isRead', 'createdAt'])
@@ -508,7 +533,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'avatarUrl', 'country', 'showCountry', 'bio',
               'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
-              'specialty', 'isPublic', 'updatedAt'
+              'specialty', 'walletAddress', 'isPublic', 'updatedAt'
             ])
           )
         );
@@ -718,6 +743,33 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(rewardId) && isAdmin();
+    }
+
+    // Payout (withdrawal) Requests — creator asks to withdraw USDC rewards.
+    // A creator can create their own pending request and read their own;
+    // only an admin can change the status / pay it out.
+    match /payoutRequests/{payoutId} {
+      allow get: if isValidId(payoutId) && (isOwner(existing().creatorUid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow create: if isValidId(payoutId)
+        && isEmailVerified()
+        && isOwner(incoming().creatorUid)
+        && isValidPayoutRequest(incoming(), payoutId)
+        && incoming().status == 'pending'
+        && !('txReference' in incoming())
+        && !('adminFeedback' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(payoutId)
+        && isAdmin()
+        && isValidPayoutRequest(incoming(), payoutId)
+        && incoming().payoutId == existing().payoutId
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().amount == existing().amount
+        && incoming().walletAddress == existing().walletAddress
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(payoutId) && isAdmin();
     }
 
     // Notifications
