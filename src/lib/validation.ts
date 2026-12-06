@@ -28,6 +28,20 @@ export const usernameSchema = z
   .max(32, 'Username must be 32 characters or fewer')
   .regex(/^[a-z0-9_]+$/, 'Use lowercase letters, numbers, and underscores only');
 
+/** USDC payout wallet address (EVM 0x… or Solana/base58). Optional everywhere. */
+export const walletAddressSchema = z
+  .string()
+  .trim()
+  .max(100, 'Wallet address must be 100 characters or fewer')
+  .refine((val) => val === '' || /^[A-Za-z0-9]+$/.test(val), {
+    message: 'Wallet address uses letters and numbers only',
+  })
+  .refine((val) => val === '' || val.length >= 20, {
+    message: 'Wallet address looks too short',
+  })
+  .optional()
+  .or(z.literal(''));
+
 export function normalizeXHandle(raw: string): string {
   return raw
     .trim()
@@ -77,6 +91,7 @@ export const profileEditSchema = z.object({
   youtubeUrl: optionalUrlSchema,
   portfolioUrl: optionalUrlSchema,
   specialty: z.string().trim().max(120).optional().or(z.literal('')),
+  walletAddress: walletAddressSchema,
   isPublic: z.boolean(),
 });
 
