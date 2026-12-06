@@ -595,7 +595,6 @@ export function CreatorDashboard({
     youtubeUrl: '',
     portfolioUrl: '',
     specialty: '',
-    walletAddress: '',
     isPublic: true,
   });
   const [profBusy, setProfBusy] = useState(false);
@@ -752,7 +751,6 @@ export function CreatorDashboard({
         youtubeUrl: creatorProfile.youtubeUrl || '',
         portfolioUrl: creatorProfile.portfolioUrl || '',
         specialty: creatorProfile.specialty || '',
-        walletAddress: creatorProfile.walletAddress || '',
         isPublic: creatorProfile.isPublic,
       });
     }
@@ -1180,7 +1178,6 @@ export function CreatorDashboard({
         walletAddress: parsed.data || '',
       });
       await refreshUserRecords();
-      setProfForm((p) => ({ ...p, walletAddress: parsed.data || '' }));
       showToast({ type: 'success', title: 'Payout wallet saved' });
       setReceiveOpen(false);
     } catch (err: any) {
@@ -2360,23 +2357,6 @@ export function CreatorDashboard({
                       />
                     </FormField>
                   </div>
-
-                  <FormField
-                    label="USDC Payout Wallet Address"
-                    hint="Where your USDC rewards are sent. Also set from the Receive button on your Dashboard."
-                  >
-                    <input
-                      type="text"
-                      value={profForm.walletAddress}
-                      onChange={(e) =>
-                        setProfForm({ ...profForm, walletAddress: e.target.value })
-                      }
-                      placeholder="0x… or Solana address"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className={inputBaseClass}
-                    />
-                  </FormField>
 
                   <FormField label="Bio" required>
                     <textarea

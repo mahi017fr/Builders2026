@@ -91,7 +91,6 @@ export const profileEditSchema = z.object({
   youtubeUrl: optionalUrlSchema,
   portfolioUrl: optionalUrlSchema,
   specialty: z.string().trim().max(120).optional().or(z.literal('')),
-  walletAddress: walletAddressSchema,
   isPublic: z.boolean(),
 });
 
