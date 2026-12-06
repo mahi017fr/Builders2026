@@ -27,9 +27,9 @@ import { ResilientImage } from '../ui/Primitives';
  *
  * The second stat line is a REAL tracked metric only: 7d engagement
  * (tracked daily in creator-stats.json), falling back to 7d views when
- * engagement is not tracked yet. The site does not track "smart
- * followers", so that number is never shown and the label is always the
- * metric's real name.
+ * engagement is not tracked yet, and "—" when nothing is tracked yet.
+ * The site does not track "smart followers", so that number is never
+ * shown and the label is always the metric's real name.
  */
 
 const CARD_PX = 296; // card width (280) + right margin (16)
@@ -46,23 +46,26 @@ function MarqueeCard({
   onSelect?: (c: CreatorProfile) => void;
   tabIndex?: number;
 }) {
-  // Followers: the admin-verified number on the profile first; the
-  // freshly tracked X count when the profile has none yet.
+  // Followers: the freshly tracked X count first; the admin-verified
+  // number on the profile only when nothing is tracked yet.
+  // (tracked?.followers can legitimately be 0 — ?? must NOT fall back
+  // on 0, so 0 renders as "0 followers", not the stale stored number.)
   const reviewed = creator.reviewedAudienceSize ?? 0;
-  const followers = reviewed > 0 ? reviewed : (tracked?.followers ?? null);
+  const followers = tracked?.followers ?? (reviewed > 0 ? reviewed : null);
   const engagement = tracked?.engagement7d ?? null;
   const views = tracked?.views7d ?? null;
   // Second line is ALWAYS shown — never hidden. A real tracked metric
-  // when one exists; otherwise the admin-verified engagement on the
-  // profile (0 for a new creator — the real stored value, never an
-  // invented number). The site does not track "smart followers", so
-  // that number is never shown and the label is the metric's real name.
+  // when one exists; otherwise "—" (no tracked data yet). The stored
+  // verifiedEngagement on the profile (0 for every creator) is never
+  // shown — it would read as "zero engagement" when the truth is
+  // "no data". The site does not track "smart followers", so that
+  // number is never shown and the label is the metric's real name.
   const second =
     engagement !== null
       ? { value: engagement, label: '7d engagement' }
       : views !== null
         ? { value: views, label: '7d views' }
-        : { value: creator.verifiedEngagement ?? 0, label: '7d engagement' };
+        : null;
   return (
     <button
       type="button"
@@ -86,7 +89,7 @@ function MarqueeCard({
             : '—'}
         </span>
         <span className="text-xs text-zinc-400 truncate">
-          {second.value.toLocaleString()} {second.label}
+          {second ? `${second.value.toLocaleString()} ${second.label}` : '—'}
         </span>
       </span>
     </button>
