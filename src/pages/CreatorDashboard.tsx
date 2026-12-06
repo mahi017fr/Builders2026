@@ -1699,13 +1699,6 @@ export function CreatorDashboard({
                           <span className="font-mono text-[13.5px] text-[#f4f4f4]">
                             {truncateWallet(walletAddress)}
                           </span>
-                          <button
-                            type="button"
-                            onClick={openReceive}
-                            className="text-[#F5B82E] dark:text-white font-semibold hover:opacity-80"
-                          >
-                            (Change)
-                          </button>
                         </p>
                       ) : (
                         <div className="mt-[18px] rounded-2xl border border-dashed border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 px-4.5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -1742,13 +1735,13 @@ export function CreatorDashboard({
                       <button
                         type="button"
                         onClick={openSend}
-                        disabled={pendingRewards <= 0 || !walletAddress}
+                        disabled={!walletAddress}
                         className="rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] pl-5 pr-6 min-h-[56px] inline-flex items-center gap-2.5 hover:border-[#F5B82E] transition-colors disabled:opacity-40 disabled:hover:border-[#262626]"
                       >
                         <ArrowUpRight className="w-5 h-5 shrink-0 text-[#F5B82E]" />
                         <span className="text-left leading-tight">
                           <span className="block font-display text-[15px] font-bold">
-                            Send
+                            Payout
                           </span>
                           <span className="block text-[11.5px] text-[#a5a5a5]">
                             Withdraw USDC
@@ -1770,10 +1763,9 @@ export function CreatorDashboard({
                       <button
                         type="button"
                         onClick={openSend}
-                        disabled={pendingRewards <= 0}
                         className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-[15px] font-bold min-h-[50px] disabled:opacity-40"
                       >
-                        Send
+                        Payout
                       </button>
                       <button
                         type="button"
@@ -2907,7 +2899,7 @@ export function CreatorDashboard({
                 </div>
                 {payouts.length === 0 ? (
                   <p className="text-sm text-zinc-500">
-                    No withdrawal requests yet. Use Send on your Dashboard to withdraw
+                    No withdrawal requests yet. Use Payout on your Dashboard to withdraw
                     available rewards to your USDC wallet.
                   </p>
                 ) : (
@@ -3234,20 +3226,11 @@ export function CreatorDashboard({
                 </div>
               </>
             )}
-            {walletAddress && (
-              <button
-                type="button"
-                onClick={() => setReceiveInput(walletAddress)}
-                className="mt-4 w-full text-center text-[13.5px] font-semibold text-[#F5B82E] dark:text-white hover:opacity-80"
-              >
-                Change payout wallet address
-              </button>
-            )}
           </div>
         </div>
       )}
 
-      {/* Send / Withdraw USDC — 2-step payout request. Step 1: amount +
+      {/* Payout / Withdraw USDC — 2-step payout request. Step 1: amount +
           destination (validated inline). Step 2: review, then Done creates
           the real payout request for admin review. Desktop: centred modal.
           Mobile: bottom sheet with a grab handle. */}
@@ -3256,14 +3239,14 @@ export function CreatorDashboard({
           className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Send USDC"
+          aria-label="Payout USDC"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSendOpen(false);
           }}
         >
           <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
             <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
-            <p className="cd-label text-[#F5B82E] dark:text-white">Send · Withdraw USDC</p>
+            <p className="cd-label text-[#F5B82E] dark:text-white">Payout · Withdraw USDC</p>
             <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
               {sendStep === 1 ? 'Withdraw to wallet' : 'Check the details'}
             </h3>
