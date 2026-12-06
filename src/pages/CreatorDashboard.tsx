@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowDownToLine,
+  ArrowUpRight,
   Award,
   Bell,
   Briefcase,
-  CheckCircle2,
-  Compass,
-  FileText,
+  Check,
+  Copy,
+  Eye,
+  Heart,
   LayoutDashboard,
   LogOut,
-  Send,
-  Settings,
   ShieldAlert,
   Trophy,
   UserCheck,
+  Users,
+  Wallet,
+  X,
 } from 'lucide-react';
 import {
   Area,
@@ -29,6 +33,7 @@ import {
   CampaignApplication,
   CreatorProfile,
   MetricRecord,
+  PayoutRequest,
   Reward,
   Submission,
 } from '../types/builders';
@@ -36,8 +41,10 @@ import { useAuth } from '../context/AuthContext';
 import {
   applyToCampaign,
   createCampaignSubmission,
+  createPayoutRequest,
   fetchCreatorCampaignApplications,
   fetchCreatorMetrics,
+  fetchCreatorPayoutRequests,
   fetchCreatorRewards,
   fetchCreatorSubmissions,
   fetchPublicCampaigns,
@@ -53,6 +60,7 @@ import {
   formatNumberCompact,
   profileEditSchema,
   submissionSchema,
+  walletAddressSchema,
 } from '../lib/validation';
 import {
   Button,
@@ -68,7 +76,11 @@ import {
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
 import { isPrivyXUser } from '../lib/privy';
-import { unavatarUrl } from '../lib/creatorStats';
+import {
+  getCreatorTrackedMap,
+  unavatarUrl,
+  type CreatorTrackedStats,
+} from '../lib/creatorStats';
 
 type CreatorTab =
   | 'overview'
@@ -82,6 +94,117 @@ type CreatorTab =
   | 'leaderboard'
   | 'notifications'
   | 'settings';
+
+/**
+ * The sidebar shows AT MOST 5 menus. The 11 content tabs are grouped
+ * under them — Campaigns and Profile each open a sub-tab pill bar inside
+ * the main area. Notifications is not a menu: it lives on the bell in
+ * the top bar. The tab itself stays the single source of truth for
+ * which content renders, so every existing in-content navigation
+ * (setTab('programs'), setTab('submissions'), …) keeps working.
+ */
+type DashSection = 'dashboard' | 'campaigns' | 'rewards' | 'profile' | 'leaderboard';
+
+function sectionForTab(t: CreatorTab): DashSection | 'notifications' {
+  switch (t) {
+    case 'overview':
+      return 'dashboard';
+    case 'programs':
+    case 'applications':
+    case 'campaigns':
+    case 'submissions':
+      return 'campaigns';
+    case 'rewards':
+      return 'rewards';
+    case 'profile':
+    case 'verification':
+    case 'settings':
+      return 'profile';
+    case 'leaderboard':
+      return 'leaderboard';
+    case 'notifications':
+      return 'notifications';
+  }
+}
+
+const TAB_META: Record<CreatorTab, { title: string; subtitle: string }> = {
+  overview: {
+    title: 'Dashboard',
+    subtitle: 'Your wallet, X stats & campaign overview.',
+  },
+  verification: {
+    title: 'Verification',
+    subtitle: 'Your creator verification application.',
+  },
+  profile: {
+    title: 'My Profile',
+    subtitle: 'Control your public creator card.',
+  },
+  programs: {
+    title: 'Explore Programs',
+    subtitle: 'Apply directly to open AkatsukiLabs campaigns.',
+  },
+  applications: {
+    title: 'My Applications',
+    subtitle: 'Track review status or withdraw pending applications.',
+  },
+  campaigns: {
+    title: 'My Campaigns',
+    subtitle: 'Campaigns where your participation has been approved.',
+  },
+  submissions: {
+    title: 'My Submissions',
+    subtitle: 'Submit published content links and track verification feedback.',
+  },
+  rewards: {
+    title: 'Rewards',
+    subtitle: 'Reward allocations, payout statuses & withdrawal requests.',
+  },
+  leaderboard: {
+    title: 'Leaderboard',
+    subtitle: 'Where you stand among verified creators.',
+  },
+  notifications: {
+    title: 'Notifications',
+    subtitle: 'Updates on verification, campaigns, submissions & rewards.',
+  },
+  settings: {
+    title: 'Settings',
+    subtitle: 'Account identity, email verification & session.',
+  },
+};
+
+const SECTION_MENUS: {
+  id: DashSection;
+  label: string;
+  icon: React.ComponentType<any>;
+  defaultTab: CreatorTab;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, defaultTab: 'overview' },
+  { id: 'campaigns', label: 'Campaigns', icon: Briefcase, defaultTab: 'programs' },
+  { id: 'rewards', label: 'Rewards', icon: Award, defaultTab: 'rewards' },
+  { id: 'profile', label: 'Profile', icon: UserCheck, defaultTab: 'profile' },
+  { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, defaultTab: 'leaderboard' },
+];
+
+const CAMPAIGN_SUB_TABS: { id: CreatorTab; label: string }[] = [
+  { id: 'programs', label: 'Explore Programs' },
+  { id: 'applications', label: 'My Applications' },
+  { id: 'campaigns', label: 'My Campaigns' },
+  { id: 'submissions', label: 'My Submissions' },
+];
+
+const PROFILE_SUB_TABS: { id: CreatorTab; label: string }[] = [
+  { id: 'profile', label: 'My Profile' },
+  { id: 'verification', label: 'Verification' },
+  { id: 'settings', label: 'Settings' },
+];
+
+/** Shorten a wallet address for display: 0x1234…abcd. */
+function truncateWallet(addr: string): string {
+  const a = (addr || '').trim();
+  return a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
+}
 
 interface CreatorDashboardProps {
   onNavigate: (route: AppRoute) => void;
@@ -171,6 +294,7 @@ export function CreatorDashboard({
     youtubeUrl: '',
     portfolioUrl: '',
     specialty: '',
+    walletAddress: '',
     isPublic: true,
   });
   const [profBusy, setProfBusy] = useState(false);
@@ -191,6 +315,19 @@ export function CreatorDashboard({
   const [withdrawTarget, setWithdrawTarget] = useState<CampaignApplication | null>(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
 
+  // Today's X stats (24h, from creator-stats.json) + payout requests.
+  const [tracked, setTracked] = useState<Record<string, CreatorTrackedStats>>({});
+  const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+
+  // Receive / Send (withdraw) modals.
+  const [receiveOpen, setReceiveOpen] = useState(false);
+  const [receiveInput, setReceiveInput] = useState('');
+  const [receiveBusy, setReceiveBusy] = useState(false);
+  const [copiedWallet, setCopiedWallet] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sendAmount, setSendAmount] = useState('');
+  const [sendBusy, setSendBusy] = useState(false);
+
   const loadDashboardData = async () => {
     // X users (Privy) have no real email, so emailVerified is false for
     // them — but the X OAuth IS their verification, so their dashboard
@@ -204,13 +341,14 @@ export function CreatorDashboard({
     }
     setLoadingData(true);
     try {
-      const [apps, subs, rews, mets, camps, leaders] = await Promise.all([
+      const [apps, subs, rews, mets, camps, leaders, pays] = await Promise.all([
         fetchCreatorCampaignApplications(firebaseUser.uid),
         fetchCreatorSubmissions(firebaseUser.uid),
         fetchCreatorRewards(firebaseUser.uid),
         fetchCreatorMetrics(firebaseUser.uid),
         fetchPublicCampaigns({ statusFilter: 'active', pageSize: 20 }),
         fetchPublicProfiles({ pageSize: 25, sortBy: 'creatorScore' }),
+        fetchCreatorPayoutRequests(firebaseUser.uid),
       ]);
       setApplications(apps);
       setSubmissions(subs);
@@ -218,6 +356,7 @@ export function CreatorDashboard({
       setMetrics(mets);
       setActiveCampaigns(camps.items);
       setLeaderboard(leaders.items);
+      setPayouts(pays);
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -232,6 +371,22 @@ export function CreatorDashboard({
   useEffect(() => {
     void loadDashboardData();
   }, [firebaseUser?.uid, firebaseUser?.emailVerified]);
+
+  // Today's X stats come from the daily creator-stats sync (24h window).
+  // Loads once; a creator missing from the file simply shows "—".
+  useEffect(() => {
+    let mounted = true;
+    getCreatorTrackedMap()
+      .then((m) => {
+        if (mounted) setTracked(m);
+      })
+      .catch(() => {
+        // Missing file = no tracked numbers; the cards show "—".
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (creatorApplication) {
@@ -277,6 +432,7 @@ export function CreatorDashboard({
         youtubeUrl: creatorProfile.youtubeUrl || '',
         portfolioUrl: creatorProfile.portfolioUrl || '',
         specialty: creatorProfile.specialty || '',
+        walletAddress: creatorProfile.walletAddress || '',
         isPublic: creatorProfile.isPublic,
       });
     }
@@ -438,6 +594,18 @@ export function CreatorDashboard({
   const pendingRewards = rewards
     .filter((r) => r.status === 'pending' || r.status === 'approved')
     .reduce((acc, r) => acc + r.amount, 0);
+
+  // Total earned = paid + pending/approved. The balance hero shows this.
+  const totalBalance = paidRewards + pendingRewards;
+
+  // Today's X numbers for this creator (24h window, real tracked data
+  // from the daily sync). Missing = null, shown as "—", never invented.
+  const myTracked = creatorProfile
+    ? tracked[(creatorProfile.username || '').toLowerCase()]
+    : undefined;
+
+  const walletAddress = creatorProfile?.walletAddress || '';
+  const currentSection = sectionForTab(tab);
 
   const myRankIndex = leaderboard.findIndex((p) => p.uid === firebaseUser.uid);
   const myRank = myRankIndex >= 0 ? `#${myRankIndex + 1}` : 'Unranked';
@@ -629,31 +797,123 @@ export function CreatorDashboard({
     }
   };
 
-  const navItems: { id: CreatorTab; label: string; icon: React.ComponentType<any> }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'verification', label: 'Verification', icon: UserCheck },
-    { id: 'profile', label: 'My Profile', icon: CheckCircle2 },
-    { id: 'programs', label: 'Explore Programs', icon: Compass },
-    { id: 'applications', label: 'My Applications', icon: FileText },
-    { id: 'campaigns', label: 'My Campaigns', icon: Briefcase },
-    { id: 'submissions', label: 'My Submissions', icon: Send },
-    { id: 'rewards', label: 'Rewards', icon: Award },
-    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'settings', label: 'Settings', icon: Settings },
-  ];
+  // ---- Receive (USDC payout wallet) ----
+  const openReceive = () => {
+    setReceiveInput(walletAddress);
+    setCopiedWallet(false);
+    setReceiveOpen(true);
+  };
+
+  const handleSaveWallet = async () => {
+    const input = receiveInput.trim();
+    if (!input) {
+      showToast({ type: 'error', title: 'Enter your USDC wallet address' });
+      return;
+    }
+    const parsed = walletAddressSchema.safeParse(input);
+    if (!parsed.success) {
+      showToast({
+        type: 'error',
+        title: parsed.error.issues[0]?.message || 'Invalid wallet address',
+      });
+      return;
+    }
+    if (!creatorProfile) return;
+    setReceiveBusy(true);
+    try {
+      await updateOwnCreatorProfile(firebaseUser.uid, {
+        walletAddress: parsed.data || '',
+      });
+      await refreshUserRecords();
+      setProfForm((p) => ({ ...p, walletAddress: parsed.data || '' }));
+      showToast({ type: 'success', title: 'Payout wallet saved' });
+      setReceiveOpen(false);
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Could not save wallet', description: err?.message });
+    } finally {
+      setReceiveBusy(false);
+    }
+  };
+
+  const copyWallet = async () => {
+    if (!walletAddress) return;
+    try {
+      await navigator.clipboard.writeText(walletAddress);
+      setCopiedWallet(true);
+      showToast({ type: 'success', title: 'Wallet address copied' });
+      setTimeout(() => setCopiedWallet(false), 2000);
+    } catch {
+      showToast({ type: 'error', title: 'Could not copy address' });
+    }
+  };
+
+  // ---- Send / Withdraw (USDC payout request) ----
+  const openSend = () => {
+    setSendAmount('');
+    setSendOpen(true);
+  };
+
+  const handleSendSubmit = async () => {
+    if (!walletAddress) {
+      showToast({
+        type: 'error',
+        title: 'Add your payout wallet first',
+        description: 'Set your USDC wallet address in Receive before withdrawing.',
+      });
+      setSendOpen(false);
+      openReceive();
+      return;
+    }
+    const amount = Math.floor(Number(sendAmount));
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showToast({ type: 'error', title: 'Enter an amount greater than 0 USDC' });
+      return;
+    }
+    if (amount > pendingRewards) {
+      showToast({
+        type: 'error',
+        title: 'Amount exceeds available balance',
+        description: `Available to withdraw: ${pendingRewards.toLocaleString()} USDC.`,
+      });
+      return;
+    }
+    if (!creatorProfile) return;
+    setSendBusy(true);
+    try {
+      await createPayoutRequest({
+        creatorUid: firebaseUser.uid,
+        creatorName: creatorProfile.displayName,
+        amount,
+        walletAddress,
+      });
+      showToast({
+        type: 'success',
+        title: 'Withdrawal requested',
+        description: `${amount.toLocaleString()} USDC → ${truncateWallet(
+          walletAddress
+        )}. An admin will review and pay it out.`,
+      });
+      setSendAmount('');
+      setSendOpen(false);
+      await loadDashboardData();
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Withdrawal failed', description: err?.message });
+    } finally {
+      setSendBusy(false);
+    }
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Sidebar */}
-        <aside className="lg:w-64 shrink-0 space-y-6">
-          <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-3">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
+        {/* Sidebar — profile card + at most 5 menus */}
+        <aside className="lg:w-72 shrink-0 space-y-5 lg:sticky lg:top-6 self-start">
+          <div className="rounded-2xl bg-[#0D0D11] border border-white/[0.08] p-5 space-y-4">
             <div className="flex items-center gap-3">
               <ResilientImage
                 src={sidebarAvatar}
                 alt={firebaseUser.displayName || 'Creator'}
-                className="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0"
+                className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
                 fallbackTitle={(firebaseUser.displayName || 'C')[0]}
               />
               <div className="min-w-0">
@@ -667,7 +927,7 @@ export function CreatorDashboard({
                 </p>
               </div>
             </div>
-            <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs">
+            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
               <span className="text-zinc-500">Verification</span>
               <StatusLabel
                 status={
@@ -676,6 +936,27 @@ export function CreatorDashboard({
                   'unverified'
                 }
               />
+            </div>
+            <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+              <span className="text-zinc-500 shrink-0">USDC Wallet</span>
+              {walletAddress ? (
+                <button
+                  type="button"
+                  onClick={copyWallet}
+                  title={walletAddress}
+                  className="font-mono text-zinc-200 hover:text-amber-300 truncate"
+                >
+                  {truncateWallet(walletAddress)}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openReceive}
+                  className="text-amber-400 hover:text-amber-300 font-medium shrink-0"
+                >
+                  Add wallet
+                </button>
+              )}
             </div>
             {isAdmin && (
               <Button
@@ -689,38 +970,136 @@ export function CreatorDashboard({
             )}
           </div>
 
-          <nav aria-label="Creator dashboard navigation" className="space-y-1">
-            {navItems.map((item) => {
+          <nav aria-label="Creator dashboard navigation" className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+            {SECTION_MENUS.map((item) => {
               const Icon = item.icon;
-              const active = tab === item.id;
+              const active = currentSection === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  onClick={() => setTab(item.defaultTab)}
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-amber-400/15 text-amber-300 border border-amber-400/35'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
+                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] border border-transparent'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon className="w-4 h-4 shrink-0" />
                     <span>{item.label}</span>
                   </span>
-                  {item.id === 'notifications' && unreadCount > 0 && (
+                  {item.id === 'campaigns' && pendingApplications.length > 0 && (
                     <span className="font-mono text-xs text-amber-400 tabular-nums">
-                      {unreadCount}
+                      {pendingApplications.length}
                     </span>
                   )}
                 </button>
               );
             })}
           </nav>
+
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="hidden lg:flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] transition-colors w-full"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Sign Out</span>
+          </button>
         </aside>
 
         {/* Main Viewport */}
-        <main className="flex-1 min-w-0 space-y-6">
+        <div className="flex-1 min-w-0 space-y-5">
+          {/* Slim top bar — page title, notification bell, creator identity */}
+          <header className="rounded-2xl bg-[#0D0D11] border border-white/[0.08] px-5 py-4 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-white truncate">
+                {TAB_META[tab].title}
+              </h1>
+              <p className="text-xs sm:text-sm text-zinc-400 truncate">
+                {TAB_META[tab].subtitle}
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTab('notifications')}
+                aria-label="Notifications"
+                className={`relative w-10 h-10 rounded-xl border flex items-center justify-center transition-colors ${
+                  tab === 'notifications'
+                    ? 'bg-amber-400/15 text-amber-300 border-amber-400/35'
+                    : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Bell className="w-4.5 h-4.5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-amber-400 text-zinc-900 text-[11px] font-bold flex items-center justify-center tabular-nums">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-white/[0.08]">
+                <ResilientImage
+                  src={sidebarAvatar}
+                  alt={creatorProfile?.displayName || 'Creator'}
+                  className="w-9 h-9 rounded-full object-cover border border-white/10 shrink-0"
+                  fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-white truncate max-w-[140px]">
+                    {creatorProfile?.displayName || firebaseUser.displayName || 'Creator'}
+                  </p>
+                  <p className="text-xs text-zinc-400 truncate max-w-[140px]">
+                    {creatorProfile ? `@${creatorProfile.username}` : 'Creator'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Sub-tabs inside the Campaigns / Profile sections */}
+          {currentSection === 'campaigns' && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Campaigns">
+              {CAMPAIGN_SUB_TABS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === s.id}
+                  onClick={() => setTab(s.id)}
+                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors border ${
+                    tab === s.id
+                      ? 'bg-amber-400 text-zinc-900 border-amber-400'
+                      : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {currentSection === 'profile' && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Profile">
+              {PROFILE_SUB_TABS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === s.id}
+                  onClick={() => setTab(s.id)}
+                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors border ${
+                    tab === s.id
+                      ? 'bg-amber-400 text-zinc-900 border-amber-400'
+                      : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Verification Banner if not approved */}
           {!isApprovedCreator && tab !== 'verification' && (
             <div className="rounded-xl bg-[#111115] border border-amber-400/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -745,75 +1124,155 @@ export function CreatorDashboard({
             </div>
           )}
 
+          <main className="space-y-6">
+
           {tab === 'overview' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  Creator Overview
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Your verified campaign execution, reach metrics, and reward ledger.
-                </p>
-              </div>
-
               {loadingData ? (
                 <LoadingRows count={3} />
               ) : (
                 <>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Paid Rewards</p>
-                      <p className="font-mono text-2xl font-semibold text-emerald-400 mt-1.5 tabular-nums">
-                        {paidRewards.toLocaleString()} USDC
+                  {/* Total Balance — wallet-style hero, gold-accented.
+                      Total earned = paid + pending/approved rewards. */}
+                  <div className="relative overflow-hidden rounded-2xl border border-amber-400/30 bg-[#0D0D11] p-6 sm:p-8">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl"
+                    />
+                    <div className="relative">
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-amber-400 dark:text-white">
+                        <Wallet className="w-4 h-4" />
+                        <span>Total Balance</span>
+                      </div>
+                      <p className="mt-3 font-mono text-4xl sm:text-5xl font-bold text-white tabular-nums">
+                        {totalBalance.toLocaleString()}{' '}
+                        <span className="text-xl sm:text-2xl text-zinc-400">USDC</span>
                       </p>
-                      <p className="text-xs text-zinc-500 mt-1 font-mono tabular-nums">
-                        Pending/Approved: {pendingRewards.toLocaleString()} USDC
+                      <p className="mt-2 text-sm text-zinc-400">
+                        Paid:{' '}
+                        <span className="font-mono text-emerald-400 tabular-nums">
+                          {paidRewards.toLocaleString()} USDC
+                        </span>
+                        {' · '}
+                        Pending:{' '}
+                        <span className="font-mono text-amber-400 tabular-nums">
+                          {pendingRewards.toLocaleString()} USDC
+                        </span>
                       </p>
+                      <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                        <span className="shrink-0">Payout wallet</span>
+                        {walletAddress ? (
+                          <>
+                            <span
+                              className="font-mono text-zinc-200"
+                              title={walletAddress}
+                            >
+                              {truncateWallet(walletAddress)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void copyWallet()}
+                              className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-medium"
+                            >
+                              {copiedWallet ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" /> Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3.5 h-3.5" /> Copy
+                                </>
+                              )}
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={openReceive}
+                            className="text-amber-400 hover:text-amber-300 font-medium"
+                          >
+                            Add your USDC wallet →
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Campaigns</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {approvedApplications.length} active
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1 font-mono tabular-nums">
-                        {creatorProfile?.completedCampaigns ?? 0} completed ·{' '}
-                        {pendingApplications.length} pending apps
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Leaderboard Rank</p>
-                      <p className="font-mono text-2xl font-semibold text-amber-400 mt-1.5 tabular-nums">
-                        {myRank}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1 font-mono tabular-nums">
-                        Score: {(creatorProfile?.creatorScore ?? 0).toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Total Submissions</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {submissions.length}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1 font-mono tabular-nums">
-                        {submissions.filter((s) => s.status === 'approved').length}{' '}
-                        verified
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Verified Views</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {formatNumberCompact(creatorProfile?.verifiedViews ?? 0)}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1">Admin-audited</p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Verified Engagement</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {formatNumberCompact(creatorProfile?.verifiedEngagement ?? 0)}
-                      </p>
-                      <p className="text-xs text-zinc-500 mt-1">
-                        Likes + comments + shares
-                      </p>
+                  </div>
+
+                  {/* Quick actions */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <button
+                      type="button"
+                      onClick={openReceive}
+                      className="rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-900 px-3 py-3.5 flex flex-col items-center gap-1.5 transition-colors"
+                    >
+                      <ArrowDownToLine className="w-5 h-5" />
+                      <span className="text-sm font-semibold">Receive</span>
+                      <span className="text-[11px] opacity-70">USDC wallet</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openSend}
+                      className="rounded-xl bg-[#0D0D11] hover:bg-[#16161C] border border-white/[0.08] text-white px-3 py-3.5 flex flex-col items-center gap-1.5 transition-colors"
+                    >
+                      <ArrowUpRight className="w-5 h-5 text-amber-400" />
+                      <span className="text-sm font-semibold">Send</span>
+                      <span className="text-[11px] text-zinc-400">Withdraw USDC</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('rewards')}
+                      className="rounded-xl bg-[#0D0D11] hover:bg-[#16161C] border border-white/[0.08] text-white px-3 py-3.5 flex flex-col items-center gap-1.5 transition-colors"
+                    >
+                      <Award className="w-5 h-5 text-amber-400" />
+                      <span className="text-sm font-semibold">Rewards</span>
+                      <span className="text-[11px] text-zinc-400">View ledger</span>
+                    </button>
+                  </div>
+
+                  {/* Today's X stats — real 24h tracked numbers (missing = "—") */}
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400 mb-3">
+                      Today on X
+                    </p>
+                    <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                      <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
+                        <div className="flex items-center gap-2 text-xs text-zinc-400">
+                          <Eye className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>Today&apos;s Views</span>
+                        </div>
+                        <p className="font-mono text-xl sm:text-2xl font-semibold text-white mt-2 tabular-nums">
+                          {myTracked?.views24h == null
+                            ? '—'
+                            : formatNumberCompact(myTracked.views24h)}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 mt-1">Last 24 hours</p>
+                      </div>
+                      <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
+                        <div className="flex items-center gap-2 text-xs text-zinc-400">
+                          <Heart className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>Today&apos;s Engagement</span>
+                        </div>
+                        <p className="font-mono text-xl sm:text-2xl font-semibold text-white mt-2 tabular-nums">
+                          {myTracked?.engagement24h == null
+                            ? '—'
+                            : formatNumberCompact(myTracked.engagement24h)}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 mt-1">
+                          Likes + replies + reposts, 24h
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5">
+                        <div className="flex items-center gap-2 text-xs text-zinc-400">
+                          <Users className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>Followers</span>
+                        </div>
+                        <p className="font-mono text-xl sm:text-2xl font-semibold text-white mt-2 tabular-nums">
+                          {myTracked?.followers == null
+                            ? '—'
+                            : myTracked.followers.toLocaleString()}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 mt-1">Current on X</p>
+                      </div>
                     </div>
                   </div>
 
@@ -862,6 +1321,53 @@ export function CreatorDashboard({
                       </div>
                     )}
                   </div>
+
+                  {/* Compact strip — the other overview facts, de-cluttered */}
+                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] px-5 py-4 grid grid-cols-2 sm:grid-cols-5 gap-4">
+                    <div>
+                      <p className="text-[11px] text-zinc-500">Active Campaigns</p>
+                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
+                        {approvedApplications.length}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 tabular-nums">
+                        {creatorProfile?.completedCampaigns ?? 0} completed ·{' '}
+                        {pendingApplications.length} pending
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-zinc-500">Leaderboard Rank</p>
+                      <p className="font-mono text-lg font-semibold text-amber-400 tabular-nums mt-0.5">
+                        {myRank}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 tabular-nums">
+                        Score: {(creatorProfile?.creatorScore ?? 0).toLocaleString()}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-zinc-500">Submissions</p>
+                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
+                        {submissions.length}
+                      </p>
+                      <p className="text-[11px] text-zinc-500 tabular-nums">
+                        {submissions.filter((s) => s.status === 'approved').length}{' '}
+                        verified
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-zinc-500">Verified Views</p>
+                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
+                        {formatNumberCompact(creatorProfile?.verifiedViews ?? 0)}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">Admin-audited</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-zinc-500">Verified Engagement</p>
+                      <p className="font-mono text-lg font-semibold text-white tabular-nums mt-0.5">
+                        {formatNumberCompact(creatorProfile?.verifiedEngagement ?? 0)}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">Likes + comments + shares</p>
+                    </div>
+                  </div>
                 </>
               )}
             </div>
@@ -869,20 +1375,11 @@ export function CreatorDashboard({
 
           {tab === 'verification' && (
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h1 className="font-display text-2xl font-bold text-white">
-                    Creator Verification Application
-                  </h1>
-                  <p className="text-sm text-zinc-400 mt-1">
-                    Required once to unlock campaign applications and public creator
-                    directory listing.
-                  </p>
-                </div>
-                {creatorApplication && (
+              {creatorApplication && (
+                <div className="flex items-center justify-end">
                   <StatusLabel status={creatorApplication.status} />
-                )}
-              </div>
+                </div>
+              )}
 
               {creatorApplication?.adminFeedback && (
                 <div className="rounded-xl bg-[#111115] border border-amber-500/30 p-4 text-sm text-amber-200">
@@ -1178,15 +1675,6 @@ export function CreatorDashboard({
 
           {tab === 'profile' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  Public Creator Profile
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Control your public creator card. Scores and verified counts are
-                  admin-controlled.
-                </p>
-              </div>
               {!creatorProfile ? (
                 <EmptyState
                   title="Profile Not Active Yet"
@@ -1262,6 +1750,23 @@ export function CreatorDashboard({
                     </FormField>
                   </div>
 
+                  <FormField
+                    label="USDC Payout Wallet Address"
+                    hint="Where your USDC rewards are sent. Also set from the Receive button on your Dashboard."
+                  >
+                    <input
+                      type="text"
+                      value={profForm.walletAddress}
+                      onChange={(e) =>
+                        setProfForm({ ...profForm, walletAddress: e.target.value })
+                      }
+                      placeholder="0x… or Solana address"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className={inputBaseClass}
+                    />
+                  </FormField>
+
                   <FormField label="Bio" required>
                     <textarea
                       rows={3}
@@ -1308,15 +1813,7 @@ export function CreatorDashboard({
 
           {tab === 'programs' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h1 className="font-display text-2xl font-bold text-white">
-                    Active Creator Programs
-                  </h1>
-                  <p className="text-sm text-zinc-400 mt-1">
-                    Apply directly to open AkatsukiLabs campaigns.
-                  </p>
-                </div>
+              <div className="flex justify-end">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -1414,14 +1911,6 @@ export function CreatorDashboard({
 
           {tab === 'applications' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  My Campaign Applications
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Track review status or withdraw pending applications.
-                </p>
-              </div>
               {applications.length === 0 ? (
                 <EmptyState
                   title="No Applications Yet"
@@ -1490,14 +1979,6 @@ export function CreatorDashboard({
 
           {tab === 'campaigns' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  My Active Campaigns
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Campaigns where your participation has been approved.
-                </p>
-              </div>
               {approvedApplications.length === 0 ? (
                 <EmptyState
                   title="No Approved Campaigns Yet"
@@ -1539,16 +2020,6 @@ export function CreatorDashboard({
 
           {tab === 'submissions' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  My Submissions
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Submit published content links for approved campaigns and track
-                  verification feedback.
-                </p>
-              </div>
-
               {approvedApplications.length > 0 && (
                 <form
                   onSubmit={handleSubmissionSave}
@@ -1755,15 +2226,6 @@ export function CreatorDashboard({
 
           {tab === 'rewards' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  Rewards Ledger
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Reward allocations and payout statuses administered manually by
-                  AkatsukiLabs.
-                </p>
-              </div>
               {rewards.length === 0 ? (
                 <EmptyState
                   title="No Rewards Recorded"
@@ -1801,21 +2263,70 @@ export function CreatorDashboard({
                   </table>
                 </div>
               )}
+
+              {/* Withdrawal (payout) requests — created from Send */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-display text-base font-semibold text-white">
+                    Withdrawal Requests
+                  </h2>
+                  <Button
+                    size="sm"
+                    onClick={openSend}
+                    disabled={pendingRewards <= 0}
+                  >
+                    Request Withdrawal
+                  </Button>
+                </div>
+                {payouts.length === 0 ? (
+                  <p className="text-sm text-zinc-500">
+                    No withdrawal requests yet. Use Send on your Dashboard to withdraw
+                    available rewards to your USDC wallet.
+                  </p>
+                ) : (
+                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
+                          <th className="py-3 px-4 font-medium">Amount</th>
+                          <th className="py-3 px-4 font-medium">Wallet</th>
+                          <th className="py-3 px-4 font-medium">Status</th>
+                          <th className="py-3 px-4 font-medium">Reference</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06] text-sm">
+                        {payouts.map((p) => (
+                          <tr key={p.payoutId}>
+                            <td className="py-3.5 px-4 font-mono font-semibold text-white tabular-nums">
+                              {p.amount.toLocaleString()} {p.currency}
+                            </td>
+                            <td
+                              className="py-3.5 px-4 font-mono text-xs text-zinc-300"
+                              title={p.walletAddress}
+                            >
+                              {truncateWallet(p.walletAddress)}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <StatusLabel status={p.status} />
+                            </td>
+                            <td className="py-3.5 px-4 text-xs text-zinc-400">
+                              {p.txReference || p.adminFeedback || '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {tab === 'leaderboard' && (
             <div className="space-y-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h1 className="font-display text-2xl font-bold text-white">
-                    Leaderboard Standing
-                  </h1>
-                  <p className="text-sm text-zinc-400 mt-1">
-                    Current rank: <span className="font-mono text-white">{myRank}</span>
-                  </p>
-                </div>
-              </div>
+              <p className="text-sm text-zinc-400">
+                Current rank: <span className="font-mono text-white">{myRank}</span>
+              </p>
               <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1855,14 +2366,6 @@ export function CreatorDashboard({
 
           {tab === 'notifications' && (
             <div className="space-y-5">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  Notifications
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Updates on verification, campaign decisions, submissions, and rewards.
-                </p>
-              </div>
               {notifications.length === 0 ? (
                 <EmptyState
                   title="All Caught Up"
@@ -1901,15 +2404,6 @@ export function CreatorDashboard({
 
           {tab === 'settings' && (
             <div className="space-y-6">
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  Account Settings
-                </h1>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Account identity, email verification status, and session management.
-                </p>
-              </div>
-
               <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4 text-sm">
                 <div className="flex justify-between border-b border-white/[0.06] pb-3">
                   <span className="text-zinc-400">Account Email</span>
@@ -1935,6 +2429,7 @@ export function CreatorDashboard({
             </div>
           )}
         </main>
+        </div>
       </div>
 
       <ConfirmDialog
@@ -1947,6 +2442,174 @@ export function CreatorDashboard({
         onConfirm={handleWithdrawConfirm}
         onCancel={() => setWithdrawTarget(null)}
       />
+
+      {/* Receive USDC — payout wallet address + copy */}
+      {receiveOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Receive USDC"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-[#0D0D11] border border-amber-400/25 p-6 space-y-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-white">
+                  Receive USDC
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Your USDC payout wallet address. Rewards are paid to this wallet.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiveOpen(false)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {walletAddress ? (
+              <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-2">
+                <p className="text-xs text-zinc-400">Payout wallet address</p>
+                <p className="font-mono text-sm text-white break-all">{walletAddress}</p>
+                <button
+                  type="button"
+                  onClick={() => void copyWallet()}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-400 hover:text-amber-300"
+                >
+                  {copiedWallet ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" /> Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" /> Copy address
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">
+                No payout wallet saved yet. Add the USDC wallet address where your
+                rewards should be sent.
+              </p>
+            )}
+
+            <FormField
+              label={walletAddress ? 'Change payout wallet address' : 'USDC payout wallet address'}
+              hint="EVM (0x…) or Solana address. Letters and numbers only."
+            >
+              <input
+                type="text"
+                value={receiveInput}
+                onChange={(e) => setReceiveInput(e.target.value)}
+                placeholder="0x…"
+                autoComplete="off"
+                spellCheck={false}
+                className={inputBaseClass}
+              />
+            </FormField>
+
+            <div className="flex items-center justify-end gap-3 pt-1">
+              <Button variant="secondary" onClick={() => setReceiveOpen(false)}>
+                Close
+              </Button>
+              <Button onClick={() => void handleSaveWallet()} disabled={receiveBusy}>
+                {receiveBusy ? 'Saving…' : 'Save wallet address'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Send / Withdraw USDC — payout request */}
+      {sendOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Send USDC"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-[#0D0D11] border border-amber-400/25 p-6 space-y-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-white">
+                  Send / Withdraw USDC
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Request a withdrawal of your available rewards. An admin reviews
+                  and pays it out.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSendOpen(false)}
+                aria-label="Close"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/[0.06] shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-1.5">
+              <p className="text-xs text-zinc-400">Available to withdraw</p>
+              <p className="font-mono text-2xl font-semibold text-white tabular-nums">
+                {pendingRewards.toLocaleString()} USDC
+              </p>
+              <p className="text-xs text-zinc-500">Pending + approved rewards</p>
+            </div>
+
+            <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 flex items-center justify-between gap-3 text-sm">
+              <span className="text-zinc-400">To wallet</span>
+              {walletAddress ? (
+                <span className="font-mono text-zinc-100 truncate" title={walletAddress}>
+                  {truncateWallet(walletAddress)}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSendOpen(false);
+                    openReceive();
+                  }}
+                  className="text-amber-400 hover:text-amber-300 font-medium"
+                >
+                  Add wallet address →
+                </button>
+              )}
+            </div>
+
+            <FormField label="Amount (USDC)" hint={`Maximum ${pendingRewards.toLocaleString()} USDC`}>
+              <input
+                type="number"
+                min={1}
+                max={pendingRewards}
+                step={1}
+                value={sendAmount}
+                onChange={(e) => setSendAmount(e.target.value)}
+                placeholder="0"
+                inputMode="numeric"
+                className={inputBaseClass}
+              />
+            </FormField>
+
+            <div className="flex items-center justify-end gap-3 pt-1">
+              <Button variant="secondary" onClick={() => setSendOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => void handleSendSubmit()}
+                disabled={sendBusy || pendingRewards <= 0}
+              >
+                {sendBusy ? 'Requesting…' : 'Request Withdrawal'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
