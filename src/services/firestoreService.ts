@@ -749,6 +749,19 @@ export async function adminReviewCreatorApplication(params: {
           updatedAt: serverTimestamp(),
         })
       );
+    } else {
+      // Rejected / revision requested: hide the profile from the public
+      // site until the creator is approved again. Only when a profile
+      // already exists — a creator rejected at first review has none yet,
+      // and batch.update would fail on a missing doc.
+      const profileSnap = await getDoc(profileRef);
+      if (profileSnap.exists()) {
+        batch.update(profileRef, {
+          verificationStatus: decision,
+          isPublic: false,
+          updatedAt: serverTimestamp(),
+        });
+      }
     }
 
     await batch.commit();
