@@ -27,6 +27,7 @@ const OUT_PATH = new URL("../public/creator-stats.json", import.meta.url).pathna
 const UA = { "User-Agent": "builders-creator-stats/1.0 (free public tracker)" };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const WEEK_MS = 7 * 24 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
 
 async function fetchJson(url, timeoutMs = 25000, headers = UA) {
   const ctrl = new AbortController();
@@ -228,8 +229,8 @@ async function fetchPosts(handle) {
   return { posts: null, source: null };
 }
 
-function totals7d(posts, nowMs) {
-  const inWindow = posts.filter((p) => nowMs - p.createdTimestamp * 1000 <= WEEK_MS);
+function totalsInWindow(posts, nowMs, windowMs) {
+  const inWindow = posts.filter((p) => nowMs - p.createdTimestamp * 1000 <= windowMs);
   const sum = (key) =>
     inWindow.reduce((a, p) => a + (typeof p[key] === "number" ? p[key] : 0), 0);
   const counted = (key) => inWindow.filter((p) => typeof p[key] === "number").length;
@@ -241,6 +242,15 @@ function totals7d(posts, nowMs) {
         ? sum("likes") + sum("replies") + sum("reposts")
         : null,
   };
+}
+
+// 7-day totals (spotlight + marquee) and 24-hour totals (dashboard "Today").
+function totals7d(posts, nowMs) {
+  return totalsInWindow(posts, nowMs, WEEK_MS);
+}
+
+function totals24h(posts, nowMs) {
+  return totalsInWindow(posts, nowMs, DAY_MS);
 }
 
 async function main() {
@@ -306,6 +316,8 @@ async function main() {
       followers: null,
       views7d: null,
       engagement7d: null,
+      views24h: null,
+      engagement24h: null,
       // The creator's current X avatar. The site shows this instead of
       // the Google photo stored on the profile — a creator's identity
       // here is their X account, so their X picture is the one that
@@ -334,14 +346,19 @@ async function main() {
       const t = totals7d(postsRes.posts, nowMs);
       entry.views7d = t.views;
       entry.engagement7d = t.engagement;
+      const t24 = totals24h(postsRes.posts, nowMs);
+      entry.views24h = t24.views;
+      entry.engagement24h = t24.engagement;
     } else if (prev) {
       entry.views7d = typeof prev.views7d === "number" ? prev.views7d : null;
       entry.engagement7d = typeof prev.engagement7d === "number" ? prev.engagement7d : null;
+      entry.views24h = typeof prev.views24h === "number" ? prev.views24h : null;
+      entry.engagement24h = typeof prev.engagement24h === "number" ? prev.engagement24h : null;
     }
 
     results.push(entry);
     console.log(
-      `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} avatar=${entry.avatarUrl ? "yes" : "no"} (${entry.source || "no source"})`
+      `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} views24h=${entry.views24h ?? "?"} engagement24h=${entry.engagement24h ?? "?"} avatar=${entry.avatarUrl ? "yes" : "no"} (${entry.source || "no source"})`
     );
     await sleep(4000); // space requests out; bursts trigger rate limits
   }
