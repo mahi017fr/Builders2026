@@ -8,6 +8,7 @@ import {
   Check,
   Copy,
   Eye,
+  EyeOff,
   Heart,
   LayoutDashboard,
   LogOut,
@@ -327,6 +328,8 @@ export function CreatorDashboard({
   const [sendOpen, setSendOpen] = useState(false);
   const [sendAmount, setSendAmount] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
+  // Mobile-only: hide the balance amount behind the eye toggle.
+  const [balanceHidden, setBalanceHidden] = useState(false);
 
   const loadDashboardData = async () => {
     // X users (Privy) have no real email, so emailVerified is false for
@@ -908,7 +911,10 @@ export function CreatorDashboard({
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
         {/* Sidebar — profile card + at most 5 menus */}
         <aside className="lg:w-72 shrink-0 space-y-5 lg:sticky lg:top-6 self-start">
-          <div className="rounded-2xl bg-[#0D0D11] border border-white/[0.08] p-5 space-y-4">
+          {/* Profile card is desktop-only. On mobile it was a redundant box
+              above the Dashboard header — Mahi asked for it removed (the
+              wallet + verification live in the Balance card / Profile tab). */}
+          <div className="hidden lg:block rounded-2xl bg-[#0D0D11] border border-white/[0.08] p-5 space-y-4">
             <div className="flex items-center gap-3">
               <ResilientImage
                 src={sidebarAvatar}
@@ -970,7 +976,9 @@ export function CreatorDashboard({
             )}
           </div>
 
-          <nav aria-label="Creator dashboard navigation" className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+          {/* Desktop-only sidebar nav. On mobile the nav lives in the
+              fixed bottom pill bar (see below) — never both at once. */}
+          <nav aria-label="Creator dashboard navigation" className="hidden lg:flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
             {SECTION_MENUS.map((item) => {
               const Icon = item.icon;
               const active = currentSection === item.id;
@@ -1009,8 +1017,8 @@ export function CreatorDashboard({
           </button>
         </aside>
 
-        {/* Main Viewport */}
-        <div className="flex-1 min-w-0 space-y-5">
+        {/* Main Viewport — pb-24 on mobile clears the fixed bottom nav */}
+        <div className="flex-1 min-w-0 space-y-5 pb-24 lg:pb-0">
           {/* Slim top bar — page title, notification bell, creator identity */}
           <header className="rounded-2xl bg-[#0D0D11] border border-white/[0.08] px-5 py-4 flex items-center justify-between gap-4">
             <div className="min-w-0">
@@ -1133,8 +1141,11 @@ export function CreatorDashboard({
               ) : (
                 <>
                   {/* Total Balance — wallet-style hero, gold-accented.
-                      Total earned = paid + pending/approved rewards. */}
-                  <div className="relative overflow-hidden rounded-2xl border border-amber-400/30 bg-[#0D0D11] p-6 sm:p-8">
+                      Total earned = paid + pending/approved rewards.
+                      On mobile it echoes the reference wallet card:
+                      rounded-3xl, eye toggle on the amount, and
+                      Receive / Send as pills inside the card. */}
+                  <div className="relative overflow-hidden rounded-3xl lg:rounded-2xl border border-amber-400/30 bg-[#0D0D11] p-6 sm:p-8">
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl"
@@ -1144,10 +1155,24 @@ export function CreatorDashboard({
                         <Wallet className="w-4 h-4" />
                         <span>Total Balance</span>
                       </div>
-                      <p className="mt-3 font-mono text-4xl sm:text-5xl font-bold text-white tabular-nums">
-                        {totalBalance.toLocaleString()}{' '}
-                        <span className="text-xl sm:text-2xl text-zinc-400">USDC</span>
-                      </p>
+                      <div className="mt-3 flex items-center gap-3">
+                        <p className="font-mono text-4xl sm:text-5xl font-bold text-white tabular-nums">
+                          {balanceHidden ? '••••••' : totalBalance.toLocaleString()}{' '}
+                          <span className="text-xl sm:text-2xl text-zinc-400">USDC</span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setBalanceHidden((v) => !v)}
+                          aria-label={balanceHidden ? 'Show balance' : 'Hide balance'}
+                          className="lg:hidden w-9 h-9 rounded-full border border-white/[0.08] bg-white/[0.03] flex items-center justify-center text-zinc-400 hover:text-white shrink-0"
+                        >
+                          {balanceHidden ? (
+                            <EyeOff className="w-4.5 h-4.5" />
+                          ) : (
+                            <Eye className="w-4.5 h-4.5" />
+                          )}
+                        </button>
+                      </div>
                       <p className="mt-2 text-sm text-zinc-400">
                         Paid:{' '}
                         <span className="font-mono text-emerald-400 tabular-nums">
@@ -1159,6 +1184,27 @@ export function CreatorDashboard({
                           {pendingRewards.toLocaleString()} USDC
                         </span>
                       </p>
+                      {/* Mobile-only Receive / Send pills — like the
+                          reference's Deposit / Withdraw pills. Desktop
+                          keeps the 3-button grid below the card. */}
+                      <div className="mt-5 flex gap-2.5 lg:hidden">
+                        <button
+                          type="button"
+                          onClick={openReceive}
+                          className="flex-1 rounded-full bg-amber-400 hover:bg-amber-300 text-zinc-900 px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-semibold transition-colors"
+                        >
+                          <ArrowDownToLine className="w-4 h-4" />
+                          Receive
+                        </button>
+                        <button
+                          type="button"
+                          onClick={openSend}
+                          className="flex-1 rounded-full border border-white/[0.14] bg-white/[0.03] hover:bg-white/[0.06] text-white px-4 py-2.5 flex items-center justify-center gap-2 text-sm font-semibold transition-colors"
+                        >
+                          <ArrowUpRight className="w-4 h-4 text-amber-400" />
+                          Send
+                        </button>
+                      </div>
                       <div className="mt-5 pt-4 border-t border-white/[0.06] flex flex-wrap items-center gap-2 text-xs text-zinc-400">
                         <span className="shrink-0">Payout wallet</span>
                         {walletAddress ? (
@@ -1198,8 +1244,10 @@ export function CreatorDashboard({
                     </div>
                   </div>
 
-                  {/* Quick actions */}
-                  <div className="grid grid-cols-3 gap-3">
+                  {/* Quick actions — desktop 3-button grid.
+                      On mobile it is replaced by the 4-button
+                      Quick Actions row below (reference-style). */}
+                  <div className="hidden lg:grid grid-cols-3 gap-3">
                     <button
                       type="button"
                       onClick={openReceive}
@@ -1227,6 +1275,57 @@ export function CreatorDashboard({
                       <span className="text-sm font-semibold">Rewards</span>
                       <span className="text-[11px] text-zinc-400">View ledger</span>
                     </button>
+                  </div>
+
+                  {/* Quick Actions — mobile only, reference-style row
+                      directly under the balance card. Same actions as
+                      the desktop grid, plus a Campaigns shortcut. */}
+                  <div className="lg:hidden">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400 mb-3">
+                      Quick Actions
+                    </p>
+                    <div className="grid grid-cols-4 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={openReceive}
+                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                      >
+                        <ArrowDownToLine className="w-5 h-5 text-amber-400" />
+                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
+                          Receive
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openSend}
+                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                      >
+                        <ArrowUpRight className="w-5 h-5 text-amber-400" />
+                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
+                          Send
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('rewards')}
+                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                      >
+                        <Award className="w-5 h-5 text-amber-400" />
+                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
+                          Rewards
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('programs')}
+                        className="rounded-2xl bg-[#111115] border border-white/[0.08] px-1 py-3.5 flex flex-col items-center gap-1.5 transition-colors active:bg-white/[0.06]"
+                      >
+                        <Briefcase className="w-5 h-5 text-amber-400" />
+                        <span className="text-[11px] font-semibold text-white leading-tight text-center">
+                          Campaigns
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Today's X stats — real 24h tracked numbers (missing = "—") */}
@@ -2431,6 +2530,54 @@ export function CreatorDashboard({
         </main>
         </div>
       </div>
+
+      {/* Mobile bottom navigation — floating pill bar, reference-style.
+          Fixed at the bottom, mobile only (lg:hidden); desktop keeps
+          the sidebar. The ACTIVE menu gets a gold pill with its label
+          (like the reference's dark "Home" pill); the others are icons.
+          Tapping a menu switches to that section's default tab, exactly
+          like the desktop sidebar. z-40 sits below the modals (z-50). */}
+      <nav
+        aria-label="Creator dashboard navigation"
+        className="lg:hidden fixed bottom-3 inset-x-3 z-40"
+      >
+        <div className="mx-auto max-w-md rounded-full bg-[#0D0D11] border border-white/[0.08] shadow-2xl px-2 py-1.5 flex items-center justify-between">
+          {SECTION_MENUS.map((item) => {
+            const Icon = item.icon;
+            const active = currentSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.defaultTab)}
+                aria-label={item.label}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex items-center gap-2 rounded-full transition-colors ${
+                  active
+                    ? 'bg-amber-400 text-zinc-900 px-4 py-2.5'
+                    : 'text-zinc-400 hover:text-zinc-100 px-3 py-2.5'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                {active && (
+                  <span className="text-xs font-semibold whitespace-nowrap">
+                    {item.label}
+                  </span>
+                )}
+                {item.id === 'campaigns' && pendingApplications.length > 0 && (
+                  <span
+                    className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
+                      active ? 'bg-zinc-900 text-amber-400' : 'bg-amber-400 text-zinc-900'
+                    }`}
+                  >
+                    {pendingApplications.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <ConfirmDialog
         open={Boolean(withdrawTarget)}
