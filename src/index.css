@@ -1035,9 +1035,9 @@ html.light .cd-dock-shadow {
   box-shadow: 0 18px 40px rgba(90, 74, 20, 0.18);
 }
 
-/* Gauge glow (dark only — the specimen removes it in light mode). */
+/* Gauge glow — white in dark mode (the arc is white there), none in light. */
 .cd-gauge-glow {
-  filter: drop-shadow(0 0 7px rgba(245, 184, 46, 0.55));
+  filter: drop-shadow(0 0 7px rgba(255, 255, 255, 0.55));
 }
 html.light .cd-gauge-glow {
   filter: none;

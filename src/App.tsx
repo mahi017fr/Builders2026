@@ -171,12 +171,16 @@ function BuildersAppShell() {
   };
 
   const isFullscreenJoin = route === 'join';
+  // Dashboard has its own chrome (pill dock + home cloud) and no site
+  // navbar — the top bar is hidden ONLY on the dashboard; every other
+  // page keeps it.
+  const isDashboard = route === 'dashboard';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#050507] text-zinc-100">
       {!booted && <FullPageLoader leaving={leaving} />}
 
-      {!isFullscreenJoin && (
+      {!isFullscreenJoin && !isDashboard && (
         <Navbar
           currentRoute={route}
           onNavigate={navigateTo}

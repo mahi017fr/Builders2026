@@ -232,13 +232,6 @@ function toDate(v: any): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "Dec 2026" — the Creator ID card's Member since value. */
-function formatMonthYear(v: any): string {
-  const d = toDate(v);
-  if (!d) return '—';
-  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-}
-
 /** "Dec 5 2026" — reward / payout row dates. */
 function formatRewardDate(v: any): string {
   const d = toDate(v);
@@ -326,10 +319,11 @@ function Sparkline({
       <polyline
         points={coords}
         fill="none"
-        stroke="#F5B82E"
+        stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        className="text-[#F5B82E] dark:text-white"
       />
     </svg>
   );
@@ -351,8 +345,7 @@ function ProgressGauge({ pct }: { pct: number }) {
       viewBox="0 0 200 118"
       role="img"
       aria-label={`Campaign progress ${Math.round(clamped)} percent`}
-      className="w-full max-w-[230px] mx-auto"
-      style={{ filter: 'drop-shadow(0 0 7px rgba(245,184,46,0.55))' }}
+      className="w-full max-w-[230px] mx-auto cd-gauge-glow"
     >
       <path
         d="M20 104 A 82 82 0 0 1 180 104"
@@ -364,21 +357,23 @@ function ProgressGauge({ pct }: { pct: number }) {
       <path
         d="M20 104 A 82 82 0 0 1 180 104"
         fill="none"
-        stroke="#F5B82E"
+        stroke="currentColor"
         strokeWidth="7"
         strokeLinecap="round"
         strokeDasharray={dasharray}
         strokeDashoffset={offset}
         style={{ transition: 'stroke-dashoffset 1s ease' }}
+        className="text-[#F5B82E] dark:text-white"
       />
       <text
         x="100"
         y="86"
         textAnchor="middle"
-        fill="#F5B82E"
+        fill="currentColor"
         fontSize="25"
         fontWeight="700"
         fontFamily="'JetBrains Mono', monospace"
+        className="text-[#F5B82E] dark:text-white"
       >
         {Math.round(clamped)}%
       </text>
@@ -781,8 +776,8 @@ export function CreatorDashboard({
             </div>
 
             {creatorApplication?.adminFeedback && (
-              <div className="rounded-xl bg-[#14141A] border border-amber-400/30 p-4 text-sm text-amber-200">
-                <p className="font-medium text-amber-300">Reviewer Feedback</p>
+              <div className="rounded-xl bg-[#14141A] border border-amber-400/30 dark:border-white/30 p-4 text-sm text-amber-200 dark:text-white">
+                <p className="font-medium text-amber-300 dark:text-white">Reviewer Feedback</p>
                 <p className="mt-1 text-xs leading-relaxed">
                   {creatorApplication.adminFeedback}
                 </p>
@@ -830,11 +825,6 @@ export function CreatorDashboard({
     }));
 
   // ---- New-design derived values (all real data, missing → "—") ----
-  // Member since: the account's real join date (application date as fallback).
-  const memberSince = formatMonthYear(
-    userAccount?.createdAt ?? creatorApplication?.createdAt ?? null
-  );
-
   // X is connected when the creator has an X identity: a profile
   // username/xUrl, or a Privy X sign-in. Otherwise the stats grid is
   // replaced by the Connect X panel.
@@ -1235,8 +1225,27 @@ export function CreatorDashboard({
               52×52 icon buttons, active = gold fill / dark ink. */}
           <nav
             aria-label="Creator dashboard navigation"
-            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-[98px] self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0"
+            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-8 self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0"
           >
+            {/* Home — gold Akatsuki cloud. The site navbar is hidden on
+                the dashboard, so this is the way back to the public site. */}
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              aria-label="Go to home page"
+              className="group relative w-[52px] h-[52px] rounded-full flex items-center justify-center shrink-0"
+            >
+              <img
+                src="/src/assets/images/akatsuki-cloud.webp"
+                alt=""
+                aria-hidden="true"
+                className="w-[34px] h-[22px] object-contain"
+              />
+              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
+                Home
+              </span>
+            </button>
+            <div aria-hidden="true" className="w-[26px] h-px bg-[#262626] my-1" />
             {SECTION_MENUS.map((item) => {
               const Icon = item.icon;
               const active = currentSection === item.id;
@@ -1255,7 +1264,7 @@ export function CreatorDashboard({
                 >
                   <Icon className="w-[22px] h-[22px] shrink-0" />
                   {item.id === 'campaigns' && pendingApplications.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#F5B82E] dark:bg-white text-[#1a1200] text-[10px] font-bold flex items-center justify-center tabular-nums">
                       {pendingApplications.length}
                     </span>
                   )}
@@ -1270,7 +1279,7 @@ export function CreatorDashboard({
               type="button"
               onClick={() => setTab('profile')}
               aria-label="My Profile"
-              className="w-[52px] h-[52px] rounded-full border border-[#F5B82E] bg-[#F5B82E]/10 flex items-center justify-center overflow-hidden shrink-0"
+              className="w-[52px] h-[52px] rounded-full border border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 flex items-center justify-center overflow-hidden shrink-0"
             >
               {sidebarAvatar ? (
                 <ResilientImage
@@ -1280,7 +1289,7 @@ export function CreatorDashboard({
                   fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
                 />
               ) : (
-                <span className="font-display text-[15px] font-bold text-[#F5B82E]">
+                <span className="font-display text-[15px] font-bold text-[#F5B82E] dark:text-white">
                   {(creatorProfile?.displayName || firebaseUser.displayName || 'C')[0]}
                 </span>
               )}
@@ -1297,22 +1306,21 @@ export function CreatorDashboard({
               </span>
             </button>
           </nav>
-          {/* The old sidebar profile card is REMOVED — its content now
-              lives in the Creator ID card (title row, desktop) and the
-              mobile Profile screen. The admin console button moves
-              into the ID card. */}
+          {/* The old sidebar profile card is REMOVED (and so is the
+              Creator ID card that briefly replaced it). The admin
+              console button lives in the title row, next to the bell. */}
 
         {/* Main Viewport — pb-24 on mobile clears the fixed bottom nav */}
         <div className="flex-1 min-w-0 space-y-5 pb-24 lg:pb-0">
-          {/* Title row — DESKTOP ONLY (hidden on mobile). The mobile
-              overview starts with the phone header instead, and the ID
-              card must not reappear on the mobile Dashboard home. The
-              bell (only way into Notifications) sits top-right here on
-              desktop; on mobile it lives in the phone header (overview)
-              and in the compact mobile header below (other tabs). */}
-          <div className="hidden lg:grid gap-[26px] lg:grid-cols-[minmax(0,1fr)_auto] items-end">
+          {/* Title row — DESKTOP ONLY (hidden on mobile). Full width now
+              (the Creator ID card was removed). The mobile overview
+              starts with the phone header instead. The bell (only way
+              into Notifications) sits top-right here on desktop; on
+              mobile it lives in the phone header (overview) and in the
+              compact mobile header below (other tabs). */}
+          <div className="hidden lg:flex items-start justify-between gap-[26px]">
             <div className="min-w-0">
-              <p className="cd-label text-[#F5B82E]">
+              <p className="cd-label text-[#F5B82E] dark:text-white">
                 {tab === 'overview'
                   ? 'Creator Dashboard'
                   : currentSection === 'campaigns'
@@ -1344,125 +1352,39 @@ export function CreatorDashboard({
                 {TAB_META[tab].subtitle}
               </p>
               {creatorApplication?.status === 'pending' && tab === 'overview' && (
-                <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#F5B82E] bg-[#F5B82E]/10 px-3.5 py-2 font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-[#F5B82E]">
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 px-3.5 py-2 font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-[#F5B82E] dark:text-white">
                   <Clock className="w-3.5 h-3.5" />
                   Under 24h review
                 </span>
               )}
             </div>
-            <div className="flex flex-col items-stretch lg:items-end gap-3">
+            <div className="flex items-center gap-3 shrink-0 pt-1">
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onNavigate('admin')}
+                >
+                  Open Admin Console
+                </Button>
+              )}
               <button
                 type="button"
                 onClick={() => setTab('notifications')}
                 aria-label="Notifications"
-                className={`relative self-end w-10 h-10 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                className={`relative w-10 h-10 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                   tab === 'notifications'
-                    ? 'bg-[#F5B82E]/10 text-[#F5B82E] border-[#F5B82E]/40'
+                    ? 'bg-[#F5B82E]/10 dark:bg-white/10 text-[#F5B82E] dark:text-white border-[#F5B82E]/40 dark:border-white/40'
                     : 'bg-[#121212] text-[#a5a5a5] border-[#262626] hover:text-[#f4f4f4]'
                 }`}
               >
                 <Bell className="w-[18px] h-[18px]" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-[11px] font-bold flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-[#F5B82E] dark:bg-white text-[#1a1200] text-[11px] font-bold flex items-center justify-center tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </button>
-              {tab === 'overview' && (
-                <div className="relative w-full max-w-[480px] lg:w-[348px] overflow-hidden rounded-3xl bg-[#121212] border border-[#F5B82E] p-5">
-                  <img
-                    src="/src/assets/images/akatsuki-cloud.webp"
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-[26px] -bottom-[30px] w-[150px] h-[98px] object-contain opacity-10"
-                  />
-                  <div className="relative">
-                    <div className="flex items-start gap-3">
-                      <ResilientImage
-                        src={sidebarAvatar}
-                        alt={creatorProfile?.displayName || 'Creator'}
-                        className="w-[54px] h-[54px] rounded-full object-cover border-[1.5px] border-[#F5B82E] bg-[#F5B82E]/10 shrink-0"
-                        fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-[19px] font-bold leading-[1.15] text-[#f4f4f4] truncate">
-                          {creatorProfile?.displayName || firebaseUser.displayName || 'Creator'}
-                        </p>
-                        <p className="font-mono text-[12.5px] text-[#a5a5a5] truncate mt-[3px]">
-                          {creatorProfile ? `@${creatorProfile.username}` : firebaseUser.email}
-                        </p>
-                      </div>
-                      <span
-                        className={`rotate-6 shrink-0 rounded-lg border-[1.5px] px-2 py-1.5 font-mono text-[10px] font-bold tracking-[0.18em] uppercase ${
-                          creatorApplication?.status === 'pending'
-                            ? 'border-[#F5B82E] text-[#F5B82E]'
-                            : 'border-[#5fe08a] text-[#5fe08a]'
-                        }`}
-                      >
-                        {creatorApplication?.status === 'pending'
-                          ? 'In Review'
-                          : 'Verified Creator'}
-                      </span>
-                    </div>
-                    <div className="mt-4 space-y-[9px] text-[13.5px]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
-                          Verification
-                        </span>
-                        {creatorApplication?.status === 'pending' ? (
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#F5B82E]">
-                            <Clock className="w-3.5 h-3.5" />
-                            Under 24h review
-                          </span>
-                        ) : (
-                          <span className="font-semibold text-[#5fe08a]">Approved</span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
-                          USDC Wallet
-                        </span>
-                        {walletAddress ? (
-                          <button
-                            type="button"
-                            onClick={() => void copyWallet()}
-                            title={walletAddress}
-                            className="font-mono text-[12.5px] text-[#f4f4f4] hover:text-[#F5B82E] truncate"
-                          >
-                            {truncateWallet(walletAddress)}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={openReceive}
-                            className="text-[13.5px] font-semibold text-[#F5B82E] hover:opacity-80"
-                          >
-                            Add wallet
-                          </button>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
-                          Member since
-                        </span>
-                        <span className="font-mono text-[12.5px] text-[#f4f4f4]">
-                          {memberSince}
-                        </span>
-                      </div>
-                    </div>
-                    {isAdmin && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onNavigate('admin')}
-                        className="w-full mt-4"
-                      >
-                        Open Admin Console
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1479,17 +1401,33 @@ export function CreatorDashboard({
                   {TAB_META[tab].subtitle}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setTab('notifications')}
-                aria-label="Notifications"
-                className="relative w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#a5a5a5] shrink-0"
-              >
-                <Bell className="w-5 h-5" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-[10px] right-[11px] w-[7px] h-[7px] rounded-full bg-[#F5B82E]" />
-                )}
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                {/* Home — gold Akatsuki cloud (same as the phone header). */}
+                <button
+                  type="button"
+                  onClick={() => onNavigate('home')}
+                  aria-label="Go to home page"
+                  className="w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center shrink-0"
+                >
+                  <img
+                    src="/src/assets/images/akatsuki-cloud.webp"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-[26px] h-[17px] object-contain"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('notifications')}
+                  aria-label="Notifications"
+                  className="relative w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#a5a5a5] shrink-0"
+                >
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-[10px] right-[11px] w-[7px] h-[7px] rounded-full bg-[#F5B82E] dark:bg-white" />
+                  )}
+                </button>
+              </div>
             </div>
           )}
 
@@ -1537,7 +1475,7 @@ export function CreatorDashboard({
 
           {/* Verification Banner if not approved */}
           {!isApprovedCreator && tab !== 'verification' && (
-            <div className="rounded-xl bg-[#111115] border border-amber-400/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-xl bg-[#111115] border border-amber-400/35 dark:border-white/35 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-white">
                   {creatorApplication?.status === 'pending'
@@ -1566,10 +1504,26 @@ export function CreatorDashboard({
               {/* Mobile phone header — avatar, handle + verified, name,
                   QR button + bell. Desktop uses the title row above. */}
               <div className="lg:hidden flex items-center gap-3">
+                {/* Home — gold Akatsuki cloud. The site navbar is hidden
+                    on the dashboard, so this is the way back to the
+                    public site on mobile. */}
+                <button
+                  type="button"
+                  onClick={() => onNavigate('home')}
+                  aria-label="Go to home page"
+                  className="shrink-0"
+                >
+                  <img
+                    src="/src/assets/images/akatsuki-cloud.webp"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-[30px] h-[20px] object-contain"
+                  />
+                </button>
                 <ResilientImage
                   src={sidebarAvatar}
                   alt={creatorProfile?.displayName || 'Creator'}
-                  className="w-[46px] h-[46px] rounded-full object-cover border-[1.5px] border-[#F5B82E] bg-[#F5B82E]/10 shrink-0"
+                  className="w-[46px] h-[46px] rounded-full object-cover border-[1.5px] border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 shrink-0"
                   fallbackTitle={(creatorProfile?.displayName || 'C')[0]}
                 />
                 <div className="min-w-0 flex-1">
@@ -1588,7 +1542,7 @@ export function CreatorDashboard({
                   type="button"
                   onClick={openReceive}
                   aria-label="Show my QR code"
-                  className="w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#F5B82E] shrink-0"
+                  className="w-11 h-11 rounded-full border border-[#262626] bg-[#121212] flex items-center justify-center text-[#F5B82E] dark:text-white shrink-0"
                 >
                   <QrCode className="w-5 h-5" />
                 </button>
@@ -1600,7 +1554,7 @@ export function CreatorDashboard({
                 >
                   <Bell className="w-5 h-5" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-[10px] right-[11px] w-[7px] h-[7px] rounded-full bg-[#F5B82E]" />
+                    <span className="absolute top-[10px] right-[11px] w-[7px] h-[7px] rounded-full bg-[#F5B82E] dark:bg-white" />
                   )}
                 </button>
               </div>
@@ -1614,7 +1568,7 @@ export function CreatorDashboard({
                   {/* Mobile top row: USDC selector + week badge */}
                   <div className="lg:hidden flex items-center justify-between gap-2 mb-5">
                     <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13px] font-semibold text-[#f4f4f4] min-h-[40px]">
-                      <span className="w-[9px] h-[9px] rounded-full bg-[#F5B82E]" />
+                      <span className="w-[9px] h-[9px] rounded-full bg-[#F5B82E] dark:bg-white" />
                       USDC Wallet
                     </span>
                     {weekEarnings > 0 && (
@@ -1625,7 +1579,7 @@ export function CreatorDashboard({
                   </div>
                   <div className="grid gap-[30px] lg:grid-cols-[minmax(0,1fr)_auto]">
                     <div className="min-w-0">
-                      <p className="cd-label text-[#F5B82E]">Total Balance</p>
+                      <p className="cd-label text-[#F5B82E] dark:text-white">Total Balance</p>
                       <div className="mt-3 flex items-center gap-3.5">
                         <p className="font-doto font-extrabold leading-none text-[#F5B82E] tracking-[0.01em] text-[clamp(46px,6vw,64px)] tabular-nums">
                           {balanceHidden ? (
@@ -1667,7 +1621,7 @@ export function CreatorDashboard({
                           </span>
                         </span>
                         <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]">
-                          <span className="w-2 h-2 rounded-full bg-[#F5B82E]" />
+                          <span className="w-2 h-2 rounded-full bg-[#F5B82E] dark:bg-white" />
                           Pending
                           <span className="font-mono text-[13px] text-[#a5a5a5]">
                             {pendingRewards.toLocaleString(undefined, {
@@ -1686,13 +1640,13 @@ export function CreatorDashboard({
                           <button
                             type="button"
                             onClick={openReceive}
-                            className="text-[#F5B82E] font-semibold hover:opacity-80"
+                            className="text-[#F5B82E] dark:text-white font-semibold hover:opacity-80"
                           >
                             (Change)
                           </button>
                         </p>
                       ) : (
-                        <div className="mt-[18px] rounded-2xl border border-dashed border-[#F5B82E] bg-[#F5B82E]/10 px-4.5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div className="mt-[18px] rounded-2xl border border-dashed border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 px-4.5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
                           <p className="text-sm font-semibold text-[#f4f4f4] flex-1">
                             Add your USDC wallet to receive payouts.
                           </p>
@@ -1706,19 +1660,19 @@ export function CreatorDashboard({
                         </div>
                       )}
                     </div>
-                    {/* Desktop square actions — 148×148 */}
-                    <div className="hidden lg:flex gap-3.5 items-start">
+                    {/* Desktop actions — compact pills (normal button row). */}
+                    <div className="hidden lg:flex gap-3 items-center">
                       <button
                         type="button"
                         onClick={openReceive}
-                        className="w-[148px] h-[148px] rounded-3xl bg-[#F5B82E] text-[#1a1200] p-[18px] flex flex-col justify-between text-left hover:opacity-90 transition-opacity"
+                        className="rounded-full bg-[#F5B82E] text-[#1a1200] pl-5 pr-6 min-h-[56px] inline-flex items-center gap-2.5 hover:opacity-90 transition-opacity"
                       >
-                        <ArrowDownToLine className="w-[26px] h-[26px]" />
-                        <span>
-                          <span className="block font-display text-[19px] font-bold leading-tight">
+                        <ArrowDownToLine className="w-5 h-5 shrink-0" />
+                        <span className="text-left leading-tight">
+                          <span className="block font-display text-[15px] font-bold">
                             Receive
                           </span>
-                          <span className="block text-[12.5px] text-[#1a1200]/70 mt-0.5">
+                          <span className="block text-[11.5px] text-[#1a1200]/70">
                             Show address &amp; QR
                           </span>
                         </span>
@@ -1727,14 +1681,14 @@ export function CreatorDashboard({
                         type="button"
                         onClick={openSend}
                         disabled={pendingRewards <= 0 || !walletAddress}
-                        className="w-[148px] h-[148px] rounded-3xl bg-[#171717] border border-[#262626] text-[#f4f4f4] p-[18px] flex flex-col justify-between text-left hover:border-[#F5B82E] transition-colors disabled:opacity-40 disabled:hover:border-[#262626]"
+                        className="rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] pl-5 pr-6 min-h-[56px] inline-flex items-center gap-2.5 hover:border-[#F5B82E] transition-colors disabled:opacity-40 disabled:hover:border-[#262626]"
                       >
-                        <ArrowUpRight className="w-[26px] h-[26px] text-[#F5B82E]" />
-                        <span>
-                          <span className="block font-display text-[19px] font-bold leading-tight">
+                        <ArrowUpRight className="w-5 h-5 shrink-0 text-[#F5B82E]" />
+                        <span className="text-left leading-tight">
+                          <span className="block font-display text-[15px] font-bold">
                             Send
                           </span>
-                          <span className="block text-[12.5px] text-[#a5a5a5] mt-0.5">
+                          <span className="block text-[11.5px] text-[#a5a5a5]">
                             Withdraw USDC
                           </span>
                         </span>
@@ -1875,7 +1829,7 @@ export function CreatorDashboard({
                         className="px-[22px] font-mono text-[11.5px] font-medium tracking-[0.2em] uppercase text-[#a5a5a5] whitespace-nowrap"
                       >
                         {item.k}{' '}
-                        <b className="text-[#F5B82E] font-bold">{item.v}</b>
+                        <b className="text-[#F5B82E] dark:text-white font-bold">{item.v}</b>
                       </span>
                     ))}
                 </div>
@@ -1891,7 +1845,7 @@ export function CreatorDashboard({
                   <button
                     type="button"
                     onClick={() => setTab('rewards')}
-                    className="text-[13px] font-semibold text-[#F5B82E]"
+                    className="text-[13px] font-semibold text-[#F5B82E] dark:text-white"
                   >
                     More
                   </button>
@@ -1902,7 +1856,7 @@ export function CreatorDashboard({
                     onClick={() => setTab('programs')}
                     className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
                   >
-                    <UserPlus className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <UserPlus className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
                     <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Join</span>
                   </button>
                   <button
@@ -1910,7 +1864,7 @@ export function CreatorDashboard({
                     onClick={() => setTab('rewards')}
                     className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
                   >
-                    <Award className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <Award className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
                     <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Rewards</span>
                   </button>
                   <button
@@ -1918,7 +1872,7 @@ export function CreatorDashboard({
                     onClick={() => setTab('verification')}
                     className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
                   >
-                    <X className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <X className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
                     <span className="text-[11.5px] font-semibold text-[#f4f4f4]">Connect X</span>
                   </button>
                   <button
@@ -1926,7 +1880,7 @@ export function CreatorDashboard({
                     onClick={() => setTab('leaderboard')}
                     className="rounded-[20px] bg-[#121212] border border-[#262626] px-1.5 pt-[15px] pb-3 min-h-[84px] flex flex-col items-center gap-2"
                   >
-                    <Trophy className="w-[22px] h-[22px] text-[#F5B82E]" />
+                    <Trophy className="w-[22px] h-[22px] text-[#F5B82E] dark:text-white" />
                     <span className="text-[11.5px] font-semibold text-[#f4f4f4]">
                       Leaderboard
                     </span>
@@ -1940,7 +1894,7 @@ export function CreatorDashboard({
                   an invented number. Engagement is the real 7d count. */}
               <section aria-label="Today on X">
                 <div className="flex items-baseline justify-between gap-3 mb-4">
-                  <h2 className="cd-label !text-[11px] text-[#F5B82E]">Today on X</h2>
+                  <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Today on X</h2>
                   <span className="text-[13px] text-[#a5a5a5]">
                     Synced from your connected X account
                   </span>
@@ -2034,7 +1988,7 @@ export function CreatorDashboard({
                   className="rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[26px_28px]"
                 >
                   <div className="flex items-center justify-between mb-[18px]">
-                    <h2 className="cd-label !text-[11px] text-[#F5B82E]">Campaigns</h2>
+                    <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Campaigns</h2>
                     <span className="font-mono text-[11px] tracking-[0.14em] uppercase text-[#a5a5a5]">
                       {featuredCampaign ? '1 Live' : '0 Live'}
                     </span>
@@ -2042,7 +1996,7 @@ export function CreatorDashboard({
                   {featuredCampaign ? (
                     <>
                       <div className="flex items-start gap-3.5">
-                        <div className="w-12 h-12 rounded-[14px] border border-[#F5B82E] bg-[#F5B82E]/10 flex items-center justify-center shrink-0 overflow-hidden">
+                        <div className="w-12 h-12 rounded-[14px] border border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 flex items-center justify-center shrink-0 overflow-hidden">
                           <img
                             src="/src/assets/images/akatsuki-cloud.webp"
                             alt=""
@@ -2111,9 +2065,9 @@ export function CreatorDashboard({
                               <span
                                 className={`mx-auto w-[30px] h-[30px] rounded-full border-[1.5px] flex items-center justify-center font-mono text-[11px] font-bold ${
                                   trackerDone(step.n)
-                                    ? 'bg-[#F5B82E] border-[#F5B82E] text-[#1a1200]'
+                                    ? 'bg-[#F5B82E] dark:bg-white border-[#F5B82E] dark:border-white text-[#1a1200]'
                                     : trackerNow(step.n)
-                                    ? 'border-[#F5B82E] text-[#F5B82E]'
+                                    ? 'border-[#F5B82E] dark:border-white text-[#F5B82E] dark:text-white'
                                     : 'border-[#2b2b2b] text-[#a5a5a5]'
                                 }`}
                               >
@@ -2134,7 +2088,7 @@ export function CreatorDashboard({
                                 aria-hidden="true"
                                 className={`flex-1 h-[1.5px] mt-[15px] ${
                                   trackerDone(step.n + 1) || trackerNow(step.n + 1)
-                                    ? 'bg-[#F5B82E]'
+                                    ? 'bg-[#F5B82E] dark:bg-white'
                                     : 'bg-[#2b2b2b]'
                                 }`}
                               />
@@ -2149,7 +2103,7 @@ export function CreatorDashboard({
                             Applied — you&apos;re in
                           </span>
                         ) : featuredApp?.status === 'pending' ? (
-                          <span className="inline-flex items-center gap-2 rounded-full bg-[#F5B82E]/10 border border-[#F5B82E]/40 text-[#F5B82E] text-sm font-bold px-7 py-2.5 min-h-[44px]">
+                          <span className="inline-flex items-center gap-2 rounded-full bg-[#F5B82E]/10 dark:bg-white/10 border border-[#F5B82E]/40 dark:border-white/40 text-[#F5B82E] dark:text-white text-sm font-bold px-7 py-2.5 min-h-[44px]">
                             <Lock className="w-4 h-4" />
                             Locked — under review
                           </span>
@@ -2163,7 +2117,7 @@ export function CreatorDashboard({
                           </button>
                         )}
                         <span className="text-[13px] text-[#a5a5a5]">
-                          <b className="font-mono font-bold text-[#F5B82E]">
+                          <b className="font-mono font-bold text-[#F5B82E] dark:text-white">
                             {Math.max(
                               0,
                               featuredCampaign.maxSlots - featuredCampaign.filledSlots,
@@ -2207,7 +2161,7 @@ export function CreatorDashboard({
                   className="rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[26px_28px]"
                 >
                   <div className="flex items-center justify-between mb-[18px]">
-                    <h2 className="cd-label !text-[11px] text-[#F5B82E]">Recent rewards</h2>
+                    <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Recent rewards</h2>
                     <button
                       type="button"
                       onClick={() => setTab('rewards')}
@@ -2240,9 +2194,9 @@ export function CreatorDashboard({
                         >
                           <span className="w-[42px] h-[42px] rounded-xl border border-[#262626] bg-[#171717] flex items-center justify-center shrink-0">
                             {row.kind === 'reward' ? (
-                              <Award className="w-[19px] h-[19px] text-[#F5B82E]" />
+                              <Award className="w-[19px] h-[19px] text-[#F5B82E] dark:text-white" />
                             ) : (
-                              <ArrowUpRight className="w-[19px] h-[19px] text-[#F5B82E]" />
+                              <ArrowUpRight className="w-[19px] h-[19px] text-[#F5B82E] dark:text-white" />
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -2266,7 +2220,7 @@ export function CreatorDashboard({
                                 row.status === 'paid'
                                   ? 'border-[#5fe08a]/40 bg-[#5fe08a]/10 text-[#5fe08a]'
                                   : row.status === 'pending' || row.status === 'approved'
-                                  ? 'border-[#F5B82E]/40 bg-[#F5B82E]/10 text-[#F5B82E]'
+                                  ? 'border-[#F5B82E]/40 dark:border-white/40 bg-[#F5B82E]/10 dark:bg-white/10 text-[#F5B82E] dark:text-white'
                                   : 'border-[#262626] text-[#a5a5a5]'
                               }`}
                             >
@@ -2299,8 +2253,8 @@ export function CreatorDashboard({
               )}
 
               {creatorApplication?.adminFeedback && (
-                <div className="rounded-xl bg-[#111115] border border-amber-500/30 p-4 text-sm text-amber-200">
-                  <p className="font-medium text-amber-300">Reviewer Feedback</p>
+                <div className="rounded-xl bg-[#111115] border border-amber-500/30 dark:border-white/30 p-4 text-sm text-amber-200 dark:text-white">
+                  <p className="font-medium text-amber-300 dark:text-white">Reviewer Feedback</p>
                   <p className="mt-1 text-xs leading-relaxed">
                     {creatorApplication.adminFeedback}
                   </p>
@@ -2701,7 +2655,7 @@ export function CreatorDashboard({
                         onChange={(e) =>
                           setProfForm({ ...profForm, isPublic: e.target.checked })
                         }
-                        className="rounded border-white/20 bg-[#0A0A0D] text-amber-400"
+                        className="rounded border-white/20 bg-[#0A0A0D] text-amber-400 dark:text-white"
                       />
                       <span>List profile publicly in Creator Directory</span>
                     </label>
@@ -2712,7 +2666,7 @@ export function CreatorDashboard({
                         onChange={(e) =>
                           setProfForm({ ...profForm, showCountry: e.target.checked })
                         }
-                        className="rounded border-white/20 bg-[#0A0A0D] text-amber-400"
+                        className="rounded border-white/20 bg-[#0A0A0D] text-amber-400 dark:text-white"
                       />
                       <span>Show country on public profile</span>
                     </label>
@@ -3094,13 +3048,13 @@ export function CreatorDashboard({
                             href={sub.postUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-amber-400 hover:underline"
+                            className="text-amber-400 dark:text-white hover:underline"
                           >
                             {sub.postUrl}
                           </a>
                         </p>
                         {sub.adminFeedback && (
-                          <p className="text-xs text-amber-300 pt-1">
+                          <p className="text-xs text-amber-300 dark:text-white pt-1">
                             Reviewer note: {sub.adminFeedback}
                           </p>
                         )}
@@ -3258,7 +3212,7 @@ export function CreatorDashboard({
                     {leaderboard.slice(0, 15).map((p, i) => (
                       <tr
                         key={p.uid}
-                        className={p.uid === firebaseUser.uid ? 'bg-amber-400/10' : ''}
+                        className={p.uid === firebaseUser.uid ? 'bg-amber-400/10 dark:bg-white/10' : ''}
                       >
                         <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
                           #{i + 1}
@@ -3270,7 +3224,7 @@ export function CreatorDashboard({
                         <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
                           {formatNumberCompact(p.verifiedViews)}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-amber-400 tabular-nums">
+                        <td className="py-3 px-4 text-right font-mono font-semibold text-amber-400 dark:text-white tabular-nums">
                           {p.creatorScore.toLocaleString()}
                         </td>
                       </tr>
@@ -3294,7 +3248,7 @@ export function CreatorDashboard({
                     <div
                       key={n.notificationId}
                       className={`p-4 flex items-start justify-between gap-4 ${
-                        !n.isRead ? 'bg-amber-400/[0.06]' : ''
+                        !n.isRead ? 'bg-amber-400/[0.06] dark:bg-white/[0.06]' : ''
                       }`}
                     >
                       <div className="space-y-1">
@@ -3392,8 +3346,8 @@ export function CreatorDashboard({
                   <span
                     className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
                       active
-                        ? 'bg-[#1a1200] text-[#F5B82E] [html.light_&]:bg-white [html.light_&]:text-[#9A6400]'
-                        : 'bg-[#F5B82E] text-[#1a1200]'
+                        ? 'bg-[#1a1200] text-[#F5B82E] dark:text-white [html.light_&]:bg-white [html.light_&]:text-[#9A6400]'
+                        : 'bg-[#F5B82E] dark:bg-white text-[#1a1200]'
                     }`}
                   >
                     {pendingApplications.length}
@@ -3430,7 +3384,7 @@ export function CreatorDashboard({
         >
           <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
             <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
-            <p className="cd-label text-[#F5B82E]">Receive</p>
+            <p className="cd-label text-[#F5B82E] dark:text-white">Receive</p>
             <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
               Your USDC address
             </h3>
@@ -3496,7 +3450,7 @@ export function CreatorDashboard({
                     placeholder="0x…"
                     autoComplete="off"
                     spellCheck={false}
-                    className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[48px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E]"
+                    className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[48px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E] dark:focus:ring-white"
                   />
                   {receiveError && (
                     <p className="text-[13px] text-[#ff8a7a] mt-2">{receiveError}</p>
@@ -3528,7 +3482,7 @@ export function CreatorDashboard({
               <button
                 type="button"
                 onClick={() => setReceiveInput(walletAddress)}
-                className="mt-4 w-full text-center text-[13.5px] font-semibold text-[#F5B82E] hover:opacity-80"
+                className="mt-4 w-full text-center text-[13.5px] font-semibold text-[#F5B82E] dark:text-white hover:opacity-80"
               >
                 Change payout wallet address
               </button>
@@ -3553,7 +3507,7 @@ export function CreatorDashboard({
         >
           <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
             <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
-            <p className="cd-label text-[#F5B82E]">Send · Withdraw USDC</p>
+            <p className="cd-label text-[#F5B82E] dark:text-white">Send · Withdraw USDC</p>
             <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
               {sendStep === 1 ? 'Withdraw to wallet' : 'Check the details'}
             </h3>
@@ -3590,7 +3544,7 @@ export function CreatorDashboard({
                       }}
                       placeholder="0.00"
                       inputMode="decimal"
-                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E]"
+                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E] dark:focus:ring-white"
                     />
                     {sendErrors.amount && (
                       <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.amount}</p>
@@ -3614,7 +3568,7 @@ export function CreatorDashboard({
                       placeholder="0x…"
                       autoComplete="off"
                       spellCheck={false}
-                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E]"
+                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E] dark:focus:ring-white"
                     />
                     {sendErrors.dest && (
                       <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.dest}</p>
