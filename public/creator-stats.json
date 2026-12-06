@@ -1,23 +1,23 @@
 {
-  "updatedAt": "2026-12-06T14:47:05.599Z",
+  "updatedAt": "2026-12-06T20:51:15.287Z",
   "source": "x-tracked",
   "note": "Free public X sources only. Missing values are null, never zero-filled.",
   "totals": {
     "totalFollowers": 12606,
-    "weeklyViews": 7742,
-    "avgWeeklyEngagement": 303
+    "weeklyViews": 7574,
+    "avgWeeklyEngagement": 289
   },
   "creators": [
     {
       "username": "nevershamimg",
       "displayName": "nevershamimg",
       "followers": 7839,
-      "views7d": 7361,
-      "engagement7d": 581,
-      "views24h": 5517,
-      "engagement24h": 437,
+      "views7d": 7193,
+      "engagement7d": 553,
+      "views24h": 5469,
+      "engagement24h": 422,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2113663679619309569/B2YizKMq.jpg",
-      "fetchedAt": "2026-12-06T14:47:05.599Z",
+      "fetchedAt": "2026-12-06T20:51:15.287Z",
       "source": "VxTwitter"
     },
     {
@@ -29,7 +29,7 @@
       "views24h": null,
       "engagement24h": null,
       "avatarUrl": "https://pbs.twimg.com/profile_images/1979567307299880964/jtyBPk_O.jpg",
-      "fetchedAt": "2026-12-06T14:47:05.599Z",
+      "fetchedAt": "2026-12-06T20:51:15.287Z",
       "source": "VxTwitter"
     }
   ]

@@ -1,15 +1,20 @@
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from './firebase';
 import type { CreatorProfile } from '../types/builders';
 
 /**
  * Stats for the Verified Creators spotlight.
  *
- * Source of truth is `public/creator-stats.json`, written every 24 hours by
- * the `creator-stats` GitHub workflow (scripts/sync-creator-stats.mjs), which
- * tracks every approved creator on X through the same free public mirrors as
- * the X profile tracker. When that file is missing or a metric has no real
- * number yet, we fall back to the admin-verified numbers stored on the
- * creator profiles themselves. A missing metric is shown as "—" — a number
- * is never invented.
+ * Live source is the `creatorStats` collection in Firestore (one doc per
+ * username), written every 3 hours by the `creator-stats` GitHub workflow
+ * (scripts/sync-creator-stats.mjs), which tracks every approved creator
+ * on X through the same free public mirrors as the X profile tracker.
+ * When Firestore is unavailable or the collection is empty, the site
+ * falls back to `public/creator-stats.json` (the same workflow keeps
+ * that file as a backup). When that file is missing or a metric has no
+ * real number yet, we fall back to the admin-verified numbers stored on
+ * the creator profiles themselves. A missing metric is shown as "—" —
+ * a number is never invented, and a failed read never shows an error.
  */
 export interface CreatorStatsTotals {
   totalFollowers: number | null;
@@ -62,7 +67,133 @@ export function parseCreatorStatsFile(data: unknown): CreatorStats | null {
   };
 }
 
+/** Per-creator tracked X numbers (followers, 7d + 24h views/engagement). */
+export interface CreatorTrackedStats {
+  followers: number | null;
+  views7d: number | null;
+  engagement7d: number | null;
+  views24h: number | null;
+  engagement24h: number | null;
+}
+
+interface FirestoreTracked {
+  tracked: Record<string, CreatorTrackedStats>;
+  avatars: Record<string, string>;
+  updatedAt: string | null;
+}
+
+/**
+ * The live source: the `creatorStats` Firestore collection, written every
+ * 3 hours by the sync workflow. Read once per page load and shared by the
+ * tracked map, the avatar map and the totals below. Returns null when
+ * Firestore is unavailable, the collection is empty, or the public-read
+ * rules have not been published yet — every caller then falls back to
+ * the JSON snapshot. Never throws, and never waits more than ~5s: a slow
+ * Firestore must not block the page.
+ */
+let firestoreTrackedPromise: Promise<FirestoreTracked | null> | null = null;
+
+function getFirestoreTracked(): Promise<FirestoreTracked | null> {
+  if (!firestoreTrackedPromise) {
+    firestoreTrackedPromise = (async () => {
+      try {
+        const snap = await Promise.race([
+          getDocs(collection(db, 'creatorStats')),
+          new Promise<never>((_resolve, reject) =>
+            setTimeout(() => reject(new Error('creatorStats read timeout')), 5000),
+          ),
+        ]);
+        const tracked: Record<string, CreatorTrackedStats> = {};
+        const avatars: Record<string, string> = {};
+        let updatedAt: string | null = null;
+        for (const d of snap.docs) {
+          const data = d.data() as {
+            username?: unknown;
+            followers?: unknown;
+            views7d?: unknown;
+            engagement7d?: unknown;
+            views24h?: unknown;
+            engagement24h?: unknown;
+            avatarUrl?: unknown;
+            fetchedAt?: unknown;
+          };
+          const username =
+            (typeof data?.username === 'string' ? data.username : d.id).toLowerCase();
+          if (!username) continue;
+          tracked[username] = {
+            followers: asNumberOrNull(data?.followers),
+            views7d: asNumberOrNull(data?.views7d),
+            engagement7d: asNumberOrNull(data?.engagement7d),
+            views24h: asNumberOrNull(data?.views24h),
+            engagement24h: asNumberOrNull(data?.engagement24h),
+          };
+          const avatarUrl = typeof data?.avatarUrl === 'string' ? data.avatarUrl : '';
+          if (/^https?:\/\//.test(avatarUrl)) avatars[username] = avatarUrl;
+          // fetchedAt is a Firestore Timestamp on the doc; keep the
+          // newest one as the "last updated" marker.
+          const fetchedAt = data?.fetchedAt as { toDate?: unknown } | string | undefined;
+          let fetchedIso: string | null = null;
+          if (fetchedAt && typeof fetchedAt === 'object' && typeof fetchedAt.toDate === 'function') {
+            try {
+              fetchedIso = (fetchedAt.toDate as () => Date)().toISOString();
+            } catch {
+              fetchedIso = null;
+            }
+          } else if (typeof fetchedAt === 'string') {
+            fetchedIso = fetchedAt;
+          }
+          if (fetchedIso && (!updatedAt || fetchedIso > updatedAt)) updatedAt = fetchedIso;
+        }
+        if (Object.keys(tracked).length === 0) return null;
+        return { tracked, avatars, updatedAt };
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return firestoreTrackedPromise;
+}
+
+/** Totals (spotlight stats row) computed from a per-creator tracked map. */
+function totalsFromTracked(
+  tracked: Record<string, CreatorTrackedStats>,
+): CreatorStatsTotals | null {
+  const names = Object.keys(tracked);
+  if (names.length === 0) return null;
+  const pick = (key: keyof CreatorTrackedStats): number[] =>
+    names
+      .map((n) => tracked[n][key])
+      .filter((v): v is number => typeof v === 'number');
+  const followers = pick('followers');
+  const views = pick('views7d');
+  const engagement = pick('engagement7d');
+  const totals: CreatorStatsTotals = {
+    totalFollowers: followers.length ? followers.reduce((a, b) => a + b, 0) : null,
+    weeklyViews: views.length ? views.reduce((a, b) => a + b, 0) : null,
+    avgWeeklyEngagement: engagement.length
+      ? Math.round(engagement.reduce((a, b) => a + b, 0) / engagement.length)
+      : null,
+  };
+  if (
+    totals.totalFollowers === null &&
+    totals.weeklyViews === null &&
+    totals.avgWeeklyEngagement === null
+  ) {
+    return null;
+  }
+  return totals;
+}
+
 export async function fetchCreatorStats(): Promise<CreatorStats | null> {
+  // Live source first: totals from the Firestore-backed tracked map.
+  const fromFirestore = await getFirestoreTracked();
+  if (fromFirestore) {
+    const totals = totalsFromTracked(fromFirestore.tracked);
+    if (totals) {
+      return { source: 'x-tracked', updatedAt: fromFirestore.updatedAt, totals };
+    }
+  }
+  // Fallback: the JSON snapshot's totals.
   try {
     const res = await fetch('/creator-stats.json', { cache: 'no-cache' });
     if (!res.ok) return null;
@@ -114,6 +245,10 @@ let xAvatarMapPromise: Promise<Record<string, string>> | null = null;
 export function getXAvatarMap(): Promise<Record<string, string>> {
   if (!xAvatarMapPromise) {
     xAvatarMapPromise = (async () => {
+      // Live source first: avatars from the Firestore creatorStats docs.
+      const fromFirestore = await getFirestoreTracked();
+      if (fromFirestore) return fromFirestore.avatars;
+      // Fallback: the JSON snapshot.
       try {
         const res = await fetch('/creator-stats.json', { cache: 'no-cache' });
         if (!res.ok) return {};
@@ -138,20 +273,6 @@ export function getXAvatarMap(): Promise<Record<string, string>> {
   return xAvatarMapPromise;
 }
 
-/** Per-creator tracked X numbers (followers, 7d + 24h views/engagement)
- * from `public/creator-stats.json`, written daily by the creator-stats
- * workflow. A newly approved creator appears here after the next sync
- * (or a manual run) — until then the card falls back to the
- * admin-verified numbers on the profile and omits the 7d line.
- * The 24h fields are null until the sync that writes them has run. */
-export interface CreatorTrackedStats {
-  followers: number | null;
-  views7d: number | null;
-  engagement7d: number | null;
-  views24h: number | null;
-  engagement24h: number | null;
-}
-
 let creatorTrackedMapPromise: Promise<Record<string, CreatorTrackedStats>> | null = null;
 
 export function getCreatorTrackedMap(): Promise<
@@ -159,6 +280,10 @@ export function getCreatorTrackedMap(): Promise<
 > {
   if (!creatorTrackedMapPromise) {
     creatorTrackedMapPromise = (async () => {
+      // Live source first: the Firestore `creatorStats` collection.
+      const fromFirestore = await getFirestoreTracked();
+      if (fromFirestore) return fromFirestore.tracked;
+      // Fallback: the JSON snapshot.
       try {
         const res = await fetch('/creator-stats.json', { cache: 'no-cache' });
         if (!res.ok) return {};
@@ -224,14 +349,15 @@ export function isGooglePhotoUrl(url: string | undefined): boolean {
 /**
  * Best-effort: give every loaded profile its X avatar, automatically.
  * Priority per profile:
- *   1. the tracked X avatar from creator-stats.json (direct pbs URL,
- *      refreshed daily by the sync workflow), then
+ *   1. the tracked X avatar from the Firestore `creatorStats` docs
+ *      (direct pbs URL, refreshed every 3h by the sync workflow) or,
+ *      when Firestore is unavailable, from creator-stats.json, then
  *   2. the X picture derived from the username alone (unavatar) — used
  *      when the creator is new and the sync has not reached them yet,
  *      or when the stored photo is a Google picture (never shown).
  * Profiles with a real stored photo that is not a Google picture keep
  * it (samples keep their portraits). Never blocks the profile load for
- * long — if the stats file does not answer within a few seconds, the
+ * long — if the stats source does not answer within a few seconds, the
  * username-derived avatars still apply.
  */
 export async function applyXAvatars<

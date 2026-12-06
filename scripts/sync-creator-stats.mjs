@@ -1,15 +1,26 @@
-// BUILDERS — daily X stats sync for verified creators.
+// BUILDERS — X stats sync for verified creators (runs every 3 hours).
 // Usage: node scripts/sync-creator-stats.mjs [--handles a,b]
 //   --handles overrides the Firestore creator list (test only).
 // Reads every approved, public creator profile from Firestore through the
 // public REST API (same project the site uses), fetches each creator's X
-// followers + last-7-days views/engagement from the same free public
-// mirrors as the X profile tracker (VxTwitter, then FxTwitter v2, with
-// syndication as a post fallback), and writes public/creator-stats.json.
-// The site reads that file for the Verified Creators spotlight stats.
+// followers + last-7-days / last-24-hours views/engagement from the same
+// free public mirrors as the X profile tracker (VxTwitter, then FxTwitter
+// v2, with syndication as a post fallback), and writes the numbers to TWO
+// places:
+//   1. the `creatorStats` collection in Firestore (one doc per username)
+//      — this is the LIVE source the site reads first, so fresh numbers
+//      reach the site with no commit and no deploy; and
+//   2. public/creator-stats.json — kept as the fallback the site reads
+//      when Firestore is unavailable.
+// The Firestore write uses the service-account key: in GitHub Actions it
+// comes from the FIREBASE_SERVICE_ACCOUNT secret; locally it is read from
+// the key file (FIREBASE_SA_KEY_PATH or the default path below). Without
+// a key the Firestore write is skipped and the JSON is still written.
 // Never invents a number: a failed fetch keeps the last good value for
-// that creator, and a metric with no real data at all stays null.
-// Run by .github/workflows/creator-stats.yml every 24 hours.
+// that creator, and a metric with no real data at all stays null. One
+// creator failing never stops the others, and the script exits 0 even
+// when some creators fail — the workflow must stay green.
+// Run by .github/workflows/creator-stats.yml every 3 hours.
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -56,6 +67,141 @@ async function fetchWithRetry(url, tries = 2, pauseMs = 3000) {
     if (i < tries - 1) await sleep(pauseMs);
   }
   return last;
+}
+
+// ---- Firestore WRITE (the live source) via the service account ----
+// The write needs an OAuth2 access token from the service-account key.
+// In GitHub Actions the key JSON is the FIREBASE_SERVICE_ACCOUNT secret;
+// locally it is read from the key file (FIREBASE_SA_KEY_PATH or the
+// default VM path). Without a key the write is skipped — the JSON file
+// below is still written, so the run degrades instead of failing.
+const SA_KEY_PATH =
+  process.env.FIREBASE_SA_KEY_PATH ||
+  "/home/hatch/workspace/browser_downloads/sess-2643976268/browser-download-20261203T132214.849635567Z-0-gen-lang-client-0498826206-firebase-adminsdk-fbsvc-51ab05b11a.json";
+
+async function loadServiceAccount() {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    try {
+      const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+      if (sa.project_id === PROJECT_ID && sa.private_key && sa.client_email) return sa;
+      console.log("Firestore write skipped: FIREBASE_SERVICE_ACCOUNT is not a valid key for this project.");
+      return null;
+    } catch {
+      console.log("Firestore write skipped: FIREBASE_SERVICE_ACCOUNT is not valid JSON.");
+      return null;
+    }
+  }
+  try {
+    const sa = JSON.parse(await readFile(SA_KEY_PATH, "utf8"));
+    if (sa.project_id !== PROJECT_ID) {
+      console.log("Firestore write skipped: service-account key is for a different project.");
+      return null;
+    }
+    return sa;
+  } catch {
+    console.log("Firestore write skipped: no service-account key found (set FIREBASE_SERVICE_ACCOUNT or FIREBASE_SA_KEY_PATH).");
+    return null;
+  }
+}
+
+async function getAccessToken(sa) {
+  const { SignJWT, importPKCS8 } = await import("jose");
+  const now = Math.floor(Date.now() / 1000);
+  const key = await importPKCS8(sa.private_key, "RS256");
+  const jwt = await new SignJWT({ scope: "https://www.googleapis.com/auth/cloud-platform" })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT", kid: sa.private_key_id })
+    .setIssuer(sa.client_email)
+    .setSubject(sa.client_email)
+    .setAudience("https://oauth2.googleapis.com/token")
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3600)
+    .sign(key);
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: jwt,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error("token exchange failed: " + (data.error_description || data.error || res.status));
+  return data.access_token;
+}
+
+// One doc per username in the `creatorStats` collection. Null metrics are
+// omitted (the site treats a missing field as "no data" / "—"); a doc is
+// only written when it carries at least one real number or an avatar.
+function toFirestoreFields(entry) {
+  const fields = {
+    username: { stringValue: entry.username },
+    displayName: { stringValue: entry.displayName },
+    fetchedAt: { timestampValue: entry.fetchedAt },
+  };
+  if (typeof entry.followers === "number") fields.followers = { integerValue: String(entry.followers) };
+  if (typeof entry.views7d === "number") fields.views7d = { integerValue: String(entry.views7d) };
+  if (typeof entry.engagement7d === "number") fields.engagement7d = { integerValue: String(entry.engagement7d) };
+  if (typeof entry.views24h === "number") fields.views24h = { integerValue: String(entry.views24h) };
+  if (typeof entry.engagement24h === "number") fields.engagement24h = { integerValue: String(entry.engagement24h) };
+  if (typeof entry.avatarUrl === "string" && entry.avatarUrl) fields.avatarUrl = { stringValue: entry.avatarUrl };
+  if (typeof entry.source === "string" && entry.source) fields.source = { stringValue: entry.source };
+  return fields;
+}
+
+function hasRealData(entry) {
+  return (
+    typeof entry.followers === "number" ||
+    typeof entry.views7d === "number" ||
+    typeof entry.engagement7d === "number" ||
+    typeof entry.views24h === "number" ||
+    typeof entry.engagement24h === "number" ||
+    (typeof entry.avatarUrl === "string" && entry.avatarUrl)
+  );
+}
+
+async function writeCreatorStatsToFirestore(results) {
+  const sa = await loadServiceAccount();
+  if (!sa) return { written: 0, failed: 0, skipped: 0, enabled: false };
+  let token;
+  try {
+    token = await getAccessToken(sa);
+  } catch (err) {
+    console.log(`Firestore write skipped: could not get an access token (${err.message}). JSON is still the live fallback.`);
+    return { written: 0, failed: 0, skipped: 0, enabled: false };
+  }
+  let written = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const entry of results) {
+    if (!hasRealData(entry)) {
+      skipped++;
+      console.log(`Firestore: ${entry.username} skipped (no real data yet)`);
+      continue;
+    }
+    const url =
+      `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${DATABASE_ID}/documents/creatorStats/${encodeURIComponent(entry.username)}`;
+    try {
+      const res = await fetch(url, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: toFirestoreFields(entry) }),
+        signal: AbortSignal.timeout(25000),
+      });
+      if (res.ok) {
+        written++;
+        console.log(`Firestore: ${entry.username} written`);
+      } else {
+        failed++;
+        const body = await res.text().catch(() => "");
+        console.log(`Firestore: ${entry.username} write FAILED (HTTP ${res.status}): ${body.slice(0, 200)}`);
+      }
+    } catch (err) {
+      failed++;
+      console.log(`Firestore: ${entry.username} write FAILED (${err.message})`);
+    }
+    await sleep(500);
+  }
+  return { written, failed, skipped, enabled: true };
 }
 
 // ---- Firestore: approved, public creator profiles (public read) ----
@@ -310,56 +456,98 @@ async function main() {
   for (const creator of creators) {
     const key = creator.username.toLowerCase();
     const prev = prevByName.get(key) || null;
-    const entry = {
-      username: key,
-      displayName: creator.displayName || prev?.displayName || key,
-      followers: null,
-      views7d: null,
-      engagement7d: null,
-      views24h: null,
-      engagement24h: null,
-      // The creator's current X avatar. The site shows this instead of
-      // the Google photo stored on the profile — a creator's identity
-      // here is their X account, so their X picture is the one that
-      // shows, for every creator.
-      avatarUrl: null,
-      fetchedAt: nowIso,
-      source: null,
-    };
+    try {
+      const entry = {
+        username: key,
+        displayName: creator.displayName || prev?.displayName || key,
+        followers: null,
+        views7d: null,
+        engagement7d: null,
+        views24h: null,
+        engagement24h: null,
+        // The creator's current X avatar. The site shows this instead of
+        // the Google photo stored on the profile — a creator's identity
+        // here is their X account, so their X picture is the one that
+        // shows, for every creator.
+        avatarUrl: null,
+        fetchedAt: nowIso,
+        source: null,
+      };
 
-    const prof = await fetchProfile(key);
-    if (prof.profile) {
-      entry.followers = prof.profile.followers;
-      entry.source = prof.source;
-      if (prof.profile.avatarUrl) entry.avatarUrl = prof.profile.avatarUrl;
-    } else if (prev && typeof prev.followers === "number") {
-      entry.followers = prev.followers; // last good, never invent
-      entry.source = prev.source || "last good";
-    }
-    // A failed X fetch keeps the last-good avatar instead of wiping it.
-    if (!entry.avatarUrl && prev && typeof prev.avatarUrl === "string" && prev.avatarUrl) {
-      entry.avatarUrl = prev.avatarUrl;
-    }
+      const prof = await fetchProfile(key);
+      const gotFreshProfile = !!prof.profile;
+      if (prof.profile) {
+        entry.followers = prof.profile.followers;
+        entry.source = prof.source;
+        if (prof.profile.avatarUrl) entry.avatarUrl = prof.profile.avatarUrl;
+      } else if (prev && typeof prev.followers === "number") {
+        entry.followers = prev.followers; // last good, never invent
+        entry.source = prev.source || "last good";
+      }
+      // A failed X fetch keeps the last-good avatar instead of wiping it.
+      if (!entry.avatarUrl && prev && typeof prev.avatarUrl === "string" && prev.avatarUrl) {
+        entry.avatarUrl = prev.avatarUrl;
+      }
 
-    const postsRes = await fetchPosts(key);
-    if (postsRes.posts && postsRes.posts.length > 0) {
-      const t = totals7d(postsRes.posts, nowMs);
-      entry.views7d = t.views;
-      entry.engagement7d = t.engagement;
-      const t24 = totals24h(postsRes.posts, nowMs);
-      entry.views24h = t24.views;
-      entry.engagement24h = t24.engagement;
-    } else if (prev) {
-      entry.views7d = typeof prev.views7d === "number" ? prev.views7d : null;
-      entry.engagement7d = typeof prev.engagement7d === "number" ? prev.engagement7d : null;
-      entry.views24h = typeof prev.views24h === "number" ? prev.views24h : null;
-      entry.engagement24h = typeof prev.engagement24h === "number" ? prev.engagement24h : null;
-    }
+      const postsRes = await fetchPosts(key);
+      const gotFreshPosts = !!(postsRes.posts && postsRes.posts.length > 0);
+      if (gotFreshPosts) {
+        const t = totals7d(postsRes.posts, nowMs);
+        entry.views7d = t.views;
+        entry.engagement7d = t.engagement;
+        const t24 = totals24h(postsRes.posts, nowMs);
+        entry.views24h = t24.views;
+        entry.engagement24h = t24.engagement;
+      } else if (prev) {
+        entry.views7d = typeof prev.views7d === "number" ? prev.views7d : null;
+        entry.engagement7d = typeof prev.engagement7d === "number" ? prev.engagement7d : null;
+        entry.views24h = typeof prev.views24h === "number" ? prev.views24h : null;
+        entry.engagement24h = typeof prev.engagement24h === "number" ? prev.engagement24h : null;
+      }
 
-    results.push(entry);
-    console.log(
-      `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} views24h=${entry.views24h ?? "?"} engagement24h=${entry.engagement24h ?? "?"} avatar=${entry.avatarUrl ? "yes" : "no"} (${entry.source || "no source"})`
-    );
+      // fetchedAt means "when these numbers were actually fetched". When
+      // nothing fresh came back this run, keep the last successful fetch
+      // time instead of stamping the numbers as fresh.
+      if (!gotFreshProfile && !gotFreshPosts && prev && typeof prev.fetchedAt === "string" && prev.fetchedAt) {
+        entry.fetchedAt = prev.fetchedAt;
+      }
+
+      results.push(entry);
+      console.log(
+        `${key}: followers=${entry.followers ?? "?"} views7d=${entry.views7d ?? "?"} engagement7d=${entry.engagement7d ?? "?"} views24h=${entry.views24h ?? "?"} engagement24h=${entry.engagement24h ?? "?"} avatar=${entry.avatarUrl ? "yes" : "no"} (${entry.source || "no source"})`
+      );
+    } catch (err) {
+      // One creator failing must never stop the others or fail the run:
+      // keep their last-good numbers (or nothing, if they have none).
+      console.log(`${key}: FAILED (${err.message}) — keeping last-good values`);
+      if (prev) {
+        results.push({
+          username: key,
+          displayName: prev.displayName || key,
+          followers: typeof prev.followers === "number" ? prev.followers : null,
+          views7d: typeof prev.views7d === "number" ? prev.views7d : null,
+          engagement7d: typeof prev.engagement7d === "number" ? prev.engagement7d : null,
+          views24h: typeof prev.views24h === "number" ? prev.views24h : null,
+          engagement24h: typeof prev.engagement24h === "number" ? prev.engagement24h : null,
+          avatarUrl: typeof prev.avatarUrl === "string" ? prev.avatarUrl : null,
+          fetchedAt: typeof prev.fetchedAt === "string" ? prev.fetchedAt : nowIso,
+          source: prev.source || "last good",
+        });
+      } else {
+        results.push({
+          username: key,
+          displayName: key,
+          followers: null,
+          views7d: null,
+          engagement7d: null,
+          views24h: null,
+          engagement24h: null,
+          avatarUrl: null,
+          fetchedAt: nowIso,
+          source: null,
+        });
+      }
+    }
     await sleep(4000); // space requests out; bursts trigger rate limits
   }
 
@@ -389,6 +577,20 @@ async function main() {
   await writeFile(OUT_PATH, JSON.stringify(out, null, 2) + "\n", "utf8");
   console.log(`Wrote ${OUT_PATH}`);
   console.log(`Totals: ${JSON.stringify(totals)}`);
+
+  // Write the same numbers to Firestore (the live source the site reads
+  // first) — fresh numbers reach the site with no commit and no deploy.
+  // A failed Firestore write never fails the run: the JSON above is
+  // still written and the site falls back to it.
+  let fsWrite = { written: 0, failed: 0, skipped: 0, enabled: false };
+  try {
+    fsWrite = await writeCreatorStatsToFirestore(results);
+  } catch (err) {
+    console.log(`Firestore write error (JSON still written): ${err.message}`);
+  }
+  console.log(
+    `Firestore creatorStats: written=${fsWrite.written} failed=${fsWrite.failed} skipped=${fsWrite.skipped} (enabled=${fsWrite.enabled})`
+  );
 }
 
 main().catch((err) => {

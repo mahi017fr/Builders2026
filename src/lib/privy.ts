@@ -1,3 +1,5 @@
+import type { ConnectedWallet } from '@privy-io/react-auth';
+
 /**
  * Privy (X login) configuration + the token-exchange helper.
  *
@@ -47,6 +49,24 @@ export function isPrivyXUser(
   if (typeof user.uid === 'string' && user.uid.startsWith('did_privy_')) return true;
   if (typeof user.email === 'string' && user.email.endsWith('@x.privy')) return true;
   return false;
+}
+
+/**
+ * The creator's Privy embedded (EVM) wallet, if one exists.
+ *
+ * Embedded wallets are the wallets Privy creates for the user when they
+ * connect X — they have walletClientType 'privy'. External wallets
+ * (MetaMask, etc.) are never returned here, so the auto-created wallet
+ * is never confused with a wallet the creator connected themselves.
+ */
+export function findEmbeddedWallet(
+  wallets: ConnectedWallet[]
+): ConnectedWallet | null {
+  return (
+    wallets.find(
+      (w) => w.type === 'ethereum' && w.walletClientType === 'privy'
+    ) || null
+  );
 }
 
 export interface FirebaseTokenExchange {

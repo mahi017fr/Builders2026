@@ -16,7 +16,12 @@ const root = (
         loginMethods: ['twitter'],
         appearance: { theme: 'dark', accentColor: '#f59e0b' },
         embeddedWallets: {
-          ethereum: { createOnLogin: 'off' },
+          // Auto-create an EVM wallet for users without one. NOTE: this
+          // only fires for logins through the Privy modal — our X login
+          // uses headless useLoginWithOAuth, so PrivySessionSync also
+          // creates the wallet explicitly (see there). Solana stays off
+          // (USDC payouts are EVM).
+          ethereum: { createOnLogin: 'users-without-wallets' },
           solana: { createOnLogin: 'off' },
         },
       }}

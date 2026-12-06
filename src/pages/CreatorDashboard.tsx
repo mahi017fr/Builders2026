@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { useExportWallet, useWallets } from '@privy-io/react-auth';
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -83,7 +84,7 @@ import {
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { PrivyXButton } from '../components/auth/PrivyXButton';
 import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
-import { isPrivyXUser } from '../lib/privy';
+import { findEmbeddedWallet, isPrivyXUser, PRIVY_X_ENABLED } from '../lib/privy';
 import {
   getCreatorTrackedMap,
   unavatarUrl,
@@ -270,6 +271,123 @@ function WalletQR({ address, size = 188 }: { address: string; size?: number }) {
       height={size}
       className="rounded-[18px] bg-white p-3 shrink-0"
     />
+  );
+}
+
+/**
+ * "My Wallet" — the creator's auto-created Privy embedded wallet.
+ *
+ * Only rendered for approved creators: the dashboard body itself only
+ * renders after approval, and this card lives in the Profile tab under
+ * the profile form (which only exists once the profile does). Pending
+ * creators never see it.
+ *
+ * Shows the wallet address + a real scannable QR, and a "Show recovery
+ * phrase" button that opens Privy's secure export modal — the phrase /
+ * private key is shown by Privy in an iframe on a separate domain, so
+ * our app never sees, stores, renders, or logs it. The passphrase is
+ * never written to Firestore. When there is no embedded wallet (e.g.
+ * the creator signed in with Google), the card falls back to the payout
+ * address from the profile, with no export button.
+ */
+function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }) {
+  const { wallets, ready } = useWallets();
+  const { exportWallet } = useExportWallet();
+  const { showToast } = useToast();
+  const [exportBusy, setExportBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const embedded = findEmbeddedWallet(wallets);
+  const address = embedded?.address || profileWalletAddress || '';
+
+  const handleCopy = async () => {
+    if (!address) return;
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast({ type: 'error', title: 'Could not copy address' });
+    }
+  };
+
+  const handleExport = async () => {
+    if (!embedded) return;
+    setExportBusy(true);
+    try {
+      // Opens Privy's secure export modal (private key / seed phrase).
+      // Resolves when the creator exits the modal.
+      await exportWallet({ address: embedded.address });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Could not open wallet export',
+        description: 'Make sure you are signed in with X and try again.',
+      });
+    } finally {
+      setExportBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display text-lg font-semibold text-white">My Wallet</h3>
+        {embedded && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 dark:bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-amber-500 dark:text-white">
+            <Wallet className="w-3 h-3" />
+            Auto-created with your X account
+          </span>
+        )}
+      </div>
+
+      {!ready ? (
+        <p className="text-sm text-zinc-400">Loading your wallet…</p>
+      ) : !address ? (
+        <p className="text-sm text-zinc-400">
+          No wallet yet. Connect X to get a wallet created automatically for you.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col sm:flex-row gap-5">
+            <WalletQR address={address} size={148} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400">
+                Wallet address
+              </p>
+              <p className="font-mono text-sm text-white break-all">{address}</p>
+              <div>
+                <Button type="button" size="sm" variant="secondary" onClick={handleCopy}>
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copied ? 'Copied' : 'Copy address'}</span>
+                </Button>
+              </div>
+              <p className="text-xs leading-relaxed text-zinc-400">
+                {embedded
+                  ? 'This wallet was created automatically when you connected X. Your USDC rewards are paid to this address.'
+                  : 'This is the payout address you set. Your recovery phrase lives in the wallet app where you created this address — AkatsukiLabs does not hold it.'}
+              </p>
+            </div>
+          </div>
+
+          {embedded && (
+            <div className="space-y-3 border-t border-white/[0.06] pt-5">
+              <Button type="button" onClick={handleExport} disabled={exportBusy}>
+                <ShieldAlert className="w-4 h-4" />
+                <span>{exportBusy ? 'Opening…' : 'Show recovery phrase'}</span>
+              </Button>
+              <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-300 dark:text-white">
+                <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>
+                  Keep this safe — anyone with this phrase can access your wallet. Never share it
+                  with anyone, not even AkatsukiLabs support.
+                </span>
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -2301,6 +2419,14 @@ export function CreatorDashboard({
                     </Button>
                   </div>
                 </form>
+              )}
+
+              {/* My Wallet — auto-created Privy embedded wallet. Approved
+                  creators only (the dashboard body only renders after
+                  approval); the passphrase is revealed only through
+                  Privy's secure export modal, never stored or shown here. */}
+              {PRIVY_X_ENABLED && (
+                <MyWalletCard profileWalletAddress={walletAddress} />
               )}
             </div>
           )}

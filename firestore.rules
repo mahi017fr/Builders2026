@@ -817,5 +817,16 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow delete: if false;
     }
+
+    // Creator X stats (written every 3h by the sync workflow via the
+    // service account, which bypasses these rules). Publicly readable —
+    // the site reads this collection first for the marquee, spotlight
+    // and dashboard numbers. NO client writes: a visitor must never be
+    // able to forge another creator's numbers.
+    match /creatorStats/{username} {
+      allow get: if isValidId(username);
+      allow list: if true;
+      allow create, update, delete: if false;
+    }
   }
 }
