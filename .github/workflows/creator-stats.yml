@@ -2,7 +2,10 @@ name: Sync verified creator X stats
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    # Every 3 hours — the numbers on the site must be fresh (well inside
+    # the 24-hour must), and the sync writes straight to Firestore, so
+    # fresh data goes live with no commit and no deploy.
+    - cron: "0 */3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,6 +20,13 @@ jobs:
         with:
           node-version: "22"
       - name: Sync creator stats from X
+        env:
+          # Service-account key JSON (same value as the Vercel
+          # FIREBASE_SERVICE_ACCOUNT env var). Lets the script write the
+          # fresh numbers to the `creatorStats` Firestore collection.
+          # Without it the script still writes public/creator-stats.json
+          # and the site falls back to that file.
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: node scripts/sync-creator-stats.mjs
       - name: Commit stats when they change
         run: |
