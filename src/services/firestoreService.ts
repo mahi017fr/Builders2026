@@ -337,15 +337,20 @@ export async function updateOwnCreatorProfile(
   uid: string,
   payload: Partial<CreatorProfile>
 ): Promise<void> {
+  // Only include fields the caller actually passed. Firestore's
+  // updateDoc REJECTS `undefined` values, so stuffing every field in
+  // unconditionally broke calls that only pass { walletAddress }
+  // (the auto-wallet save, and the Receive-modal save) — the whole
+  // update threw and nothing was written. `updatedAt` is always set.
   const allowed: Record<string, unknown> = {
-    displayName: payload.displayName,
-    country: payload.country,
-    showCountry: payload.showCountry,
-    bio: payload.bio,
-    xUrl: payload.xUrl,
-    isPublic: payload.isPublic,
     updatedAt: serverTimestamp(),
   };
+  if (payload.displayName !== undefined) allowed.displayName = payload.displayName;
+  if (payload.country !== undefined) allowed.country = payload.country;
+  if (payload.showCountry !== undefined) allowed.showCountry = payload.showCountry;
+  if (payload.bio !== undefined) allowed.bio = payload.bio;
+  if (payload.xUrl !== undefined) allowed.xUrl = payload.xUrl;
+  if (payload.isPublic !== undefined) allowed.isPublic = payload.isPublic;
   if (payload.avatarUrl) allowed.avatarUrl = payload.avatarUrl;
   if (payload.discord) allowed.discord = payload.discord;
   if (payload.telegram) allowed.telegram = payload.telegram;

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCreateWallet, usePrivy, useWallets } from '@privy-io/react-auth';
 import { useAuth } from '../../context/AuthContext';
 import { exchangePrivyTokenForFirebase, findEmbeddedWallet } from '../../lib/privy';
@@ -43,6 +43,11 @@ export function PrivySessionSync() {
   const syncingRef = useRef(false);
   const walletCreatingRef = useRef(false);
   const walletSyncedRef = useRef(false);
+  // Retries for the wallet-address save below: a failed save used to
+  // only reset the ref, but no dependency changed so the effect never
+  // re-ran and never retried. Bumping this counter re-runs the effect.
+  // Capped at 3 attempts per page load; a fresh load resets it.
+  const [walletSyncAttempts, setWalletSyncAttempts] = useState(0);
 
   useEffect(() => {
     if (!ready || !authenticated || firebaseUser || syncingRef.current) return;
@@ -88,6 +93,7 @@ export function PrivySessionSync() {
   useEffect(() => {
     if (!firebaseUser || !hasProfile || !walletsReady || walletSyncedRef.current) return;
     if (profileWalletAddress) return;
+    if (walletSyncAttempts >= 3) return;
     const embedded = findEmbeddedWallet(wallets);
     if (!embedded) return;
     walletSyncedRef.current = true;
@@ -95,8 +101,9 @@ export function PrivySessionSync() {
       walletAddress: embedded.address,
     }).catch(() => {
       walletSyncedRef.current = false;
+      setWalletSyncAttempts((n) => n + 1);
     });
-  }, [firebaseUser, hasProfile, profileWalletAddress, walletsReady, wallets]);
+  }, [firebaseUser, hasProfile, profileWalletAddress, walletsReady, wallets, walletSyncAttempts]);
 
   return null;
 }

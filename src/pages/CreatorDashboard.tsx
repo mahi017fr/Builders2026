@@ -524,6 +524,12 @@ export function CreatorDashboard({
   } = useAuth();
   const { showToast } = useToast();
 
+  // Privy embedded wallet (auto-created on X connect). The overview
+  // balance card falls back to it when the profile has no saved
+  // address yet — the Firestore save is async and may still be
+  // pending — exactly like MyWalletCard does below.
+  const { wallets } = useWallets();
+
   // Sidebar avatar — fully automatic, never set by hand. Priority:
   //   1. the approved profile's X avatar (already X-swapped on load),
   //   2. the pending application's X avatar (unavatar URL from Join),
@@ -918,7 +924,8 @@ export function CreatorDashboard({
     ? tracked[(creatorProfile.username || '').toLowerCase()]
     : undefined;
 
-  const walletAddress = creatorProfile?.walletAddress || '';
+  const walletAddress =
+    creatorProfile?.walletAddress || findEmbeddedWallet(wallets)?.address || '';
   const currentSection = sectionForTab(tab);
 
   const myRankIndex = leaderboard.findIndex((p) => p.uid === firebaseUser.uid);
