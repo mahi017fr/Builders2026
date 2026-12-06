@@ -28,6 +28,7 @@ import {
   CreatorProfile,
   MetricRecord,
   NotificationItem,
+  PayoutRequest,
   PlatformSettings,
   Project,
   ProjectApplication,
@@ -351,6 +352,7 @@ export async function updateOwnCreatorProfile(
   if (payload.youtubeUrl) allowed.youtubeUrl = payload.youtubeUrl;
   if (payload.portfolioUrl) allowed.portfolioUrl = payload.portfolioUrl;
   if (payload.specialty) allowed.specialty = payload.specialty;
+  if (payload.walletAddress) allowed.walletAddress = payload.walletAddress;
 
   try {
     await updateDoc(doc(db, 'profiles', uid), allowed);
@@ -531,6 +533,66 @@ export async function fetchCreatorRewards(creatorUid: string): Promise<Reward[]>
     return snap.docs.map((d) => d.data() as Reward);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'rewards');
+  }
+}
+
+/** Create a USDC withdrawal (payout) request for a creator. The request
+ * starts as 'pending' — an admin reviews and pays it out. The amount
+ * must be positive and the payout wallet address must be set. */
+export async function createPayoutRequest(params: {
+  creatorUid: string;
+  creatorName: string;
+  amount: number;
+  walletAddress: string;
+}): Promise<string> {
+  const amount = Math.floor(Number(params.amount));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Enter a withdrawal amount greater than 0 USDC.');
+  }
+  const walletAddress = (params.walletAddress || '').trim();
+  if (walletAddress.length < 20 || walletAddress.length > 100) {
+    throw new Error('Add your USDC payout wallet address first.');
+  }
+  const payoutId = makeId('payout');
+  const ref = doc(db, 'payoutRequests', payoutId);
+  try {
+    await setDoc(
+      ref,
+      cleanOptional({
+        payoutId,
+        creatorUid: params.creatorUid,
+        creatorName: params.creatorName,
+        amount,
+        currency: 'USDC',
+        walletAddress,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    return payoutId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'payoutRequests');
+  }
+}
+
+/** A creator's own payout (withdrawal) requests, newest first. */
+export async function fetchCreatorPayoutRequests(
+  creatorUid: string
+): Promise<PayoutRequest[]> {
+  try {
+    const q = query(
+      collection(db, 'payoutRequests'),
+      where('creatorUid', '==', creatorUid),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    const rows = snap.docs.map((d) => d.data() as PayoutRequest);
+    const ts = (v: any) =>
+      typeof v?.toMillis === 'function' ? v.toMillis() : 0;
+    return rows.sort((a, b) => ts(b.createdAt) - ts(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'payoutRequests');
   }
 }
 
