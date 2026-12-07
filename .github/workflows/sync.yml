@@ -1,0 +1,79 @@
+# X-data sync — daily refresh of creator X profiles, campaign-post
+# metrics and site-wide totals in Firestore.
+#
+# MANUAL FILE — workflow files CANNOT be pushed via the GitHub API
+# (403, workflow scope). Paste this file's contents into the repo via
+# the GitHub web UI: .github/workflows/sync.yml (Add file → Create new
+# file, or upload). See docs/x-data-sync.md for the full setup.
+#
+# Runs once a day at 02:00 Dhaka (20:00 UTC). The sync job is the ONLY
+# writer of creators/*, campaignPosts/* and siteStats/* — it uses the
+# Firebase service account, which bypasses Firestore rules.
+# The OLD 3-hourly creator-stats workflow (.github/workflows/creator-stats.yml)
+# is superseded by this one; consider removing it from the web UI once
+# this workflow has run successfully at least once.
+
+name: Sync X data
+
+on:
+  schedule:
+    # 02:00 Asia/Dhaka = 20:00 UTC (Dhaka is UTC+6, no DST).
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+# A run must never overlap another: the three scripts write the same
+# collections, so a second run queues behind the first instead of
+# cancelling it.
+concurrency:
+  group: x-data-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      # The repo's lockfile is bun.lock (no package-lock.json), so the
+      # install must be bun, not `npm ci`.
+      - name: Install dependencies
+        run: bun install
+
+      # 1. Creator X profiles + daily snapshots (creators/{uid},
+      #    creators/{uid}/snapshots/{YYYY-MM-DD}).
+      - name: Sync creator profiles
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TWITTERAPI_IO_KEY: ${{ secrets.TWITTERAPI_IO_KEY }}
+          PAID_FALLBACK_ENABLED: "false"
+          PAID_FALLBACK_MAX_CALLS: "20"
+        run: node scripts/sync-profiles.mjs
+
+      # 2. Campaign-post metrics + daily history (campaignPosts/{id},
+      #    campaignPosts/{id}/metricsHistory/{YYYY-MM-DD}).
+      - name: Sync campaign post metrics
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TWITTERAPI_IO_KEY: ${{ secrets.TWITTERAPI_IO_KEY }}
+          PAID_FALLBACK_ENABLED: "false"
+          PAID_FALLBACK_MAX_CALLS: "20"
+        run: node scripts/sync-campaign-posts.mjs
+
+      # 3. Site-wide totals (siteStats/global). Reads creators,
+      #    campaignPosts and rewards — must run AFTER steps 1 and 2.
+      - name: Compute site stats
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/compute-site-stats.mjs
