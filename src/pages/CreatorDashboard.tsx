@@ -333,7 +333,7 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
       'https://1rpc.io/base',
       'https://base.drpc.org',
     ];
-    const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029';
+    const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
     const data =
       '0x70a08231' + address.slice(2).toLowerCase().padStart(64, '0');
     const formatUsdc = (raw: bigint): string => {

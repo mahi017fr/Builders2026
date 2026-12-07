@@ -12,7 +12,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * USDC contract's balanceOf(address), trying each endpoint in turn
  * until one answers. If every RPC fails, falls back to the Base
  * Blockscout explorer REST API (tokenbalance, no key). USDC on Base:
- * 0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029, 6 decimals.
+ * 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913, 6 decimals.
  *
  * Response: { address, chain: 'base', chainId: 8453, usdc: "0.10",
  *             raw: "100000" } — usdc is formatted to 2 decimals.
@@ -34,7 +34,7 @@ const BASE_RPCS = [
   'https://1rpc.io/base',
   'https://base.drpc.org',
 ];
-const USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029';
+const USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 const CHAIN_ID = 8453;
 const BALANCE_OF_SELECTOR = '0x70a08231';
 
