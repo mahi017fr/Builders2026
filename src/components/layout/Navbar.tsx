@@ -31,7 +31,7 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-3.5 pb-2 bg-gradient-to-b from-[#000000] via-[#000000]/90 to-transparent pointer-events-none">
-      <div className="max-w-5xl mx-auto rounded-full bg-[#000000] border border-white/[0.08] px-2.5 sm:px-3 py-2 flex items-center justify-between gap-6 shadow-[0_14px_40px_rgba(0,0,0,0.85)] pointer-events-auto">
+      <div className="max-w-5xl mx-auto rounded-full bg-[#000000] border border-white/[0.08] px-2.5 sm:px-3 py-2 flex items-center justify-between gap-6 shadow-[0_6px_20px_rgba(0,0,0,0.10)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.85)] pointer-events-auto">
         {/* Zone 1: Gold Akatsuki cloud + AKATSUKI wordmark */}
         <button
           type="button"
@@ -132,7 +132,7 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden max-w-5xl mx-auto mt-2 rounded-2xl bg-[#000000] border border-white/[0.08] p-4 space-y-1.5 shadow-[0_18px_45px_rgba(0,0,0,0.9)] pointer-events-auto">
+        <div className="md:hidden max-w-5xl mx-auto mt-2 rounded-2xl bg-[#000000] border border-white/[0.08] p-4 space-y-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] dark:shadow-[0_18px_45px_rgba(0,0,0,0.9)] pointer-events-auto">
           <button
             type="button"
             onClick={() => handleNav('home')}
