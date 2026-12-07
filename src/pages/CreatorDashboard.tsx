@@ -308,10 +308,15 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
   const embedded = findEmbeddedWallet(wallets);
   const address = embedded?.address || profileWalletAddress || '';
 
-  // Live on-chain wallet balance (USDC on Base) via /api/wallet-balance.
+  // Live on-chain wallet balance (USDC on Base).
   // Separate from "Total Balance" (campaign earnings from Firestore).
   // Loading or a failed fetch shows "—" — never a fake 0, never an
   // error banner. A real fetched 0 shows as "0.00 USDC".
+  //
+  // The balance is read directly from the browser first: the user's
+  // residential IP is far less likely to be blocked than a data-centre
+  // IP, and the public Base RPCs were refusing the server-side route.
+  // If every browser RPC fails, it falls back to /api/wallet-balance.
   const [balance, setBalance] = useState<string | null>(null);
   const [balanceFailed, setBalanceFailed] = useState(false);
   const [balanceLoading, setBalanceLoading] = useState(false);
@@ -321,16 +326,66 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
     let cancelled = false;
     setBalanceLoading(true);
     setBalanceFailed(false);
-    fetch(`/api/wallet-balance?address=${encodeURIComponent(address)}`)
-      .then(async (r) => {
-        if (!r.ok) throw new Error('balance fetch failed');
-        const data = (await r.json()) as { usdc?: unknown };
-        if (cancelled) return;
-        if (typeof data?.usdc === 'string' && /^\d+\.\d{2}$/.test(data.usdc)) {
-          setBalance(data.usdc);
-        } else {
-          setBalanceFailed(true);
+    const rpcs = [
+      'https://mainnet.base.org',
+      'https://base.publicnode.com',
+      'https://base.llamarpc.com',
+      'https://1rpc.io/base',
+      'https://base.drpc.org',
+    ];
+    const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029';
+    const data =
+      '0x70a08231' + address.slice(2).toLowerCase().padStart(64, '0');
+    const formatUsdc = (raw: bigint): string => {
+      const whole = raw / 1000000n;
+      const frac = raw % 1000000n;
+      let hundredths = Number((frac + 5000n) / 10000n);
+      let w = whole;
+      if (hundredths === 100) {
+        hundredths = 0;
+        w = whole + 1n;
+      }
+      return `${w.toString()}.${hundredths.toString().padStart(2, '0')}`;
+    };
+    const browserBalance = async (): Promise<string> => {
+      for (const rpc of rpcs) {
+        try {
+          const res = await fetch(rpc, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'eth_call',
+              params: [{ to: usdc, data }, 'latest'],
+            }),
+            signal: AbortSignal.timeout(12000),
+          });
+          if (!res.ok) continue;
+          const body = (await res.json()) as { result?: unknown };
+          const result = body.result;
+          if (typeof result === 'string' && /^0x[0-9a-fA-F]{64}$/.test(result)) {
+            return formatUsdc(BigInt(result));
+          }
+        } catch {
+          // try the next RPC
         }
+      }
+      throw new Error('all browser RPCs failed');
+    };
+    const serverBalance = async (): Promise<string> => {
+      const r = await fetch(`/api/wallet-balance?address=${encodeURIComponent(address)}`);
+      if (!r.ok) throw new Error('balance fetch failed');
+      const data = (await r.json()) as { usdc?: unknown };
+      if (typeof data?.usdc === 'string' && /^\d+\.\d{2}$/.test(data.usdc)) {
+        return data.usdc;
+      }
+      throw new Error('bad server balance');
+    };
+    browserBalance()
+      .catch(() => serverBalance())
+      .then((value) => {
+        if (!cancelled) setBalance(value);
       })
       .catch(() => {
         if (!cancelled) setBalanceFailed(true);
