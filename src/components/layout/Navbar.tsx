@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Menu, Moon, Sun, User, X } from 'lucide-react';
 import { AppRoute } from '../../types/builders';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { isPrivyXUser } from '../../lib/privy';
+import { isGooglePhotoUrl, unavatarUrl } from '../../lib/xAvatar';
 import { Button } from '../ui/Primitives';
 import { AKATSUKI_CLOUD_SRC } from '../ui/BuildersBlockLogo';
 
@@ -13,9 +15,37 @@ interface NavbarProps {
 }
 
 export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
-  const { firebaseUser, isAdmin, unreadCount } = useAuth();
+  const { firebaseUser, userAccount, creatorProfile, isAdmin, unreadCount } =
+    useAuth();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Approved creator — same check as HomePage/ProgramsPage: signed in +
+  // (email verified OR Privy X user — X users skip email gates, X OAuth
+  // IS their verification) + profile verificationStatus approved.
+  const isApprovedCreator =
+    Boolean(
+      firebaseUser && (firebaseUser.emailVerified || isPrivyXUser(firebaseUser))
+    ) && creatorProfile?.verificationStatus === 'approved';
+
+  // Round X avatar for the mobile navbar icon — fully automatic, never
+  // set by hand, same source as the dashboard sidebar avatar: the
+  // approved profile's X avatar, then the signed-in X user's stored X
+  // avatar, then the X picture derived from the username (unavatar).
+  // A Google/Gmail photo is never used. Without any URL the icon falls
+  // back to a generic person icon (never a broken image).
+  const profileAvatarUrl = (() => {
+    const stored = creatorProfile?.avatarUrl;
+    if (stored && !isGooglePhotoUrl(stored)) return stored;
+    if (isPrivyXUser(firebaseUser)) {
+      const accountPhoto = userAccount?.photoURL;
+      if (accountPhoto && !isGooglePhotoUrl(accountPhoto)) return accountPhoto;
+    }
+    return (
+      unavatarUrl(creatorProfile?.username || userAccount?.xUsername || '') ||
+      undefined
+    );
+  })();
 
   const navItems: { label: string; route: AppRoute }[] = [
     { label: 'Programs', route: 'programs' },
@@ -118,16 +148,43 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
           )}
         </div>
 
-        {/* Mobile menu trigger */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={mobileOpen}
-          className="md:hidden p-2 text-zinc-300 hover:text-amber-300 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 mr-1"
-        >
-          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-        </button>
+        {/* Mobile: approved creator's round X avatar + menu trigger.
+            The avatar shows ONLY for approved creators and opens the
+            creator dashboard. Signed-out and non-approved users see
+            just the hamburger. */}
+        <div className="md:hidden flex items-center gap-2 shrink-0">
+          {isApprovedCreator && (
+            <button
+              type="button"
+              onClick={() => handleNav('dashboard')}
+              aria-label="Open your dashboard"
+              title="Open your dashboard"
+              className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+            >
+              {profileAvatarUrl ? (
+                <img
+                  src={profileAvatarUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-full object-cover ring-2 ring-amber-400/60"
+                />
+              ) : (
+                <span className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/[0.08] inline-flex items-center justify-center text-zinc-200">
+                  <User className="w-4 h-4" />
+                </span>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            className="p-2 text-zinc-300 hover:text-amber-300 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 mr-1"
+          >
+            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer */}
