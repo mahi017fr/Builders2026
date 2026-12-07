@@ -8,9 +8,10 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * to the wallet is actually visible (the dashboard previously showed
  * no on-chain balance at all — only Firestore campaign earnings).
  *
- * Calls the public Base RPC (https://mainnet.base.org, no key) with a
- * JSON-RPC eth_call to the USDC contract's balanceOf(address). USDC on
- * Base: 0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029, 6 decimals.
+ * Calls public Base RPCs (no key) with a JSON-RPC eth_call to the
+ * USDC contract's balanceOf(address), trying each endpoint in turn
+ * until one answers. USDC on Base:
+ * 0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029, 6 decimals.
  *
  * Response: { address, chain: 'base', chainId: 8453, usdc: "0.10",
  *             raw: "100000" } — usdc is formatted to 2 decimals.
@@ -18,7 +19,13 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * unreachable or returns a malformed result (never a fake 0).
  */
 
-const BASE_RPC = 'https://mainnet.base.org';
+const BASE_RPCS = [
+  'https://mainnet.base.org',
+  'https://base.publicnode.com',
+  'https://base.llamarpc.com',
+  'https://1rpc.io/base',
+  'https://base.drpc.org',
+];
 const USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029';
 const CHAIN_ID = 8453;
 const BALANCE_OF_SELECTOR = '0x70a08231';
@@ -43,34 +50,39 @@ function formatUsdc(raw: bigint): string {
 async function fetchBalanceRaw(address: string): Promise<bigint> {
   const data =
     BALANCE_OF_SELECTOR + address.slice(2).toLowerCase().padStart(64, '0');
-  let lastErr: unknown = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const res = await fetch(BASE_RPC, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: attempt,
-          method: 'eth_call',
-          params: [{ to: USDC_BASE, data }, 'latest'],
-        }),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (!res.ok) throw new Error(`Base RPC HTTP ${res.status}`);
-      const body = (await res.json()) as { result?: unknown; error?: unknown };
-      if (body.error) throw new Error('Base RPC error: ' + JSON.stringify(body.error));
-      const result = body.result;
-      // A real balanceOf always returns 32 bytes (0x + 64 hex chars).
-      // An empty/short result means the call did not execute — treat
-      // it as an RPC failure, never as a zero balance.
-      if (typeof result !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(result)) {
-        throw new Error('Base RPC returned a malformed balanceOf result');
+  let lastErr: unknown = new Error('No Base RPC endpoint answered');
+  // Try each public Base RPC in turn until one returns a valid 32-byte
+  // balanceOf result. The public endpoints are rate-limited and flaky,
+  // so a single endpoint is not reliable enough.
+  for (const rpc of BASE_RPCS) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(rpc, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: attempt,
+            method: 'eth_call',
+            params: [{ to: USDC_BASE, data }, 'latest'],
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!res.ok) throw new Error(`Base RPC HTTP ${res.status}`);
+        const body = (await res.json()) as { result?: unknown; error?: unknown };
+        if (body.error) throw new Error('Base RPC error: ' + JSON.stringify(body.error));
+        const result = body.result;
+        // A real balanceOf always returns 32 bytes (0x + 64 hex chars).
+        // An empty/short result means the call did not execute — treat
+        // it as an RPC failure, never as a zero balance.
+        if (typeof result !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(result)) {
+          throw new Error('Base RPC returned a malformed balanceOf result');
+        }
+        return BigInt(result);
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * attempt));
       }
-      return BigInt(result);
-    } catch (e) {
-      lastErr = e;
-      if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * attempt));
     }
   }
   throw lastErr;
