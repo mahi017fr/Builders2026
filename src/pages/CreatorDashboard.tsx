@@ -316,9 +316,11 @@ function WalletQR({ address, size = 188 }: { address: string; size?: number }) {
 function MyWalletCard({
   profileWalletAddress,
   balanceLabel,
+  ethBalanceLabel,
 }: {
   profileWalletAddress: string;
   balanceLabel: string;
+  ethBalanceLabel: string;
 }) {
   const { wallets, ready } = useWallets();
   const { exportWallet } = useExportWallet();
@@ -411,6 +413,19 @@ function MyWalletCard({
             </div>
             <p className="font-display text-lg font-semibold text-white tabular-nums whitespace-nowrap">
               {balanceLabel}
+            </p>
+          </div>
+
+          {/* Live Base ETH balance — the gas money for payouts. */}
+          <div className="flex items-baseline justify-between gap-3 border-t border-white/[0.06] pt-4">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400">
+                Base ETH
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">Gas fee balance · live on-chain</p>
+            </div>
+            <p className="font-display text-lg font-semibold text-white tabular-nums whitespace-nowrap">
+              {ethBalanceLabel}
             </p>
           </div>
 
@@ -916,6 +931,63 @@ export function CreatorDashboard({
     walletBalanceLoading || walletBalanceFailed || walletBalance === null
       ? '—'
       : `${walletBalance} USDC`;
+
+  // Live Base ETH balance — the gas money. Shown on the Overview (next
+  // to Paid/Pending) and in the My Wallet card, so the creator always
+  // sees how much ETH they have for fees without opening Payout.
+  const [ethBalance, setEthBalance] = useState<string | null>(null);
+  const [ethBalanceLoading, setEthBalanceLoading] = useState(true);
+
+  useEffect(() => {
+    if (!walletAddress) {
+      setEthBalance(null);
+      setEthBalanceLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setEthBalanceLoading(true);
+    const rpcs = [
+      'https://mainnet.base.org',
+      'https://base.publicnode.com',
+      'https://base.llamarpc.com',
+      'https://1rpc.io/base',
+      'https://base.drpc.org',
+    ];
+    (async () => {
+      for (const rpc of rpcs) {
+        try {
+          const res = await fetch(rpc, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'eth_getBalance',
+              params: [walletAddress, 'latest'],
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!res.ok) continue;
+          const body = (await res.json()) as { result?: unknown };
+          if (typeof body.result === 'string' && /^0x[0-9a-fA-F]+$/.test(body.result)) {
+            if (!cancelled) setEthBalance(formatEth(BigInt(body.result)));
+            return;
+          }
+        } catch {
+          // try the next RPC
+        }
+      }
+      // every RPC failed — leave the balance as null ('—')
+    })().finally(() => {
+      if (!cancelled) setEthBalanceLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [walletAddress]);
+
+  const ethBalanceLabel =
+    ethBalanceLoading || ethBalance === null ? '—' : `${ethBalance} ETH`;
 
   // Gas estimate for the Payout transfer — so the creator sees BEFORE
   // sending exactly how much Base ETH the transfer needs. Runs when
@@ -1996,6 +2068,16 @@ export function CreatorDashboard({
                             })}
                           </span>
                         </span>
+                        <span
+                          className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]"
+                          title="Base ETH in your wallet — the gas fee for payouts"
+                        >
+                          <span className="w-2 h-2 rounded-full bg-[#627EEA]" />
+                          Base ETH
+                          <span className="font-mono text-[13px] text-[#a5a5a5]">
+                            {ethBalanceLabel}
+                          </span>
+                        </span>
                       </div>
                       {walletAddress ? (
                         <p className="mt-[18px] flex flex-wrap items-center gap-2.5 text-sm text-[#a5a5a5]">
@@ -2766,6 +2848,7 @@ export function CreatorDashboard({
                 <MyWalletCard
                   profileWalletAddress={walletAddress}
                   balanceLabel={walletBalanceLabel}
+                  ethBalanceLabel={ethBalanceLabel}
                 />
               )}
             </div>
