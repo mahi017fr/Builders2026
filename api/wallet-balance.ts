@@ -10,7 +10,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  *
  * Calls public Base RPCs (no key) with a JSON-RPC eth_call to the
  * USDC contract's balanceOf(address), trying each endpoint in turn
- * until one answers. USDC on Base:
+ * until one answers. If every RPC fails, falls back to the Base
+ * Blockscout explorer REST API (tokenbalance, no key). USDC on Base:
  * 0x833589fCD6eDb6E08f4c7C32D4f71b54bd029029, 6 decimals.
  *
  * Response: { address, chain: 'base', chainId: 8453, usdc: "0.10",
@@ -84,6 +85,27 @@ async function fetchBalanceRaw(address: string): Promise<bigint> {
         if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * attempt));
       }
     }
+  }
+  // Fallback: Base Blockscout (the chain's official explorer) REST API
+  // for the token balance. No key needed. Returns the raw balance as a
+  // decimal string, e.g. { status: "1", result: "100000" }.
+  try {
+    const url =
+      'https://base.blockscout.com/api?module=account&action=tokenbalance' +
+      `&contractaddress=${USDC_BASE}&address=${address}`;
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw new Error(`Blockscout HTTP ${res.status}`);
+    const body = (await res.json()) as { status?: unknown; result?: unknown };
+    const result = body.result;
+    if (body.status !== '1' || typeof result !== 'string' || !/^\d+$/.test(result)) {
+      throw new Error('Blockscout returned a malformed tokenbalance result');
+    }
+    return BigInt(result);
+  } catch (e) {
+    lastErr = e;
   }
   throw lastErr;
 }
