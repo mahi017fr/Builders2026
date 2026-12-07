@@ -313,10 +313,10 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
   // Loading or a failed fetch shows "—" — never a fake 0, never an
   // error banner. A real fetched 0 shows as "0.00 USDC".
   //
-  // The balance is read directly from the browser first: the user's
-  // residential IP is far less likely to be blocked than a data-centre
-  // IP, and the public Base RPCs were refusing the server-side route.
-  // If every browser RPC fails, it falls back to /api/wallet-balance.
+  // The server route (/api/wallet-balance) is tried FIRST: it reads via
+  // Alchemy (authenticated, reliable). The browser RPCs are only a
+  // fallback if the server route fails. (Browser-first was slow: each
+  // public RPC can hang for seconds before the server was even tried.)
   const [balance, setBalance] = useState<string | null>(null);
   const [balanceFailed, setBalanceFailed] = useState(false);
   const [balanceLoading, setBalanceLoading] = useState(false);
@@ -382,8 +382,8 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
       }
       throw new Error('bad server balance');
     };
-    browserBalance()
-      .catch(() => serverBalance())
+    serverBalance()
+      .catch(() => browserBalance())
       .then((value) => {
         if (!cancelled) setBalance(value);
       })
