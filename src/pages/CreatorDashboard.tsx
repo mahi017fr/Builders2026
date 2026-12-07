@@ -993,6 +993,13 @@ export function CreatorDashboard({
     };
   }, [sendStep, sendOpen, sendAmount, sendDest, walletAddress]);
 
+  // Privy: send a transaction from the creator's embedded wallet.
+  // MUST live up here (before the early returns below) — a Hook placed
+  // after a gate breaks the Rules of Hooks and crashes the dashboard
+  // with minified React error #310 (this exact bug came back once
+  // before when a hook was added after the gates).
+  const { sendTransaction } = useSendTransaction();
+
   if (!firebaseUser) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
@@ -1479,7 +1486,6 @@ export function CreatorDashboard({
   // Step 2: review, then Done sends the USDC straight from the
   // creator's embedded wallet on Base — no admin, no pending request.
   // The creator needs a little Base ETH in the wallet for the gas fee.
-  const { sendTransaction } = useSendTransaction();
   const openSend = () => {
     if (!walletAddress) {
       showToast({
