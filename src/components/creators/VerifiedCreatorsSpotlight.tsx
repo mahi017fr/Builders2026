@@ -337,10 +337,10 @@ export function VerifiedCreatorsSpotlight({
       )}
 
       {/* Stats — profile totals from siteStats/global (creators collection
-          + tracked campaign posts). Five stats; every stat shows its
+          + tracked campaign posts). Four stats; every stat shows its
           "Updated …" time from the stored updatedAt. */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-8 sm:gap-4 sm:divide-x sm:divide-white/[0.08]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-4 sm:divide-x sm:divide-white/[0.08]">
           <div className="text-center sm:text-left sm:px-5 first:pl-0">
             <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
               {formatStat(stats?.verifiedCreators)}
@@ -356,15 +356,6 @@ export function VerifiedCreatorsSpotlight({
             </p>
             <p className="text-sm font-semibold text-zinc-100 mt-2">
               Combined Followers
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
-          </div>
-          <div className="text-center sm:text-left sm:px-5">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.trackedCampaignPosts)}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Tracked Campaign Posts
             </p>
             <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
           </div>
