@@ -222,6 +222,22 @@ function truncateWallet(addr: string): string {
   return a.length > 14 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
+/** USDC decimal string -> raw base units (6 decimals), exact via BigInt. */
+function usdcToRaw(amountStr: string): bigint | null {
+  const s = amountStr.trim();
+  if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
+  const [whole = '0', frac = ''] = s.split('.');
+  return BigInt(whole || '0') * 1000000n + BigInt((frac + '000000').slice(0, 6) || '0');
+}
+
+/** Raw wei -> readable ETH string (up to 6 decimals, no trailing zeros). */
+function formatEth(wei: bigint): string {
+  const whole = wei / 1000000000000000000n;
+  const frac = wei % 1000000000000000000n;
+  const fracStr = frac.toString().padStart(18, '0').slice(0, 6).replace(/0+$/, '');
+  return fracStr ? `${whole.toString()}.${fracStr}` : whole.toString();
+}
+
 /** Robustly turn a Firestore Timestamp / string / number into a Date. */
 function toDate(v: any): Date | null {
   if (!v) return null;
@@ -901,6 +917,82 @@ export function CreatorDashboard({
       ? '—'
       : `${walletBalance} USDC`;
 
+  // Gas estimate for the Payout transfer — so the creator sees BEFORE
+  // sending exactly how much Base ETH the transfer needs. Runs when
+  // the review step (step 2) opens: estimates the USDC `transfer` gas
+  // via a Base RPC, multiplies by the live gas price, and also reads
+  // the wallet's ETH balance so we can warn when it cannot cover gas.
+  // A 20% buffer is added to the estimate (actual gas varies slightly).
+  const [gasFeeEth, setGasFeeEth] = useState<string | null>(null);
+  const [gasLoading, setGasLoading] = useState(false);
+  const [ethBalEth, setEthBalEth] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sendStep !== 2 || !sendOpen) return;
+    const rawAmount = usdcToRaw(sendAmount);
+    const dest = sendDest.trim();
+    if (!walletAddress || rawAmount === null || rawAmount <= 0n || !dest) return;
+    let cancelled = false;
+    setGasLoading(true);
+    const rpcs = [
+      'https://mainnet.base.org',
+      'https://base.publicnode.com',
+      'https://base.llamarpc.com',
+      'https://1rpc.io/base',
+      'https://base.drpc.org',
+    ];
+    const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+    const data =
+      '0xa9059cbb' +
+      dest.slice(2).toLowerCase().padStart(64, '0') +
+      rawAmount.toString(16).padStart(64, '0');
+    const rpcCall = async (method: string, params: unknown[]): Promise<string> => {
+      for (const rpc of rpcs) {
+        try {
+          const res = await fetch(rpc, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!res.ok) continue;
+          const body = (await res.json()) as { result?: unknown };
+          if (typeof body.result === 'string' && /^0x[0-9a-fA-F]+$/.test(body.result)) {
+            return body.result;
+          }
+        } catch {
+          // try the next RPC
+        }
+      }
+      throw new Error('all RPCs failed');
+    };
+    (async () => {
+      try {
+        const [gasHex, priceHex, balHex] = await Promise.all([
+          rpcCall('eth_estimateGas', [{ from: walletAddress, to: usdc, data }]),
+          rpcCall('eth_gasPrice', []),
+          rpcCall('eth_getBalance', [walletAddress, 'latest']),
+        ]);
+        if (cancelled) return;
+        const gas = BigInt(gasHex);
+        const price = BigInt(priceHex);
+        const feeWei = (gas * price * 120n) / 100n; // +20% buffer
+        setGasFeeEth(formatEth(feeWei));
+        setEthBalEth(formatEth(BigInt(balHex)));
+      } catch {
+        if (!cancelled) {
+          setGasFeeEth(null);
+          setEthBalEth(null);
+        }
+      } finally {
+        if (!cancelled) setGasLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sendStep, sendOpen, sendAmount, sendDest, walletAddress]);
+
   if (!firebaseUser) {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
@@ -1403,14 +1495,6 @@ export function CreatorDashboard({
     setSendErrors({});
     setSendStep(1);
     setSendOpen(true);
-  };
-
-  /** USDC decimal string -> raw base units (6 decimals), exact via BigInt. */
-  const usdcToRaw = (amountStr: string): bigint | null => {
-    const s = amountStr.trim();
-    if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
-    const [whole = '0', frac = ''] = s.split('.');
-    return BigInt(whole || '0') * 1000000n + BigInt((frac + '000000').slice(0, 6) || '0');
   };
 
   /** Step 1 validation — inline red errors; valid input advances to review.
@@ -3711,11 +3795,34 @@ export function CreatorDashboard({
                   </div>
                   <div className="flex items-center justify-between py-[11px] border-b border-[#262626] text-sm">
                     <span className="text-[#a5a5a5]">Network fee</span>
-                    <span className="font-semibold text-[#f4f4f4]">
-                      Small Base ETH gas · from your wallet
+                    <span className="font-mono font-semibold text-[#f4f4f4]">
+                      {gasLoading
+                        ? 'Estimating…'
+                        : gasFeeEth
+                          ? `~${gasFeeEth} ETH`
+                          : '—'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between py-[11px] border-b border-[#262626] text-sm">
+                    <span className="text-[#a5a5a5]">Your Base ETH</span>
+                    <span className="font-mono font-semibold text-[#f4f4f4]">
+                      {ethBalEth === null ? '—' : `${ethBalEth} ETH`}
                     </span>
                   </div>
                 </div>
+                {gasFeeEth !== null && ethBalEth !== null && Number(ethBalEth) < Number(gasFeeEth) && (
+                  <p className="text-[13px] text-[#ff8a7a] mt-4">
+                    You need ~{gasFeeEth} ETH for the gas fee, but your wallet
+                    has {ethBalEth} ETH. Deposit a little Base ETH into your
+                    wallet first, then send again.
+                  </p>
+                )}
+                {gasFeeEth === null && !gasLoading && (
+                  <p className="text-[13px] text-[#a5a5a5] mt-4">
+                    Could not estimate the gas fee — a small amount of Base ETH
+                    is needed in your wallet to send.
+                  </p>
+                )}
                 <p className="text-[13px] text-[#a5a5a5] mt-4">
                   This sends USDC directly on-chain from your wallet. You will
                   confirm the transaction in the Privy prompt.
@@ -3731,7 +3838,12 @@ export function CreatorDashboard({
                   <button
                     type="button"
                     onClick={() => void handleSendConfirm()}
-                    disabled={sendBusy}
+                    disabled={
+                      sendBusy ||
+                      (gasFeeEth !== null &&
+                        ethBalEth !== null &&
+                        Number(ethBalEth) < Number(gasFeeEth))
+                    }
                     className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
                   >
                     {sendBusy ? 'Sending…' : 'Send USDC'}
