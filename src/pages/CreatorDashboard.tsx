@@ -308,6 +308,44 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
   const embedded = findEmbeddedWallet(wallets);
   const address = embedded?.address || profileWalletAddress || '';
 
+  // Live on-chain wallet balance (USDC on Base) via /api/wallet-balance.
+  // Separate from "Total Balance" (campaign earnings from Firestore).
+  // Loading or a failed fetch shows "—" — never a fake 0, never an
+  // error banner. A real fetched 0 shows as "0.00 USDC".
+  const [balance, setBalance] = useState<string | null>(null);
+  const [balanceFailed, setBalanceFailed] = useState(false);
+  const [balanceLoading, setBalanceLoading] = useState(false);
+
+  useEffect(() => {
+    if (!address) return;
+    let cancelled = false;
+    setBalanceLoading(true);
+    setBalanceFailed(false);
+    fetch(`/api/wallet-balance?address=${encodeURIComponent(address)}`)
+      .then(async (r) => {
+        if (!r.ok) throw new Error('balance fetch failed');
+        const data = (await r.json()) as { usdc?: unknown };
+        if (cancelled) return;
+        if (typeof data?.usdc === 'string' && /^\d+\.\d{2}$/.test(data.usdc)) {
+          setBalance(data.usdc);
+        } else {
+          setBalanceFailed(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setBalanceFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setBalanceLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  const balanceLabel =
+    balanceLoading || balanceFailed || balance === null ? '—' : `${balance} USDC`;
+
   const handleCopy = async () => {
     if (!address) return;
     try {
@@ -376,6 +414,21 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
                   : 'This is the payout address you set. Your recovery phrase lives in the wallet app where you created this address — AkatsukiLabs does not hold it.'}
               </p>
             </div>
+          </div>
+
+          {/* Live on-chain wallet balance (Base USDC). Separate from
+              "Total Balance" (campaign earnings) — this is the money
+              actually sitting in the wallet, including direct deposits. */}
+          <div className="flex items-baseline justify-between gap-3 border-t border-white/[0.06] pt-4">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-[0.2em] text-zinc-400">
+                Wallet Balance
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">USDC on Base · live on-chain</p>
+            </div>
+            <p className="font-display text-lg font-semibold text-white tabular-nums whitespace-nowrap">
+              {balanceLabel}
+            </p>
           </div>
 
           {embedded && (
