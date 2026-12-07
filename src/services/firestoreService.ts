@@ -1370,6 +1370,60 @@ export async function adminSaveReward(params: {
   }
 }
 
+/** Admin: update a payout request (mark paid / reject). The payout doc
+ * rules only allow these keys, so NO `updatedBy` field here — the
+ * immutable fields (payoutId / creatorUid / amount / walletAddress /
+ * createdAt) are never touched. The admin sends the USDC on-chain
+ * themselves, then records the tx hash here as proof. */
+export async function adminSavePayoutRequest(params: {
+  existingPayout: PayoutRequest;
+  status: 'paid' | 'rejected' | 'approved';
+  txReference?: string;
+  adminFeedback?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<string> {
+  const payoutId = params.existingPayout.payoutId;
+  const ref = doc(db, 'payoutRequests', payoutId);
+  try {
+    await updateDoc(
+      ref,
+      cleanOptional({
+        status: params.status,
+        txReference: params.txReference || undefined,
+        adminFeedback: params.adminFeedback || undefined,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: `PAYOUT_${params.status.toUpperCase()}`,
+      targetCollection: 'payoutRequests',
+      targetId: payoutId,
+      reason: `${params.existingPayout.amount} ${params.existingPayout.currency}${
+        params.txReference ? ` · tx ${params.txReference}` : ''
+      }`,
+      notification: {
+        recipientUid: params.existingPayout.creatorUid,
+        title: `Payout ${params.status}: ${params.existingPayout.amount} ${params.existingPayout.currency}`,
+        message:
+          params.status === 'paid'
+            ? `Your ${params.existingPayout.amount} USDC withdrawal was paid out${
+                params.txReference ? ` (tx ${params.txReference})` : ''
+              }.`
+            : `Your ${params.existingPayout.amount} USDC withdrawal request was ${params.status}.`,
+        category: 'reward',
+        linkView: 'dashboard',
+      },
+    });
+    return payoutId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `payoutRequests/${payoutId}`);
+  }
+}
+
 export async function adminSavePlatformSettings(params: {
   settings: Omit<PlatformSettings, 'updatedBy' | 'updatedAt'>;
   adminUid: string;

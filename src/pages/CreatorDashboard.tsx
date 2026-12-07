@@ -1383,7 +1383,8 @@ export function CreatorDashboard({
   };
 
   // ---- Send / Withdraw (USDC payout request) — 2 steps ----
-  // Step 1: amount + destination (prefilled with the saved wallet).
+  // Step 1: amount + destination. The destination starts EMPTY — the
+  // creator types their payout address; nothing is pre-filled.
   // Step 2: review (Amount / To / Network fee) then Done submits.
   const openSend = () => {
     if (!walletAddress) {
@@ -1396,7 +1397,7 @@ export function CreatorDashboard({
       return;
     }
     setSendAmount('');
-    setSendDest(walletAddress);
+    setSendDest('');
     setSendErrors({});
     setSendStep(1);
     setSendOpen(true);
