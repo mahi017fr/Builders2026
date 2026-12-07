@@ -20,7 +20,6 @@ import {
   Trash2,
   Trophy,
   Users,
-  Wallet,
 } from 'lucide-react';
 import {
   Bar,
@@ -39,7 +38,6 @@ import {
   CreatorApplication,
   CreatorProfile,
   MetricRecord,
-  PayoutRequest,
   PlatformSettings,
   Project,
   ProjectApplication,
@@ -59,7 +57,6 @@ import {
   adminReviewCreatorApplication,
   adminReviewSubmissionAndMetrics,
   adminSaveCampaign,
-  adminSavePayoutRequest,
   adminSavePlatformSettings,
   adminSaveProject,
   adminSaveReward,
@@ -107,7 +104,6 @@ type AdminTab =
   | 'analytics'
   | 'leaderboard'
   | 'rewards'
-  | 'payouts'
   | 'notifications'
   | 'settings'
   | 'audit';
@@ -145,10 +141,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [metrics, setMetrics] = useState<MetricRecord[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
-  const [payoutRequests, setPayoutRequests] = useState<PayoutRequest[]>([]);
-  // Per-request tx-hash input on the Payouts tab (admin types the
-  // on-chain tx hash before marking a request paid).
-  const [payoutTx, setPayoutTx] = useState<Record<string, string>>({});
   const [auditLogs, setAuditLogs] = useState<AdminLog[]>([]);
   // Campaign-post scoring (new model): per-creator totals summed from
   // the creator's tracked campaignPosts — views + likes + replies +
@@ -263,7 +255,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         subList,
         metList,
         rewList,
-        payList,
         logList,
         cfg,
       ] = await Promise.all([
@@ -277,7 +268,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         adminFetchCollection<Submission>('submissions'),
         adminFetchCollection<MetricRecord>('metricRecords'),
         adminFetchCollection<Reward>('rewards'),
-        adminFetchCollection<PayoutRequest>('payoutRequests'),
         adminFetchCollection<AdminLog>('adminLogs'),
         fetchPlatformSettings(),
       ]);
@@ -291,13 +281,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setSubmissions(subList);
       setMetrics(metList);
       setRewards(rewList);
-      setPayoutRequests(
-        payList.sort((a, b) => {
-          const ta = a.createdAt?.toMillis?.() ?? 0;
-          const tb = b.createdAt?.toMillis?.() ?? 0;
-          return tb - ta;
-        })
-      );
       setAuditLogs(
         logList.sort((a, b) => {
           const ta = a.createdAt?.toMillis?.() ?? 0;
@@ -856,7 +839,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
     { id: 'rewards', label: 'Rewards', icon: Award },
-    { id: 'payouts', label: 'Payouts', icon: Wallet },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'settings', label: 'Admin Settings', icon: Settings },
     { id: 'audit', label: 'Audit Logs', icon: ScrollText },
@@ -2552,166 +2534,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 >
                                   Mark Paid
                                 </Button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {tab === 'payouts' && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <h1 className="font-display text-2xl font-bold text-white">
-                      Payout Requests
-                    </h1>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={payoutRequests.length === 0}
-                      onClick={() =>
-                        exportRowsToCsv(
-                          'builders-payouts-report.csv',
-                          payoutRequests.map((p) => ({
-                            payoutId: p.payoutId,
-                            creatorName: p.creatorName,
-                            amount: p.amount,
-                            currency: p.currency,
-                            walletAddress: p.walletAddress,
-                            status: p.status,
-                            txReference: p.txReference || '',
-                          }))
-                        )
-                      }
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>Export CSV</span>
-                    </Button>
-                  </div>
-
-                  <p className="text-sm text-zinc-400 leading-relaxed">
-                    Creators request a withdrawal from their dashboard. Send the USDC
-                    to the destination wallet from your own wallet, then paste the
-                    on-chain tx hash below and mark the request paid. The creator is
-                    notified automatically.
-                  </p>
-
-                  <div className="flex flex-wrap gap-2.5">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]">
-                      <span className="w-2 h-2 rounded-full bg-[#F5B82E] dark:bg-white" />
-                      Pending
-                      <span className="font-mono text-[13px] text-[#a5a5a5]">
-                        {payoutRequests.filter((p) => p.status === 'pending').length}
-                      </span>
-                    </span>
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]">
-                      <span className="w-2 h-2 rounded-full bg-[#5fe08a]" />
-                      Paid out
-                      <span className="font-mono text-[13px] text-[#a5a5a5]">
-                        {payoutRequests
-                          .filter((p) => p.status === 'paid')
-                          .reduce((sum, p) => sum + p.amount, 0)
-                          .toLocaleString()}{' '}
-                        USDC
-                      </span>
-                    </span>
-                  </div>
-
-                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
-                    <table className="w-full text-left text-sm min-w-[820px]">
-                      <thead>
-                        <tr className="border-b border-white/[0.08] text-zinc-400">
-                          <th className="py-3 px-4 font-medium">Creator</th>
-                          <th className="py-3 px-4 font-medium text-right">Amount</th>
-                          <th className="py-3 px-4 font-medium">Destination</th>
-                          <th className="py-3 px-4 font-medium">Status</th>
-                          <th className="py-3 px-4 font-medium">Requested</th>
-                          <th className="py-3 px-4 font-medium">Tx reference</th>
-                          <th className="py-3 px-4 font-medium text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {payoutRequests.length === 0 && (
-                          <tr>
-                            <td colSpan={7} className="py-8 px-4 text-center text-zinc-500">
-                              No payout requests yet.
-                            </td>
-                          </tr>
-                        )}
-                        {payoutRequests.map((p) => (
-                          <tr key={p.payoutId} className="border-b border-white/[0.04]">
-                            <td className="py-3.5 px-4 font-medium text-white">
-                              {p.creatorName}
-                            </td>
-                            <td className="py-3.5 px-4 text-right font-mono text-white tabular-nums">
-                              {p.amount.toLocaleString()} {p.currency}
-                            </td>
-                            <td className="py-3.5 px-4 font-mono text-xs text-zinc-300 truncate max-w-[180px]" title={p.walletAddress}>
-                              {p.walletAddress}
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <StatusLabel status={p.status} />
-                            </td>
-                            <td className="py-3.5 px-4 text-zinc-300">
-                              {p.createdAt?.toMillis
-                                ? new Date(p.createdAt.toMillis()).toLocaleDateString()
-                                : '—'}
-                            </td>
-                            <td className="py-3.5 px-4 font-mono text-xs text-zinc-300 truncate max-w-[160px]" title={p.txReference || ''}>
-                              {p.txReference || '—'}
-                            </td>
-                            <td className="py-3.5 px-4">
-                              {p.status === 'pending' ? (
-                                <div className="flex items-center justify-end gap-2">
-                                  <input
-                                    type="text"
-                                    value={payoutTx[p.payoutId] || ''}
-                                    onChange={(e) =>
-                                      setPayoutTx((prev) => ({
-                                        ...prev,
-                                        [p.payoutId]: e.target.value,
-                                      }))
-                                    }
-                                    placeholder="Tx hash (0x…)"
-                                    className="w-40 rounded-lg border border-white/10 bg-[#0A0A0D] px-3 py-2 font-mono text-xs text-white placeholder:text-zinc-500"
-                                  />
-                                  <Button
-                                    size="sm"
-                                    onClick={async () => {
-                                      await adminSavePayoutRequest({
-                                        existingPayout: p,
-                                        status: 'paid',
-                                        txReference: (payoutTx[p.payoutId] || '').trim() || 'Manual settlement',
-                                        adminUid,
-                                        adminEmail,
-                                      });
-                                      await loadAll();
-                                    }}
-                                  >
-                                    Mark Paid
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="secondary"
-                                    onClick={async () => {
-                                      await adminSavePayoutRequest({
-                                        existingPayout: p,
-                                        status: 'rejected',
-                                        adminFeedback: 'Rejected by admin',
-                                        adminUid,
-                                        adminEmail,
-                                      });
-                                      await loadAll();
-                                    }}
-                                  >
-                                    Reject
-                                  </Button>
-                                </div>
-                              ) : (
-                                <span className="text-zinc-500 text-xs">—</span>
                               )}
                             </td>
                           </tr>

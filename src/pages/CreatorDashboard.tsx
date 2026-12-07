@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { useExportWallet, useWallets } from '@privy-io/react-auth';
+import { useExportWallet, useSendTransaction, useWallets } from '@privy-io/react-auth';
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -48,7 +48,6 @@ import { useAuth } from '../context/AuthContext';
 import {
   applyToCampaign,
   createCampaignSubmission,
-  createPayoutRequest,
   fetchCreatorCampaignApplications,
   fetchCreatorPayoutRequests,
   fetchCreatorRewards,
@@ -1382,10 +1381,13 @@ export function CreatorDashboard({
     }
   };
 
-  // ---- Send / Withdraw (USDC payout request) — 2 steps ----
+  // ---- Send / Withdraw (USDC payout) — 2 steps, DIRECT on-chain ----
   // Step 1: amount + destination. The destination starts EMPTY — the
   // creator types their payout address; nothing is pre-filled.
-  // Step 2: review (Amount / To / Network fee) then Done submits.
+  // Step 2: review, then Done sends the USDC straight from the
+  // creator's embedded wallet on Base — no admin, no pending request.
+  // The creator needs a little Base ETH in the wallet for the gas fee.
+  const { sendTransaction } = useSendTransaction();
   const openSend = () => {
     if (!walletAddress) {
       showToast({
@@ -1403,14 +1405,29 @@ export function CreatorDashboard({
     setSendOpen(true);
   };
 
-  /** Step 1 validation — inline red errors; valid input advances to review. */
+  /** USDC decimal string -> raw base units (6 decimals), exact via BigInt. */
+  const usdcToRaw = (amountStr: string): bigint | null => {
+    const s = amountStr.trim();
+    if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
+    const [whole = '0', frac = ''] = s.split('.');
+    return BigInt(whole || '0') * 1000000n + BigInt((frac + '000000').slice(0, 6) || '0');
+  };
+
+  /** Step 1 validation — inline red errors; valid input advances to review.
+   * The limit is the live on-chain wallet balance (not campaign earnings):
+   * this is a direct wallet-to-wallet transfer. */
   const handleSendNext = () => {
     const errs: { amount?: string; dest?: string } = {};
-    const amount = Math.floor(Number(sendAmount));
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const rawAmount = usdcToRaw(sendAmount);
+    const availableRaw = usdcToRaw(walletBalance ?? '0');
+    const availableNum = Number(walletBalance ?? '0');
+    if (rawAmount === null || rawAmount <= 0n) {
       errs.amount = 'Enter an amount greater than 0 USDC';
-    } else if (amount > pendingRewards) {
-      errs.amount = `Amount exceeds available balance (${pendingRewards.toLocaleString()} USDC)`;
+    } else if (availableRaw !== null && rawAmount > availableRaw) {
+      errs.amount = `Amount exceeds wallet balance (${availableNum.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} USDC)`;
     }
     const dest = sendDest.trim();
     if (!dest) {
@@ -1426,25 +1443,37 @@ export function CreatorDashboard({
     setSendStep(2);
   };
 
-  /** Step 2 Done — creates the real payout request to the reviewed address. */
+  /** Step 2 Done — sends the USDC DIRECTLY on-chain from the creator's
+   * embedded wallet (USDC `transfer` on Base). No admin, no pending
+   * request: the user signs in Privy's prompt and the tx broadcasts.
+   * Needs a little Base ETH in the wallet for gas. */
   const handleSendConfirm = async () => {
-    const amount = Math.floor(Number(sendAmount));
+    const rawAmount = usdcToRaw(sendAmount);
     const dest = sendDest.trim();
-    if (!creatorProfile || !Number.isFinite(amount) || amount <= 0 || !dest) return;
+    const from = walletAddress;
+    if (!from || rawAmount === null || rawAmount <= 0n || !dest) return;
     setSendBusy(true);
     try {
-      await createPayoutRequest({
-        creatorUid: firebaseUser.uid,
-        creatorName: creatorProfile.displayName,
-        amount,
-        walletAddress: dest,
-      });
+      const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+      const data =
+        '0xa9059cbb' +
+        dest.slice(2).toLowerCase().padStart(64, '0') +
+        rawAmount.toString(16).padStart(64, '0');
+      const { hash } = await sendTransaction(
+        {
+          to: usdc as `0x${string}`,
+          data: data as `0x${string}`,
+          value: 0n,
+          chainId: 8453,
+        },
+        { address: from }
+      );
       showToast({
         type: 'success',
-        title: 'Withdrawal requested',
-        description: `${amount.toLocaleString()} USDC → ${truncateWallet(
+        title: 'USDC sent on-chain',
+        description: `${Number(sendAmount).toLocaleString()} USDC → ${truncateWallet(
           dest
-        )}. An admin will review and pay it out.`,
+        )} · tx ${hash.slice(0, 10)}…`,
       });
       setSendAmount('');
       setSendDest('');
@@ -1453,7 +1482,16 @@ export function CreatorDashboard({
       setSendOpen(false);
       await loadDashboardData();
     } catch (err: any) {
-      showToast({ type: 'error', title: 'Withdrawal failed', description: err?.message });
+      const msg = String(err?.message || err || '');
+      const isGas =
+        /insufficient funds|insufficient balance|gas|exceeds balance|intrinsic gas/i.test(msg);
+      showToast({
+        type: 'error',
+        title: 'Payout failed',
+        description: isGas
+          ? 'Not enough Base ETH in your wallet for the network (gas) fee. Add a little ETH to this wallet and try again.'
+          : msg || 'Could not send the transaction. Try again.',
+      });
     } finally {
       setSendBusy(false);
     }
@@ -3201,24 +3239,26 @@ export function CreatorDashboard({
                 </div>
               )}
 
-              {/* Withdrawal (payout) requests — created from Send */}
+              {/* Payouts — direct on-chain USDC sends from the wallet.
+                  (Older admin-reviewed requests, if any, still list below.) */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-display text-base font-semibold text-white">
-                    Withdrawal Requests
+                    Payouts
                   </h2>
                   <Button
                     size="sm"
                     onClick={openSend}
-                    disabled={pendingRewards <= 0}
+                    disabled={!walletAddress || Number(walletBalance ?? '0') <= 0}
                   >
-                    Request Withdrawal
+                    Payout
                   </Button>
                 </div>
                 {payouts.length === 0 ? (
                   <p className="text-sm text-zinc-500">
-                    No withdrawal requests yet. Use Payout on your Dashboard to withdraw
-                    available rewards to your USDC wallet.
+                    Payouts send USDC directly on-chain from your wallet — no
+                    waiting, no approval. Use Payout on your Dashboard whenever
+                    you want. You just need a little Base ETH for the gas fee.
                   </p>
                 ) : (
                   <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
@@ -3548,10 +3588,11 @@ export function CreatorDashboard({
         </div>
       )}
 
-      {/* Payout / Withdraw USDC — 2-step payout request. Step 1: amount +
-          destination (validated inline). Step 2: review, then Done creates
-          the real payout request for admin review. Desktop: centred modal.
-          Mobile: bottom sheet with a grab handle. */}
+      {/* Payout / Withdraw USDC — 2-step DIRECT on-chain payout. Step 1:
+          amount + destination (validated inline against the live wallet
+          balance). Step 2: review, then Done sends the USDC straight from
+          the creator's embedded wallet on Base — no admin, no request.
+          Desktop: centred modal. Mobile: bottom sheet with a grab handle. */}
       {sendOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
@@ -3570,8 +3611,8 @@ export function CreatorDashboard({
             </h3>
             <p className="text-sm text-[#a5a5a5] mt-1">
               {sendStep === 1
-                ? 'Request a withdrawal of your available rewards. An admin reviews and pays it out.'
-                : 'Review the withdrawal before it is sent for admin approval.'}
+                ? 'Send USDC straight from your wallet on Base — no waiting, no approval. You just need a little Base ETH for the gas fee.'
+                : 'Review the transfer. Confirming sends the USDC on-chain right away.'}
             </p>
             {sendStep === 1 ? (
               <>
@@ -3582,7 +3623,7 @@ export function CreatorDashboard({
                       className="cd-label block mb-2 text-[#a5a5a5]"
                     >
                       Amount · Balance{' '}
-                      {pendingRewards.toLocaleString(undefined, {
+                      {Number(walletBalance ?? '0').toLocaleString(undefined, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}{' '}
@@ -3592,7 +3633,7 @@ export function CreatorDashboard({
                       id="send-amount-input"
                       type="number"
                       min={0}
-                      max={pendingRewards}
+                      max={Number(walletBalance ?? '0')}
                       step="any"
                       value={sendAmount}
                       onChange={(e) => {
@@ -3671,13 +3712,13 @@ export function CreatorDashboard({
                   <div className="flex items-center justify-between py-[11px] border-b border-[#262626] text-sm">
                     <span className="text-[#a5a5a5]">Network fee</span>
                     <span className="font-semibold text-[#f4f4f4]">
-                      Covered by AkatsukiLabs
+                      Small Base ETH gas · from your wallet
                     </span>
                   </div>
                 </div>
                 <p className="text-[13px] text-[#a5a5a5] mt-4">
-                  An admin reviews this withdrawal before it is paid to your
-                  wallet. You can track it under Rewards → Withdrawal Requests.
+                  This sends USDC directly on-chain from your wallet. You will
+                  confirm the transaction in the Privy prompt.
                 </p>
                 <div className="mt-[22px] flex gap-2.5">
                   <button
@@ -3693,7 +3734,7 @@ export function CreatorDashboard({
                     disabled={sendBusy}
                     className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
                   >
-                    {sendBusy ? 'Requesting…' : 'Done'}
+                    {sendBusy ? 'Sending…' : 'Send USDC'}
                   </button>
                 </div>
               </>
