@@ -2058,16 +2058,6 @@ export function CreatorDashboard({
                             })}
                           </span>
                         </span>
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]">
-                          <span className="w-2 h-2 rounded-full bg-[#F5B82E] dark:bg-white" />
-                          Pending
-                          <span className="font-mono text-[13px] text-[#a5a5a5]">
-                            {pendingRewards.toLocaleString(undefined, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </span>
                         <span
                           className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13.5px] font-semibold text-[#f4f4f4]"
                           title="Base ETH in your wallet — the gas fee for payouts"
