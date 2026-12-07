@@ -20,7 +20,14 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
  * unreachable or returns a malformed result (never a fake 0).
  */
 
+const ALCHEMY_KEY = process.env.ALCHEMY_API_KEY || '';
 const BASE_RPCS = [
+  // Authenticated Alchemy endpoint first when a key is configured
+  // (free tier) — the public endpoints are rate-limited and were
+  // refusing balanceOf calls. Falls back to the public RPCs below.
+  ...(ALCHEMY_KEY
+    ? [`https://base-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}`]
+    : []),
   'https://mainnet.base.org',
   'https://base.publicnode.com',
   'https://base.llamarpc.com',
