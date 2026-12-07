@@ -581,6 +581,11 @@ html.light .bg-white\/\[0\.14\] {
 html.light .bg-white\/\[0\.16\] {
   background-color: rgba(0, 0, 0, 0.14);
 }
+
+/* Translucent dark fills become translucent white fills (glass popup). */
+html.light .bg-\[\#0D0D11\]\/75 {
+  background-color: rgba(255, 255, 255, 0.82);
+}
 html.light .hover\:bg-white\/\[0\.06\]:hover {
   background-color: rgba(0, 0, 0, 0.06);
 }
@@ -680,6 +685,9 @@ html.light .border-white\/\[0\.14\] {
 }
 html.light .border-white\/\[0\.18\] {
   border-color: rgba(0, 0, 0, 0.22);
+}
+html.light .border-white\/20 {
+  border-color: rgba(0, 0, 0, 0.28);
 }
 html.light .border-\[\#0D0D11\] {
   border-color: #e4e4e7;
