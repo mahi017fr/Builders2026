@@ -1,32 +1,25 @@
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
-import type { CreatorStats } from '../../lib/creatorStats';
+import type { SiteStats } from '../../lib/creatorData';
 import { SAMPLE_CREATORS } from '../../lib/demoData';
-import { formatNumberCompact } from '../../lib/validation';
+import { formatNumberCompact, formatRelativeTime } from '../../lib/validation';
 import { ResilientImage } from '../ui/Primitives';
 
 interface VerifiedCreatorsSpotlightProps {
   creators: CreatorProfile[];
-  stats: CreatorStats | null;
+  stats: SiteStats | null;
   onSelectCreator: (creator: CreatorProfile) => void;
   onNavigate: (route: AppRoute) => void;
 }
 
-function formatStat(value: number | null): string {
-  return value === null ? '—' : formatNumberCompact(value);
+function formatStat(value: number | null | undefined): string {
+  return value === null || value === undefined ? '—' : formatNumberCompact(value);
 }
 
 function formatUpdatedAt(updatedAt: string | null): string | null {
-  if (!updatedAt) return null;
-  const d = new Date(updatedAt);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const rel = formatRelativeTime(updatedAt);
+  return rel ? `Updated ${rel}` : null;
 }
 
 /**
@@ -343,48 +336,59 @@ export function VerifiedCreatorsSpotlight({
         </div>
       )}
 
-      {/* Stats — tracked from X every 24h, verified profile totals as fallback */}
+      {/* Stats — profile totals from siteStats/global (creators collection
+          + tracked campaign posts). Five stats; every stat shows its
+          "Updated …" time from the stored updatedAt. */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-6 sm:divide-x sm:divide-white/[0.08]">
-          <div className="text-center sm:text-left sm:px-6 first:pl-0">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-8 sm:gap-4 sm:divide-x sm:divide-white/[0.08]">
+          <div className="text-center sm:text-left sm:px-5 first:pl-0">
             <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.totals.avgWeeklyEngagement ?? null)}
+              {formatStat(stats?.verifiedCreators)}
             </p>
             <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Average Weekly Engagement
+              Verified Creators
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
-              Mean likes, replies and reposts across verified creators over the
-              last 7 days.
-            </p>
+            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
           </div>
-          <div className="text-center sm:text-left sm:px-6">
+          <div className="text-center sm:text-left sm:px-5">
             <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.totals.totalFollowers ?? null)}
+              {formatStat(stats?.combinedFollowers)}
             </p>
             <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Total Creator Followers
+              Combined Followers
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
-              Combined X audience of every verified creator in the directory.
-            </p>
+            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
           </div>
-          <div className="text-center sm:text-left sm:px-6 last:pr-0">
+          <div className="text-center sm:text-left sm:px-5">
             <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.totals.weeklyViews ?? null)}
+              {formatStat(stats?.trackedCampaignPosts)}
             </p>
             <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Weekly Views Rate
+              Tracked Campaign Posts
             </p>
-            <p className="text-xs text-zinc-400 leading-relaxed mt-1">
-              Total views on verified creators&rsquo; posts over the last 7 days.
+            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+          </div>
+          <div className="text-center sm:text-left sm:px-5">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {formatStat(stats?.totalCampaignPostViews)}
             </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Campaign Post Views
+            </p>
+            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+          </div>
+          <div className="text-center sm:text-left sm:px-5 last:pr-0">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {stats ? `${stats.totalUsdcPaid.toLocaleString()} USDC` : '—'}
+            </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Total USDC Paid
+            </p>
+            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
           </div>
         </div>
         <p className="text-center text-[11px] text-zinc-500 mt-6">
-          {stats?.source === 'x-tracked'
-            ? `Tracked from X${updatedLabel ? ` · Updated ${updatedLabel}` : ''} · refreshes every 24 hours`
-            : 'Verified profile totals · X tracking refreshes every 24 hours'}
+          Profile data synced daily from X · never guessed
         </p>
       </div>
     </section>

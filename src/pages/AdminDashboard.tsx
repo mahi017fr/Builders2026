@@ -75,6 +75,13 @@ import {
   metricEntrySchema,
 } from '../lib/validation';
 import {
+  getCampaignPosts,
+  getFastestGrowing,
+  getSiteStats,
+  type FollowerGrowth,
+  type SiteStats,
+} from '../lib/creatorData';
+import {
   Button,
   ConfirmDialog,
   EmptyState,
@@ -135,6 +142,17 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [metrics, setMetrics] = useState<MetricRecord[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminLog[]>([]);
+  // Campaign-post scoring (new model): per-creator totals summed from
+  // the creator's tracked campaignPosts — views + likes + replies +
+  // reposts. A creator with no tracked posts has no entry here and
+  // their score shows "—", never 0.
+  const [campaignPostScores, setCampaignPostScores] = useState<
+    Record<string, { views: number; engagement: number; total: number }>
+  >({});
+  const [fastestGrowing, setFastestGrowing] = useState<
+    Record<string, FollowerGrowth>
+  >({});
+  const [siteStats, setSiteStats] = useState<SiteStats | null>(null);
   const [settings, setSettings] = useState<PlatformSettings>({
     ...DEFAULT_PLATFORM_SETTINGS,
     updatedBy: 'default',
@@ -292,6 +310,46 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
 
   useEffect(() => {
     void loadAll();
+  }, [isAdmin]);
+
+  // Campaign-post scores + fastest-growing ranking + site totals, from
+  // the new collections. Independent of the admin data load above.
+  useEffect(() => {
+    if (!isAdmin) return;
+    let mounted = true;
+    (async () => {
+      const [posts, growing, stats] = await Promise.all([
+        getCampaignPosts(),
+        getFastestGrowing(7),
+        getSiteStats(),
+      ]);
+      if (!mounted) return;
+      const scores: Record<string, { views: number; engagement: number; total: number }> = {};
+      for (const post of posts) {
+        const m = post.metrics;
+        if (!m) continue;
+        const views = m.views ?? 0;
+        const engagement =
+          (m.likes ?? 0) + (m.replies ?? 0) + (m.reposts ?? 0);
+        // Only count a post toward the score when it carries at least
+        // one real metric — a post with no metrics yet is not scored.
+        if (m.views === null && m.likes === null && m.replies === null && m.reposts === null) continue;
+        const prev = scores[post.creatorUid] || { views: 0, engagement: 0, total: 0 };
+        scores[post.creatorUid] = {
+          views: prev.views + views,
+          engagement: prev.engagement + engagement,
+          total: prev.total + views + engagement,
+        };
+      }
+      setCampaignPostScores(scores);
+      const growthMap: Record<string, FollowerGrowth> = {};
+      for (const g of growing) growthMap[g.uid] = g.growth;
+      setFastestGrowing(growthMap);
+      setSiteStats(stats);
+    })();
+    return () => {
+      mounted = false;
+    };
   }, [isAdmin]);
 
   // Signed in as the admin email, but the email isn't verified yet. Firestore
@@ -792,14 +850,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const pendingPartnerCount = projectApps.filter((a) => a.status === 'pending').length;
 
   const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
-  const totalVerifiedEngagement = verifiedProfiles.reduce(
-    (acc, p) => acc + (p.verifiedEngagement || 0),
-    0
-  );
-  const totalVerifiedViews = verifiedProfiles.reduce(
-    (acc, p) => acc + (p.verifiedViews || 0),
-    0
-  );
 
   /* Pending applications first, then revision requests, then decided ones. */
   const sortedCreatorApps = [...creatorApps].sort((a, b) => {
@@ -899,21 +949,23 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Total Verified Engagement</p>
+                      <p className="text-xs text-zinc-400">Combined Followers</p>
                       <p className="font-mono text-2xl font-semibold text-emerald-400 mt-1.5 tabular-nums">
-                        {formatNumberCompact(totalVerifiedEngagement)}
+                        {siteStats ? formatNumberCompact(siteStats.combinedFollowers) : '—'}
                       </p>
                       <p className="text-[11px] text-zinc-500 mt-1">
-                        Likes, comments & shares across all verified creators
+                        X followers across all verified creators
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Total Verified Views</p>
+                      <p className="text-xs text-zinc-400">Tracked Campaign Posts</p>
                       <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {formatNumberCompact(totalVerifiedViews)}
+                        {siteStats ? formatNumberCompact(siteStats.trackedCampaignPosts) : '—'}
                       </p>
                       <p className="text-[11px] text-zinc-500 mt-1">
-                        Across all verified creators
+                        {siteStats
+                          ? `${formatNumberCompact(siteStats.totalCampaignPostViews)} total views on tracked posts`
+                          : 'Across all verified creators'}
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
@@ -1180,8 +1232,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
                           <th className="py-3 px-4 font-medium">Creator</th>
                           <th className="py-3 px-4 font-medium">Status</th>
-                          <th className="py-3 px-4 font-medium text-right">Score</th>
-                          <th className="py-3 px-4 font-medium text-right">Views</th>
+                          <th className="py-3 px-4 font-medium text-right">Campaign Score</th>
+                          <th className="py-3 px-4 font-medium text-right">Post Views</th>
                           <th className="py-3 px-4 font-medium text-right">Action</th>
                         </tr>
                       </thead>
@@ -1190,7 +1242,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           .sort(
                             (a, b) =>
                               Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
-                              b.creatorScore - a.creatorScore,
+                              (campaignPostScores[b.uid]?.total ?? -1) -
+                                (campaignPostScores[a.uid]?.total ?? -1),
                           )
                           .map((p) => (
                           <tr key={p.uid}>
@@ -1207,10 +1260,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               <StatusLabel status={p.verificationStatus} />
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                              {p.creatorScore.toLocaleString()}
+                              {campaignPostScores[p.uid]
+                                ? campaignPostScores[p.uid].total.toLocaleString()
+                                : '—'}
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                              {formatNumberCompact(p.verifiedViews)}
+                              {campaignPostScores[p.uid]
+                                ? formatNumberCompact(campaignPostScores[p.uid].views)
+                                : '—'}
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <div className="inline-flex gap-2">
@@ -2231,6 +2288,12 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Verified Creator Standings
                   </h1>
+                  <p className="text-sm text-zinc-400">
+                    Scored on tracked campaign posts only (views + likes +
+                    replies + reposts). A creator with no tracked posts
+                    shows "—", never 0. The 7d growth column comes from
+                    the fastest-growing ranking.
+                  </p>
                   <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
@@ -2238,28 +2301,52 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           <th className="py-3 px-4 font-medium">Rank</th>
                           <th className="py-3 px-4 font-medium">Creator</th>
                           <th className="py-3 px-4 font-medium text-right">
-                            Verified Views
+                            Post Views
+                          </th>
+                          <th className="py-3 px-4 font-medium text-right">
+                            Post Engagement
                           </th>
                           <th className="py-3 px-4 font-medium text-right">Score</th>
+                          <th className="py-3 px-4 font-medium text-right">
+                            Growth 7d
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06] text-sm">
-                        {profiles.map((p, i) => (
-                          <tr key={p.uid}>
-                            <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
-                              #{i + 1}
-                            </td>
-                            <td className="py-3 px-4 text-white font-medium">
-                              {p.displayName} (@{p.username})
-                            </td>
-                            <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                              {formatNumberCompact(p.verifiedViews)}
-                            </td>
-                            <td className="py-3 px-4 text-right font-mono text-amber-400 font-semibold tabular-nums">
-                              {p.creatorScore.toLocaleString()}
-                            </td>
-                          </tr>
-                        ))}
+                        {[...verifiedProfiles]
+                          .sort(
+                            (a, b) =>
+                              (campaignPostScores[b.uid]?.total ?? -1) -
+                              (campaignPostScores[a.uid]?.total ?? -1),
+                          )
+                          .map((p, i) => {
+                            const score = campaignPostScores[p.uid];
+                            const growth = fastestGrowing[p.uid];
+                            return (
+                              <tr key={p.uid}>
+                                <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
+                                  #{i + 1}
+                                </td>
+                                <td className="py-3 px-4 text-white font-medium">
+                                  {p.displayName} (@{p.username})
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
+                                  {score ? formatNumberCompact(score.views) : '—'}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
+                                  {score ? formatNumberCompact(score.engagement) : '—'}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono text-amber-400 font-semibold tabular-nums">
+                                  {score ? score.total.toLocaleString() : '—'}
+                                </td>
+                                <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
+                                  {growth
+                                    ? `${growth.absolute >= 0 ? '+' : ''}${growth.absolute.toLocaleString()}`
+                                    : '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
                       </tbody>
                     </table>
                   </div>

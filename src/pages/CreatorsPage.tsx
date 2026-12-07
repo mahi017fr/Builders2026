@@ -8,7 +8,16 @@ import {
   fetchPublicProfiles,
 } from '../services/firestoreService';
 import { SAMPLE_CREATORS } from '../lib/demoData';
-import { formatNumberCompact } from '../lib/validation';
+import { formatAccountAge, formatNumberCompact, formatRelativeTime } from '../lib/validation';
+import {
+  followerGrowth,
+  getCreator,
+  getCreators,
+  getCreatorSnapshots,
+  type CreatorDoc,
+  type CreatorSnapshot,
+  type FollowerGrowth,
+} from '../lib/creatorData';
 import {
   Button,
   EmptyState,
@@ -28,7 +37,12 @@ export function CreatorsPage({
 }: CreatorsPageProps) {
   const [creators, setCreators] = useState<CreatorProfile[]>([]);
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<'creatorScore' | 'verifiedViews'>('creatorScore');
+  const [sortBy, setSortBy] = useState<'followers' | 'posts'>('followers');
+  // Profile-level X data from the creators collection, keyed by handle.
+  const [creatorDocs, setCreatorDocs] = useState<Record<string, CreatorDoc>>({});
+  // Selected creator's doc + snapshots (detail view only).
+  const [detailDoc, setDetailDoc] = useState<CreatorDoc | null>(null);
+  const [detailSnaps, setDetailSnaps] = useState<CreatorSnapshot[]>([]);
   const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -41,7 +55,6 @@ export function CreatorsPage({
     try {
       const res = await fetchPublicProfiles({
         pageSize: 18,
-        sortBy,
         cursor: reset ? null : lastDoc,
       });
       if (reset && res.items.length === 0) {
@@ -94,6 +107,44 @@ export function CreatorsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Profile-level X data for every creator (followers, following,
+  // posts). Missing creators simply show "—" on their cards.
+  useEffect(() => {
+    let mounted = true;
+    getCreators().then((docs) => {
+      if (!mounted) return;
+      const map: Record<string, CreatorDoc> = {};
+      for (const d of docs) map[d.xHandle.toLowerCase()] = d;
+      setCreatorDocs(map);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Detail view: the selected creator's doc + daily snapshots (for the
+  // 7d/30d follower growth). Growth is null until enough history exists.
+  useEffect(() => {
+    if (!selectedCreator) {
+      setDetailDoc(null);
+      setDetailSnaps([]);
+      return;
+    }
+    let mounted = true;
+    (async () => {
+      const [doc, snaps] = await Promise.all([
+        getCreator(selectedCreator.uid),
+        getCreatorSnapshots(selectedCreator.uid, 32),
+      ]);
+      if (!mounted) return;
+      setDetailDoc(doc);
+      setDetailSnaps(snaps);
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [selectedCreator?.uid]);
+
   useEffect(() => {
     if (!selectedCreator) return;
     fetchApprovedSubmissionsForCampaignOrCreator({
@@ -102,6 +153,15 @@ export function CreatorsPage({
       .then(setVerifiedSubs)
       .catch(() => setVerifiedSubs([]));
   }, [selectedCreator]);
+
+  const docFor = (c: CreatorProfile): CreatorDoc | undefined =>
+    creatorDocs[(c.username || '').toLowerCase()];
+
+  // 7-day growth uses only the last ~9 days of snapshots: followerGrowth
+  // takes the OLDEST snapshot at least `days` old, so the full 32-day
+  // list would measure ~31 days of growth, not 7.
+  const growth7d: FollowerGrowth | null = followerGrowth(detailSnaps.slice(0, 9), 7);
+  const growth30d: FollowerGrowth | null = followerGrowth(detailSnaps, 30);
 
   if (selectedCreator) {
     return (
@@ -179,45 +239,85 @@ export function CreatorsPage({
           </div>
 
           <p className="text-sm sm:text-base text-zinc-300 leading-relaxed">
-            {selectedCreator.bio}
+            {detailDoc?.profile.bio || selectedCreator.bio}
           </p>
+          {(detailDoc?.profile.location || detailDoc?.profile.website) && (
+            <p className="text-xs text-zinc-400">
+              {detailDoc.profile.location}
+              {detailDoc.profile.location && detailDoc.profile.website ? ' · ' : ''}
+              {detailDoc.profile.website && (
+                <a
+                  href={
+                    detailDoc.profile.website.startsWith('http')
+                      ? detailDoc.profile.website
+                      : `https://${detailDoc.profile.website}`
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-amber-400 hover:underline"
+                >
+                  {detailDoc.profile.website}
+                </a>
+              )}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-5 border-t border-white/[0.08]">
             <div>
-              <p className="text-xs text-zinc-500">Creator Score</p>
+              <p className="text-xs text-zinc-500">Followers</p>
+              <p className="font-mono text-xl font-semibold text-white mt-1 tabular-nums">
+                {detailDoc?.profile.followers != null
+                  ? formatNumberCompact(detailDoc.profile.followers)
+                  : '—'}
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                {growth7d != null
+                  ? `${growth7d.absolute >= 0 ? '+' : ''}${formatNumberCompact(growth7d.absolute)} in 7d`
+                  : '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-zinc-500">Following</p>
+              <p className="font-mono text-xl font-semibold text-white mt-1 tabular-nums">
+                {detailDoc?.profile.following != null
+                  ? formatNumberCompact(detailDoc.profile.following)
+                  : '—'}
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                {growth30d != null
+                  ? `${growth30d.absolute >= 0 ? '+' : ''}${formatNumberCompact(growth30d.absolute)} in 30d`
+                  : '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-zinc-500">Total Posts</p>
+              <p className="font-mono text-xl font-semibold text-white mt-1 tabular-nums">
+                {detailDoc?.profile.postsCount != null
+                  ? formatNumberCompact(detailDoc.profile.postsCount)
+                  : '—'}
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                {detailDoc?.lastGoodAt
+                  ? `Updated ${formatRelativeTime(detailDoc.lastGoodAt) ?? '—'}`
+                  : '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-zinc-500">Account</p>
               <p className="font-mono text-xl font-semibold text-amber-400 mt-1 tabular-nums">
-                {selectedCreator.creatorScore.toLocaleString()}
+                {detailDoc?.profile.verified === true
+                  ? 'Verified on X'
+                  : detailDoc?.profile.verified === false
+                    ? 'Not verified'
+                    : '—'}
               </p>
-            </div>
-            <div>
-              <p className="text-xs text-zinc-500">Verified Views</p>
-              <p className="font-mono text-xl font-semibold text-white mt-1 tabular-nums">
-                {formatNumberCompact(selectedCreator.verifiedViews)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-zinc-500">Verified Engagement</p>
-              <p className="font-mono text-xl font-semibold text-white mt-1 tabular-nums">
-                {formatNumberCompact(selectedCreator.verifiedEngagement)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-zinc-500">Completed Campaigns</p>
-              <p className="font-mono text-xl font-semibold text-white mt-1 tabular-nums">
-                {selectedCreator.completedCampaigns}
+              <p className="text-[11px] text-zinc-500 mt-1">
+                {detailDoc?.profile.joinedAt
+                  ? `On X ${formatAccountAge(detailDoc.profile.joinedAt) ?? ''}`
+                  : '—'}
               </p>
             </div>
           </div>
-
-          {typeof selectedCreator.reviewedAudienceSize === 'number' && (
-            <p className="text-xs text-zinc-500 pt-2">
-              Reviewed combined audience reach:{' '}
-              <span className="font-mono text-zinc-300 tabular-nums">
-                {selectedCreator.reviewedAudienceSize.toLocaleString()}
-              </span>{' '}
-              (verified during creator onboarding review)
-            </p>
-          )}
         </div>
 
         <div className="space-y-4">
@@ -264,15 +364,24 @@ export function CreatorsPage({
     );
   }
 
-  const filtered = creators.filter((c) => {
-    const q = search.trim().toLowerCase();
-    return (
-      !q ||
-      c.displayName.toLowerCase().includes(q) ||
-      c.username.toLowerCase().includes(q) ||
-      (c.specialty || '').toLowerCase().includes(q)
-    );
-  });
+  const filtered = creators
+    .filter((c) => {
+      const q = search.trim().toLowerCase();
+      return (
+        !q ||
+        c.displayName.toLowerCase().includes(q) ||
+        c.username.toLowerCase().includes(q) ||
+        (c.specialty || '').toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      const da = docFor(a);
+      const db = docFor(b);
+      if (sortBy === 'posts') {
+        return (db?.profile.postsCount ?? -1) - (da?.profile.postsCount ?? -1);
+      }
+      return (db?.profile.followers ?? -1) - (da?.profile.followers ?? -1);
+    });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
@@ -306,13 +415,13 @@ export function CreatorsPage({
         <select
           value={sortBy}
           onChange={(e) =>
-            setSortBy(e.target.value as 'creatorScore' | 'verifiedViews')
+            setSortBy(e.target.value as 'followers' | 'posts')
           }
           aria-label="Sort creators"
           className={`${inputBaseClass} sm:w-48`}
         >
-          <option value="creatorScore">Sort by Creator Score</option>
-          <option value="verifiedViews">Sort by Verified Views</option>
+          <option value="followers">Sort by Followers</option>
+          <option value="posts">Sort by Total Posts</option>
         </select>
       </div>
 
@@ -365,21 +474,27 @@ export function CreatorsPage({
 
                 <div className="pt-3 border-t border-white/[0.06] grid grid-cols-3 gap-2 text-xs">
                   <div>
-                    <p className="text-zinc-500">Score</p>
+                    <p className="text-zinc-500">Followers</p>
                     <p className="font-mono font-semibold text-amber-400 mt-0.5 tabular-nums">
-                      {creator.creatorScore.toLocaleString()}
+                      {docFor(creator)?.profile.followers != null
+                        ? formatNumberCompact(docFor(creator)!.profile.followers as number)
+                        : '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-zinc-500">Views</p>
+                    <p className="text-zinc-500">Following</p>
                     <p className="font-mono font-semibold text-zinc-200 mt-0.5 tabular-nums">
-                      {formatNumberCompact(creator.verifiedViews)}
+                      {docFor(creator)?.profile.following != null
+                        ? formatNumberCompact(docFor(creator)!.profile.following as number)
+                        : '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-zinc-500">Campaigns</p>
+                    <p className="text-zinc-500">Posts</p>
                     <p className="font-mono font-semibold text-zinc-200 mt-0.5 tabular-nums">
-                      {creator.completedCampaigns}
+                      {docFor(creator)?.profile.postsCount != null
+                        ? formatNumberCompact(docFor(creator)!.profile.postsCount as number)
+                        : '—'}
                     </p>
                   </div>
                 </div>

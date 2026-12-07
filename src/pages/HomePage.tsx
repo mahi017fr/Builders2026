@@ -18,10 +18,9 @@ import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
 import { GlowTaglineCta } from '../components/home/GlowFlowSections';
 import { PromoVideoSection } from '../components/home/PromoVideoSection';
 import {
-  computeProfileStats,
-  fetchCreatorStats,
-  type CreatorStats,
-} from '../lib/creatorStats';
+  getSiteStats,
+  type SiteStats,
+} from '../lib/creatorData';
 import {
   Button,
   FormField,
@@ -58,7 +57,7 @@ export function HomePage({
 
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [creators, setCreators] = useState<CreatorProfile[]>([]);
-  const [creatorStats, setCreatorStats] = useState<CreatorStats | null>(null);
+  const [siteStats, setSiteStats] = useState<SiteStats | null>(null);
   const [myApplications, setMyApplications] = useState<
     Record<string, CampaignApplication>
   >({});
@@ -124,8 +123,8 @@ export function HomePage({
 
   useEffect(() => {
     let mounted = true;
-    fetchCreatorStats().then((tracked) => {
-      if (mounted && tracked) setCreatorStats(tracked);
+    getSiteStats().then((tracked) => {
+      if (mounted && tracked) setSiteStats(tracked);
     });
     return () => {
       mounted = false;
@@ -588,7 +587,7 @@ export function HomePage({
       {/* Verified Creators Spotlight — pinned creators arc + tracked stats */}
       <VerifiedCreatorsSpotlight
         creators={creators}
-        stats={creatorStats ?? computeProfileStats(creators)}
+        stats={siteStats}
         onSelectCreator={onSelectCreator}
         onNavigate={onNavigate}
       />

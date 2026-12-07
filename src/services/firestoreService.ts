@@ -18,7 +18,7 @@ import {
   DocumentData,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { applyXAvatars } from '../lib/creatorStats';
+import { applyCreatorAvatars } from '../lib/xAvatar';
 import {
   AdminLog,
   Campaign,
@@ -149,7 +149,7 @@ export async function fetchPublicProfiles(options?: {
     const items = slice.map((d) => d.data() as CreatorProfile);
     // A creator's photo is their X avatar, never the Google photo stored
     // on the profile — swap in the tracked X avatar when we have one.
-    await applyXAvatars(items);
+    await applyCreatorAvatars(items);
     return {
       items,
       lastDoc: slice.length > 0 ? slice[slice.length - 1] : null,
@@ -169,7 +169,7 @@ export async function fetchPublicProfiles(options?: {
         .map((d) => d.data() as CreatorProfile)
         .sort((a, b) => (b[sortField] ?? 0) - (a[sortField] ?? 0));
       const page = items.slice(0, pageSize);
-      await applyXAvatars(page);
+      await applyCreatorAvatars(page);
       return {
         items: page,
         lastDoc: null,
@@ -186,7 +186,7 @@ export async function fetchCreatorProfileById(uid: string): Promise<CreatorProfi
     const snap = await getDoc(doc(db, 'profiles', uid));
     if (!snap.exists()) return null;
     const profile = snap.data() as CreatorProfile;
-    await applyXAvatars([profile]);
+    await applyCreatorAvatars([profile]);
     return profile;
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, `profiles/${uid}`);
@@ -214,7 +214,7 @@ export async function fetchCreatorProfileByUsername(
     );
     if (snap.empty) return null;
     const profile = snap.docs[0].data() as CreatorProfile;
-    await applyXAvatars([profile]);
+    await applyCreatorAvatars([profile]);
     return profile;
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, `profiles:username=${handle}`);

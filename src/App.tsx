@@ -16,7 +16,7 @@ import { AuthModal } from './components/auth/AuthModal';
 import { PrivySessionSync } from './components/auth/PrivySessionSync';
 import { PRIVY_X_ENABLED } from './lib/privy';
 import { fetchPublicCampaigns, fetchPublicProfiles } from './services/firestoreService';
-import { fetchCreatorStats } from './lib/creatorStats';
+import { getSiteStats } from './lib/creatorData';
 import { FullPageLoader } from './components/ui/FullPageLoader';
 import { HomePage } from './pages/HomePage';
 import { ProgramsPage } from './pages/ProgramsPage';
@@ -97,7 +97,7 @@ function BuildersAppShell() {
     void Promise.allSettled([
       fetchPublicCampaigns({ pageSize: 6 }),
       fetchPublicProfiles({ pageSize: 12, sortBy: 'creatorScore' }),
-      fetchCreatorStats(),
+      getSiteStats(),
     ]).then(() => {
       if (!cancelled) setDataDone(true);
     });

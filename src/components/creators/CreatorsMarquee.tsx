@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CreatorProfile } from '../../types/builders';
 import {
-  getCreatorTrackedMap,
-  type CreatorTrackedStats,
-} from '../../lib/creatorStats';
+  followerGrowth,
+  getCreators,
+  getCreatorSnapshots,
+  type CreatorDoc,
+  type CreatorSnapshot,
+  type FollowerGrowth,
+} from '../../lib/creatorData';
 import { ResilientImage } from '../ui/Primitives';
 
 /**
@@ -25,11 +29,10 @@ import { ResilientImage } from '../ui/Primitives';
  * list is repeated so the loop stays seamless — but no fake creator is
  * ever invented.
  *
- * The second stat line is a REAL tracked metric only: 7d engagement
- * (tracked daily in creator-stats.json), falling back to 7d views when
- * engagement is not tracked yet, and "—" when nothing is tracked yet.
- * The site does not track "smart followers", so that number is never
- * shown and the label is always the metric's real name.
+ * Card lines are profile-level data from the new model (creators
+ * collection): followers first, then the 7-day follower growth when
+ * enough snapshot history exists. When growth history does not exist
+ * yet, only the followers line is shown — no growth is ever guessed.
  */
 
 const CARD_PX = 296; // card width (280) + right margin (16)
@@ -37,35 +40,24 @@ const SPEED_PX_PER_S = 40;
 
 function MarqueeCard({
   creator,
-  tracked,
+  creatorDoc,
+  growth7d,
   onSelect,
   tabIndex,
 }: {
   creator: CreatorProfile;
-  tracked?: CreatorTrackedStats;
+  creatorDoc?: CreatorDoc;
+  growth7d?: FollowerGrowth | null;
   onSelect?: (c: CreatorProfile) => void;
   tabIndex?: number;
 }) {
-  // Followers: the freshly tracked X count first; the admin-verified
-  // number on the profile only when nothing is tracked yet.
-  // (tracked?.followers can legitimately be 0 — ?? must NOT fall back
-  // on 0, so 0 renders as "0 followers", not the stale stored number.)
+  // Followers: the tracked X count from the creators collection first;
+  // the admin-verified number on the profile only when nothing is
+  // tracked yet. (A tracked 0 is a real 0 — ?? must NOT fall back on
+  // 0, so 0 renders as "0 followers", not the stale stored number.)
   const reviewed = creator.reviewedAudienceSize ?? 0;
-  const followers = tracked?.followers ?? (reviewed > 0 ? reviewed : null);
-  const engagement = tracked?.engagement7d ?? null;
-  const views = tracked?.views7d ?? null;
-  // Second line is ALWAYS shown — never hidden. A real tracked metric
-  // when one exists; otherwise "—" (no tracked data yet). The stored
-  // verifiedEngagement on the profile (0 for every creator) is never
-  // shown — it would read as "zero engagement" when the truth is
-  // "no data". The site does not track "smart followers", so that
-  // number is never shown and the label is the metric's real name.
-  const second =
-    engagement !== null
-      ? { value: engagement, label: '7d engagement' }
-      : views !== null
-        ? { value: views, label: '7d views' }
-        : null;
+  const followers =
+    creatorDoc?.profile.followers ?? (reviewed > 0 ? reviewed : null);
   return (
     <button
       type="button"
@@ -88,9 +80,12 @@ function MarqueeCard({
             ? `${followers.toLocaleString()} followers`
             : '—'}
         </span>
-        <span className="text-xs text-zinc-400 truncate">
-          {second ? `${second.value.toLocaleString()} ${second.label}` : '—'}
-        </span>
+        {growth7d ? (
+          <span className="text-xs text-zinc-400 truncate">
+            {growth7d.absolute >= 0 ? '+' : ''}
+            {growth7d.absolute.toLocaleString()} in 7d
+          </span>
+        ) : null}
       </span>
     </button>
   );
@@ -98,12 +93,14 @@ function MarqueeCard({
 
 function MarqueeRow({
   creators,
-  tracked,
+  creatorDocs,
+  growthByHandle,
   reverse,
   onSelect,
 }: {
   creators: CreatorProfile[];
-  tracked: Record<string, CreatorTrackedStats>;
+  creatorDocs: Record<string, CreatorDoc>;
+  growthByHandle: Record<string, FollowerGrowth | null>;
   reverse: boolean;
   onSelect?: (c: CreatorProfile) => void;
 }) {
@@ -136,7 +133,8 @@ function MarqueeRow({
             <MarqueeCard
               key={`${c.uid}-${i}`}
               creator={c}
-              tracked={tracked[(c.username || '').toLowerCase()]}
+              creatorDoc={creatorDocs[(c.username || '').toLowerCase()]}
+              growth7d={growthByHandle[(c.username || '').toLowerCase()]}
               onSelect={onSelect}
             />
           ))}
@@ -146,7 +144,8 @@ function MarqueeRow({
             <MarqueeCard
               key={`${c.uid}-dup-${i}`}
               creator={c}
-              tracked={tracked[(c.username || '').toLowerCase()]}
+              creatorDoc={creatorDocs[(c.username || '').toLowerCase()]}
+              growth7d={growthByHandle[(c.username || '').toLowerCase()]}
               onSelect={onSelect}
               tabIndex={-1}
             />
@@ -164,14 +163,32 @@ export function CreatorsMarquee({
   creators: CreatorProfile[];
   onSelectCreator?: (creator: CreatorProfile) => void;
 }) {
-  const [tracked, setTracked] = useState<
-    Record<string, CreatorTrackedStats>
+  const [creatorDocs, setCreatorDocs] = useState<Record<string, CreatorDoc>>(
+    {},
+  );
+  const [growthByHandle, setGrowthByHandle] = useState<
+    Record<string, FollowerGrowth | null>
   >({});
   useEffect(() => {
     let mounted = true;
-    getCreatorTrackedMap().then((map) => {
-      if (mounted) setTracked(map);
-    });
+    (async () => {
+      // Profile data from the creators collection; 7d growth from each
+      // creator's daily snapshots. A creator without enough snapshot
+      // history simply gets no growth line — never a guessed number.
+      const docs = await getCreators();
+      if (!mounted) return;
+      const byHandle: Record<string, CreatorDoc> = {};
+      for (const d of docs) byHandle[d.xHandle.toLowerCase()] = d;
+      setCreatorDocs(byHandle);
+      const growth: Record<string, FollowerGrowth | null> = {};
+      await Promise.all(
+        docs.map(async (d) => {
+          const snaps: CreatorSnapshot[] = await getCreatorSnapshots(d.uid, 9);
+          growth[d.xHandle.toLowerCase()] = followerGrowth(snaps, 7);
+        }),
+      );
+      if (mounted) setGrowthByHandle(growth);
+    })();
     return () => {
       mounted = false;
     };
@@ -215,13 +232,15 @@ export function CreatorsMarquee({
       <div className="mt-5 space-y-4 w-screen relative left-1/2 -translate-x-1/2">
         <MarqueeRow
           creators={row1}
-          tracked={tracked}
+          creatorDocs={creatorDocs}
+          growthByHandle={growthByHandle}
           reverse={false}
           onSelect={onSelectCreator}
         />
         <MarqueeRow
           creators={row2}
-          tracked={tracked}
+          creatorDocs={creatorDocs}
+          growthByHandle={growthByHandle}
           reverse
           onSelect={onSelectCreator}
         />

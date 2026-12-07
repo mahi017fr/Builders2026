@@ -828,5 +828,67 @@ service cloud.firestore {
       allow list: if true;
       allow create, update, delete: if false;
     }
+
+    // ---- X-data re-scope (Dec 2026) ---------------------------------
+    // All four collections below are written ONLY by the sync job and
+    // the validated server route, both using the Firebase service
+    // account — the Admin SDK bypasses these rules entirely. Clients
+    // NEVER write here: no visitor, creator or admin may forge profile
+    // data, snapshots, post metrics or site totals from the browser.
+    // Every field in this model is public by design (there are no
+    // private fields), so reads are plain public get/list; the app
+    // filters by status (e.g. creators whose profile.status is
+    // 'active') when rendering.
+
+    // X profile of a verified creator (uid = same UID as profiles/{uid}).
+    // Fields: xHandle, profile { followers, following, postsCount,
+    // verified, joinedAt, displayName, avatarUrl, bio, location,
+    // website, status }, lastGoodAt, lastAttemptAt, source.
+    match /creators/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if true;
+      allow create, update, delete: if false;
+
+      // Daily profile snapshot: {YYYY-MM-DD} -> followers, following,
+      // postsCount, fetchedAt, source.
+      match /snapshots/{date} {
+        allow get: if isValidId(date);
+        allow list: if true;
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Tracked campaign posts. A creator's post is created ONLY through
+    // the validated server route (service account) — never directly
+    // from a client. Reads are public: the site shows these posts and
+    // their metrics.
+    // Fields: campaignId, creatorUid, tweetId, url, status
+    // (submitted | tracking | approved | rejected), metrics { views,
+    // likes, replies, reposts, fetchedAt, source }.
+    match /campaignPosts/{id} {
+      allow get: if isValidId(id);
+      allow list: if true;
+      allow create, update, delete: if false;
+
+      // Daily metrics history: {YYYY-MM-DD} -> views, likes, replies,
+      // reposts, fetchedAt, source (same shape as metrics).
+      match /metricsHistory/{date} {
+        allow get: if isValidId(date);
+        allow list: if true;
+        allow create, update, delete: if false;
+      }
+    }
+
+    // Site-wide totals, single doc siteStats/global. Written ONLY by
+    // the compute-site-stats sync step (service account). Publicly
+    // readable for the homepage stats.
+    // Fields: verifiedCreators, combinedFollowers,
+    // trackedCampaignPosts, totalCampaignPostViews, totalUsdcPaid,
+    // updatedAt.
+    match /siteStats/{docId} {
+      allow get: if docId == 'global';
+      allow list: if true;
+      allow create, update, delete: if false;
+    }
   }
 }

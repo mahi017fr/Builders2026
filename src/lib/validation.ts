@@ -209,6 +209,43 @@ export function formatNumberCompact(value: number): string {
   return value.toLocaleString();
 }
 
+/**
+ * Relative time for the small muted "Updated …" line under every stat
+ * card, in the existing "Updated 6h ago" style. Returns null when the
+ * timestamp is missing or unparseable (callers render nothing then).
+ */
+export function formatRelativeTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const secs = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (secs < 60) return 'just now';
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/** Account age from an X joinedAt date, e.g. "6y 2mo". Null when unknown. */
+export function formatAccountAge(joinedAt: string | null | undefined): string | null {
+  if (!joinedAt) return null;
+  const d = new Date(joinedAt);
+  if (Number.isNaN(d.getTime())) return null;
+  const now = new Date();
+  let months =
+    (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth());
+  if (now.getDate() < d.getDate()) months -= 1;
+  if (months < 0) return null;
+  if (months < 1) return 'Joined this month';
+  const years = Math.floor(months / 12);
+  const rem = months % 12;
+  if (years === 0) return `${months}mo`;
+  return rem > 0 ? `${years}y ${rem}mo` : `${years}y`;
+}
+
 export function formatCurrency(amount: number, currency: string): string {
   return `${amount.toLocaleString()} ${currency}`;
 }

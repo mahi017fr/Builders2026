@@ -40,7 +40,6 @@ import {
   Campaign,
   CampaignApplication,
   CreatorProfile,
-  MetricRecord,
   PayoutRequest,
   Reward,
   Submission,
@@ -51,7 +50,6 @@ import {
   createCampaignSubmission,
   createPayoutRequest,
   fetchCreatorCampaignApplications,
-  fetchCreatorMetrics,
   fetchCreatorPayoutRequests,
   fetchCreatorRewards,
   fetchCreatorSubmissions,
@@ -65,11 +63,26 @@ import {
 } from '../services/firestoreService';
 import {
   creatorApplicationSchema,
+  formatAccountAge,
   formatNumberCompact,
+  formatRelativeTime,
   profileEditSchema,
   submissionSchema,
   walletAddressSchema,
 } from '../lib/validation';
+import {
+  followerGrowth,
+  followerSparkline30d,
+  getCampaignPosts,
+  getCreator,
+  getCreatorSnapshots,
+  postsInLast7Days,
+  type CampaignPost,
+  type CreatorDoc,
+  type CreatorSnapshot,
+  type FollowerGrowth,
+} from '../lib/creatorData';
+import { unavatarUrl } from '../lib/xAvatar';
 import {
   Button,
   ConfirmDialog,
@@ -85,11 +98,6 @@ import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm'
 import { PrivyXButton } from '../components/auth/PrivyXButton';
 import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
 import { findEmbeddedWallet, isPrivyXUser, PRIVY_X_ENABLED } from '../lib/privy';
-import {
-  getCreatorTrackedMap,
-  unavatarUrl,
-  type CreatorTrackedStats,
-} from '../lib/creatorStats';
 
 type CreatorTab =
   | 'overview'
@@ -393,7 +401,7 @@ function MyWalletCard({ profileWalletAddress }: { profileWalletAddress: string }
 
 /**
  * Gold sparkline (SVG polyline) from a series of numbers. Used in the
- * Today on X cards. Returns null when there is no usable series.
+ * Your X Profile cards. Returns null when there is no usable series.
  */
 function Sparkline({
   values,
@@ -556,7 +564,6 @@ export function CreatorDashboard({
   const [applications, setApplications] = useState<CampaignApplication[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
-  const [metrics, setMetrics] = useState<MetricRecord[]>([]);
   const [activeCampaigns, setActiveCampaigns] = useState<Campaign[]>([]);
   const [leaderboard, setLeaderboard] = useState<CreatorProfile[]>([]);
 
@@ -615,8 +622,16 @@ export function CreatorDashboard({
   const [withdrawTarget, setWithdrawTarget] = useState<CampaignApplication | null>(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
 
-  // Today's X stats (24h, from creator-stats.json) + payout requests.
-  const [tracked, setTracked] = useState<Record<string, CreatorTrackedStats>>({});
+  // X profile data from the new model (creators collection + daily
+  // snapshots + the creator's own tracked campaign posts). Missing
+  // data shows "—", never an invented number.
+  const [myCreator, setMyCreator] = useState<CreatorDoc | null>(null);
+  const [mySnapshots, setMySnapshots] = useState<CreatorSnapshot[]>([]);
+  const [myCampaignPosts, setMyCampaignPosts] = useState<CampaignPost[]>([]);
+  const [postUrl, setPostUrl] = useState('');
+  const [postCampaignId, setPostCampaignId] = useState('');
+  const [postBusy, setPostBusy] = useState(false);
+  const [postError, setPostError] = useState('');
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
 
   // Receive / Send (withdraw) modals.
@@ -660,11 +675,10 @@ export function CreatorDashboard({
     }
     setLoadingData(true);
     try {
-      const [apps, subs, rews, mets, camps, leaders, pays] = await Promise.all([
+      const [apps, subs, rews, camps, leaders, pays] = await Promise.all([
         fetchCreatorCampaignApplications(firebaseUser.uid),
         fetchCreatorSubmissions(firebaseUser.uid),
         fetchCreatorRewards(firebaseUser.uid),
-        fetchCreatorMetrics(firebaseUser.uid),
         fetchPublicCampaigns({ statusFilter: 'active', pageSize: 20 }),
         fetchPublicProfiles({ pageSize: 25, sortBy: 'creatorScore' }),
         fetchCreatorPayoutRequests(firebaseUser.uid),
@@ -672,7 +686,6 @@ export function CreatorDashboard({
       setApplications(apps);
       setSubmissions(subs);
       setRewards(rews);
-      setMetrics(mets);
       setActiveCampaigns(camps.items);
       setLeaderboard(leaders.items);
       setPayouts(pays);
@@ -691,21 +704,27 @@ export function CreatorDashboard({
     void loadDashboardData();
   }, [firebaseUser?.uid, firebaseUser?.emailVerified]);
 
-  // Today's X stats come from the daily creator-stats sync (24h window).
-  // Loads once; a creator missing from the file simply shows "—".
+  // The signed-in creator's X profile data (creators doc + daily
+  // snapshots) and their own tracked campaign posts. Loads once; a
+  // creator missing from the new collections simply shows "—".
   useEffect(() => {
+    if (!firebaseUser?.uid) return;
     let mounted = true;
-    getCreatorTrackedMap()
-      .then((m) => {
-        if (mounted) setTracked(m);
-      })
-      .catch(() => {
-        // Missing file = no tracked numbers; the cards show "—".
-      });
+    (async () => {
+      const [doc, snaps, posts] = await Promise.all([
+        getCreator(firebaseUser.uid),
+        getCreatorSnapshots(firebaseUser.uid, 32),
+        getCampaignPosts({ creatorUid: firebaseUser.uid }),
+      ]);
+      if (!mounted) return;
+      setMyCreator(doc);
+      setMySnapshots(snaps);
+      setMyCampaignPosts(posts);
+    })();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [firebaseUser?.uid]);
 
   useEffect(() => {
     if (creatorApplication) {
@@ -916,11 +935,21 @@ export function CreatorDashboard({
   // Total earned = paid + pending/approved. The balance hero shows this.
   const totalBalance = paidRewards + pendingRewards;
 
-  // Today's X numbers for this creator (24h window, real tracked data
-  // from the daily sync). Missing = null, shown as "—", never invented.
-  const myTracked = creatorProfile
-    ? tracked[(creatorProfile.username || '').toLowerCase()]
-    : undefined;
+  // This creator's X profile numbers (new model). Missing = null,
+  // shown as "—", never invented. Growth needs snapshot history, so it
+  // is null until the snapshots span enough days.
+  const myFollowers = myCreator?.profile.followers ?? null;
+  const myFollowing = myCreator?.profile.following ?? null;
+  const myPostsCount = myCreator?.profile.postsCount ?? null;
+  // 7-day figures use only the last ~9 days of snapshots: followerGrowth
+  // takes the OLDEST snapshot at least `days` old, so feeding it the
+  // full 32-day list would measure ~31 days of growth, not 7.
+  const mySnaps7d = mySnapshots.slice(0, 9);
+  const myGrowth7d: FollowerGrowth | null = followerGrowth(mySnaps7d, 7);
+  const myGrowth30d: FollowerGrowth | null = followerGrowth(mySnapshots, 30);
+  const myPosts7d = postsInLast7Days(mySnaps7d);
+  const mySparkline30d = followerSparkline30d(mySnapshots);
+  const myUpdatedLabel = formatRelativeTime(myCreator?.lastGoodAt);
 
   const walletAddress =
     creatorProfile?.walletAddress || findEmbeddedWallet(wallets)?.address || '';
@@ -929,16 +958,54 @@ export function CreatorDashboard({
   const myRankIndex = leaderboard.findIndex((p) => p.uid === firebaseUser.uid);
   const myRank = myRankIndex >= 0 ? `#${myRankIndex + 1}` : 'Unranked';
 
-  const chartData = metrics
-    .slice()
-    .sort((a, b) => a.recordedDate.localeCompare(b.recordedDate))
-    .map((m) => ({
-      date: m.recordedDate,
-      views: m.views,
-      engagement: m.engagementTotal,
-    }));
+  // Tracked campaign posts = the creator's own posts in campaignPosts
+  // (submitted through the new API route, metrics from the mirror).
+  const campaignPostsCount = myCampaignPosts.length;
 
-  // ---- New-design derived values (all real data, missing → "—") ----
+  // Submit a campaign post URL for tracking. The server verifies the
+  // post belongs to the connected X account; an author mismatch comes
+  // back with its exact message, shown as-is.
+  const handleCampaignPostSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPostError('');
+    if (!postCampaignId || !postUrl.trim()) {
+      setPostError('Choose a campaign and paste the X post URL.');
+      return;
+    }
+    setPostBusy(true);
+    try {
+      const token = await firebaseUser.getIdToken();
+      const res = await fetch('/api/submit-campaign-post', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ campaignId: postCampaignId, url: postUrl.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        post?: CampaignPost;
+      };
+      if (!res.ok) {
+        setPostError(
+          typeof data?.error === 'string' && data.error
+            ? data.error
+            : 'Could not submit this post. Please try again.',
+        );
+        return;
+      }
+      if (data.post) {
+        setMyCampaignPosts((prev) => [data.post as CampaignPost, ...prev]);
+      }
+      setPostUrl('');
+      showToast({ type: 'success', title: 'Campaign post submitted for tracking' });
+    } catch {
+      setPostError('Could not submit this post. Please try again.');
+    } finally {
+      setPostBusy(false);
+    }
+  };
   // X is connected when the creator has an X identity: a profile
   // username/xUrl, or a Privy X sign-in. Otherwise the stats grid is
   // replaced by the Connect X panel.
@@ -961,16 +1028,7 @@ export function CreatorDashboard({
     })
     .reduce((acc, r) => acc + r.amount, 0);
 
-  // Sparkline series from the verified metrics (real time series).
-  const sparkViews = chartData.map((m) => m.views);
-  const sparkEngagement = chartData.map((m) => m.engagement);
-
-  // Campaign posts = campaign deliverables the creator has submitted.
-  const campaignPostsCount = submissions.length;
-
-  // Featured live campaign (first active) — its title shows in the
-  // Today on X "Campaign posts" card.
-  const featuredCampaign = activeCampaigns.length > 0 ? activeCampaigns[0] : null;
+  // ---- New-design derived values (all real data, missing → "—") ----
 
   const handleVerificationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1826,20 +1884,26 @@ export function CreatorDashboard({
                     {
                       k: 'Followers',
                       v:
-                        myTracked?.followers != null
-                          ? myTracked.followers.toLocaleString()
+                        myFollowers != null
+                          ? myFollowers.toLocaleString()
                           : '—',
                     },
                     {
-                      k: 'Engagement 7d',
+                      k: 'Followers +7d',
                       v:
-                        myTracked?.engagement7d != null
-                          ? formatNumberCompact(myTracked.engagement7d)
+                        myGrowth7d != null
+                          ? `${myGrowth7d.absolute >= 0 ? '+' : ''}${myGrowth7d.absolute.toLocaleString()}`
                           : '—',
                     },
-                    { k: 'Impressions 7d', v: '—' },
+                    {
+                      k: 'Following',
+                      v: myFollowing != null ? myFollowing.toLocaleString() : '—',
+                    },
+                    {
+                      k: 'Posts in 7d',
+                      v: myPosts7d != null ? String(myPosts7d) : '—',
+                    },
                     { k: 'Campaign posts', v: String(campaignPostsCount) },
-                    { k: 'New followers this week', v: '—' },
                     {
                       k: 'Paid out',
                       v: `${paidRewards.toLocaleString(undefined, {
@@ -1852,20 +1916,26 @@ export function CreatorDashboard({
                       {
                         k: 'Followers',
                         v:
-                          myTracked?.followers != null
-                            ? myTracked.followers.toLocaleString()
+                          myFollowers != null
+                            ? myFollowers.toLocaleString()
                             : '—',
                       },
                       {
-                        k: 'Engagement 7d',
+                        k: 'Followers +7d',
                         v:
-                          myTracked?.engagement7d != null
-                            ? formatNumberCompact(myTracked.engagement7d)
+                          myGrowth7d != null
+                            ? `${myGrowth7d.absolute >= 0 ? '+' : ''}${myGrowth7d.absolute.toLocaleString()}`
                             : '—',
                       },
-                      { k: 'Impressions 7d', v: '—' },
+                      {
+                        k: 'Following',
+                        v: myFollowing != null ? myFollowing.toLocaleString() : '—',
+                      },
+                      {
+                        k: 'Posts in 7d',
+                        v: myPosts7d != null ? String(myPosts7d) : '—',
+                      },
                       { k: 'Campaign posts', v: String(campaignPostsCount) },
-                      { k: 'New followers this week', v: '—' },
                       {
                         k: 'Paid out',
                         v: `${paidRewards.toLocaleString(undefined, {
@@ -1886,20 +1956,21 @@ export function CreatorDashboard({
                 </div>
               </div>
 
-              {/* Today on X — section head + 4 stat cards. Loading shows
-                  skeleton cards; X not connected shows the Connect X panel.
-                  Impressions 7d has no data source — it shows "—", never
-                  an invented number. Engagement is the real 7d count. */}
-              <section aria-label="Today on X">
+              {/* Your X profile — profile-level stats from the creators
+                  collection + daily snapshots. Every card shows its
+                  "Updated …" time from lastGoodAt; missing data is "—",
+                  never an invented number. The 30-day sparkline needs at
+                  least 2 snapshot points, otherwise it shows "—". */}
+              <section aria-label="Your X profile">
                 <div className="flex items-baseline justify-between gap-3 mb-4">
-                  <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Today on X</h2>
+                  <h2 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">Your X Profile</h2>
                   <span className="text-[13px] text-[#a5a5a5]">
                     Synced from your connected X account
                   </span>
                 </div>
                 {loadingData ? (
-                  <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible pb-1">
-                    {[0, 1, 2, 3].map((i) => (
+                  <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible pb-1">
+                    {[0, 1, 2, 3, 4].map((i) => (
                       <div
                         key={i}
                         className="cd-skeleton min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 h-[132px]"
@@ -1918,8 +1989,8 @@ export function CreatorDashboard({
                       Connect X to see your stats
                     </h3>
                     <p className="text-sm text-[#a5a5a5] mt-2 max-w-[46ch] mx-auto">
-                      Link your X account to sync today&apos;s views, engagement and
-                      followers into your dashboard.
+                      Link your X account to sync your followers and profile
+                      into your dashboard.
                     </p>
                     <PrivyXButton
                       label="Connect X"
@@ -1928,51 +1999,89 @@ export function CreatorDashboard({
                     />
                   </div>
                 ) : (
-                  <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
                       <p className="cd-label">Followers</p>
                       <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
-                        {myTracked?.followers != null
-                          ? formatNumberCompact(myTracked.followers)
-                          : '—'}
-                      </p>
-                      <p className="text-[13px] text-[#a5a5a5] mt-1.5">Current on X</p>
-                      <div className="mt-2">
-                        <Sparkline values={sparkViews} width={104} height={30} />
-                      </div>
-                    </div>
-                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
-                      <p className="cd-label">Engagement 7d</p>
-                      <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
-                        {myTracked?.engagement7d != null
-                          ? formatNumberCompact(myTracked.engagement7d)
+                        {myFollowers != null
+                          ? formatNumberCompact(myFollowers)
                           : '—'}
                       </p>
                       <p className="text-[13px] text-[#a5a5a5] mt-1.5">
-                        Likes + replies + reposts, 7d
+                        {myGrowth7d != null
+                          ? `${myGrowth7d.absolute >= 0 ? '+' : ''}${formatNumberCompact(myGrowth7d.absolute)} in 7d`
+                          : 'No 7-day history yet'}
                       </p>
-                      <div className="mt-2">
-                        <Sparkline values={sparkEngagement} width={104} height={30} />
-                      </div>
+                      <p className="text-[11px] text-[#737373] mt-1.5">
+                        {myUpdatedLabel ? `Updated ${myUpdatedLabel}` : '—'}
+                      </p>
                     </div>
                     <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
-                      <p className="cd-label">Impressions 7d</p>
+                      <p className="cd-label">Following</p>
                       <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
-                        —
+                        {myFollowing != null
+                          ? formatNumberCompact(myFollowing)
+                          : '—'}
                       </p>
                       <p className="text-[13px] text-[#a5a5a5] mt-1.5">
-                        No impression data
+                        Accounts you follow
+                      </p>
+                      <p className="text-[11px] text-[#737373] mt-1.5">
+                        {myUpdatedLabel ? `Updated ${myUpdatedLabel}` : '—'}
                       </p>
                     </div>
                     <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
-                      <p className="cd-label">Campaign posts</p>
+                      <p className="cd-label">Posts in 7 days</p>
                       <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
-                        {campaignPostsCount}
+                        {myPosts7d != null ? String(myPosts7d) : '—'}
                       </p>
-                      <p className="text-[13px] text-[#a5a5a5] mt-1.5 truncate">
-                        {featuredCampaign
-                          ? featuredCampaign.title
-                          : 'Campaign deliverables'}
+                      <p className="text-[13px] text-[#a5a5a5] mt-1.5">
+                        {myPostsCount != null
+                          ? `${formatNumberCompact(myPostsCount)} total posts`
+                          : 'Total posts unknown'}
+                      </p>
+                      <p className="text-[11px] text-[#737373] mt-1.5">
+                        {myUpdatedLabel ? `Updated ${myUpdatedLabel}` : '—'}
+                      </p>
+                    </div>
+                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
+                      <p className="cd-label">Account</p>
+                      <p className="font-display text-[24px] font-bold text-[#f4f4f4] mt-3 leading-none">
+                        {myCreator?.profile.verified === true
+                          ? 'Verified on X'
+                          : myCreator?.profile.verified === false
+                            ? 'Not verified'
+                            : '—'}
+                      </p>
+                      <p className="text-[13px] text-[#a5a5a5] mt-1.5">
+                        {myCreator?.profile.joinedAt
+                          ? `On X ${formatAccountAge(myCreator.profile.joinedAt) ?? ''}`
+                          : 'Account age unknown'}
+                      </p>
+                      <p className="text-[11px] text-[#737373] mt-1.5">
+                        {myUpdatedLabel ? `Updated ${myUpdatedLabel}` : '—'}
+                      </p>
+                    </div>
+                    <div className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4">
+                      <p className="cd-label">Followers · 30 days</p>
+                      {mySparkline30d.length >= 2 ? (
+                        <>
+                          <div className="mt-3">
+                            <Sparkline values={mySparkline30d} width={104} height={30} />
+                          </div>
+                          <p className="text-[13px] text-[#a5a5a5] mt-1.5">
+                            {myGrowth30d != null
+                              ? `${myGrowth30d.absolute >= 0 ? '+' : ''}${formatNumberCompact(myGrowth30d.absolute)} in 30d`
+                              : 'No 30-day history yet'}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
+                          —
+                        </p>
+                      )}
+                      <p className="text-[11px] text-[#737373] mt-1.5">
+                        {myUpdatedLabel ? `Updated ${myUpdatedLabel}` : '—'}
                       </p>
                     </div>
                   </div>
@@ -2614,6 +2723,111 @@ export function CreatorDashboard({
                   ))}
                 </div>
               )}
+              {/* My campaign posts — the creator's own tracked posts
+                  (campaignPosts, filtered by their UID). Each row links
+                  to the X post and shows its status + tracked metrics;
+                  missing metrics show "—". Submit a new post URL below —
+                  the server verifies it belongs to the connected X
+                  account. */}
+              <div className="space-y-4">
+                <h2 className="font-display text-lg font-semibold text-white">
+                  My campaign posts
+                </h2>
+                {approvedApplications.length > 0 && (
+                  <form
+                    onSubmit={handleCampaignPostSubmit}
+                    className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-4"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField label="Approved Campaign" required>
+                        <select
+                          value={postCampaignId}
+                          onChange={(e) => setPostCampaignId(e.target.value)}
+                          className={inputBaseClass}
+                        >
+                          <option value="">Select campaign...</option>
+                          {approvedApplications.map((a) => (
+                            <option key={a.appId} value={a.campaignId}>
+                              {a.campaignTitle}
+                            </option>
+                          ))}
+                        </select>
+                      </FormField>
+                      <FormField label="X Post URL" required>
+                        <input
+                          type="url"
+                          value={postUrl}
+                          onChange={(e) => setPostUrl(e.target.value)}
+                          placeholder="https://x.com/username/status/..."
+                          className={inputBaseClass}
+                        />
+                      </FormField>
+                    </div>
+                    {postError && (
+                      <p className="text-sm text-rose-400">{postError}</p>
+                    )}
+                    <Button type="submit" disabled={postBusy}>
+                      {postBusy ? 'Submitting...' : 'Submit Post for Tracking'}
+                    </Button>
+                  </form>
+                )}
+                {myCampaignPosts.length === 0 ? (
+                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 text-sm text-zinc-400">
+                    No campaign posts tracked yet. Submit an X post URL above
+                    to start tracking it.
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] divide-y divide-white/[0.06]">
+                    {myCampaignPosts.map((post) => (
+                      <div
+                        key={post.id}
+                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-white truncate">
+                            <a
+                              href={post.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-amber-400 hover:underline"
+                            >
+                              View post on X
+                            </a>
+                          </p>
+                          <p className="text-xs text-zinc-400 mt-0.5">
+                            Status: {post.status}
+                            {post.metrics?.fetchedAt
+                              ? ` · Updated ${formatRelativeTime(post.metrics.fetchedAt) ?? '—'}`
+                              : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-5 text-xs font-mono tabular-nums text-zinc-300 shrink-0">
+                          <span>
+                            {post.metrics?.views != null
+                              ? `${formatNumberCompact(post.metrics.views)} views`
+                              : '— views'}
+                          </span>
+                          <span>
+                            {post.metrics?.likes != null
+                              ? `${formatNumberCompact(post.metrics.likes)} likes`
+                              : '— likes'}
+                          </span>
+                          <span>
+                            {post.metrics?.replies != null
+                              ? `${formatNumberCompact(post.metrics.replies)} replies`
+                              : '— replies'}
+                          </span>
+                          <span>
+                            {post.metrics?.reposts != null
+                              ? `${formatNumberCompact(post.metrics.reposts)} reposts`
+                              : '— reposts'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
