@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
-import type { SiteStats } from '../../lib/creatorData';
+import type { ManualMetricsTotals, SiteStats } from '../../lib/creatorData';
 import { SAMPLE_CREATORS } from '../../lib/demoData';
 import { formatNumberCompact, formatRelativeTime } from '../../lib/validation';
 import { ResilientImage } from '../ui/Primitives';
@@ -9,6 +9,7 @@ import { ResilientImage } from '../ui/Primitives';
 interface VerifiedCreatorsSpotlightProps {
   creators: CreatorProfile[];
   stats: SiteStats | null;
+  manualTotals?: ManualMetricsTotals | null;
   onSelectCreator: (creator: CreatorProfile) => void;
   onNavigate: (route: AppRoute) => void;
 }
@@ -56,6 +57,7 @@ function formatUpdatedAt(updatedAt: string | null): string | null {
 export function VerifiedCreatorsSpotlight({
   creators,
   stats,
+  manualTotals = null,
   onSelectCreator,
   onNavigate,
 }: VerifiedCreatorsSpotlightProps) {
@@ -336,11 +338,11 @@ export function VerifiedCreatorsSpotlight({
         </div>
       )}
 
-      {/* Stats — profile totals from siteStats/global (creators collection
-          + tracked campaign posts). Four stats; every stat shows its
-          "Updated …" time from the stored updatedAt. */}
+      {/* Stats — profile totals from siteStats/global plus manually
+          checked 7-day X totals. Manual totals are shown only when
+          every approved creator has fresh metrics; otherwise "—". */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-4 sm:divide-x sm:divide-white/[0.08]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 sm:gap-4 lg:divide-x lg:divide-white/[0.08]">
           <div className="text-center sm:text-left sm:px-5 first:pl-0">
             <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
               {formatStat(stats?.verifiedCreators)}
@@ -368,6 +370,32 @@ export function VerifiedCreatorsSpotlight({
             </p>
             <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
           </div>
+          <div className="text-center sm:text-left sm:px-5">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {formatStat(manualTotals?.views7d)}
+            </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Weekly Views
+            </p>
+            <p className="text-xs text-zinc-500 mt-1">
+              {manualTotals
+                ? formatUpdatedAt(manualTotals.checkedAt) ?? '—'
+                : 'Manual check pending'}
+            </p>
+          </div>
+          <div className="text-center sm:text-left sm:px-5">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {formatStat(manualTotals?.averageEngagement7d)}
+            </p>
+            <p className="text-sm font-semibold text-zinc-100 mt-2">
+              Avg Weekly Engagement
+            </p>
+            <p className="text-xs text-zinc-500 mt-1">
+              {manualTotals
+                ? formatUpdatedAt(manualTotals.checkedAt) ?? '—'
+                : 'Manual check pending'}
+            </p>
+          </div>
           <div className="text-center sm:text-left sm:px-5 last:pr-0">
             <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
               {stats ? `${stats.totalUsdcPaid.toLocaleString()} USDC` : '—'}
@@ -379,7 +407,7 @@ export function VerifiedCreatorsSpotlight({
           </div>
         </div>
         <p className="text-center text-[11px] text-zinc-500 mt-6">
-          Profile data synced daily from X · never guessed
+          Profile data synced daily · 7-day metrics checked manually · never guessed
         </p>
       </div>
     </section>

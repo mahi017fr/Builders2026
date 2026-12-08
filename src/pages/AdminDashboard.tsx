@@ -57,6 +57,7 @@ import {
   adminReviewCreatorApplication,
   adminReviewSubmissionAndMetrics,
   adminSaveCampaign,
+  adminSaveManualCreatorMetrics,
   adminSavePlatformSettings,
   adminSaveProject,
   adminSaveReward,
@@ -72,13 +73,17 @@ import {
   DEFAULT_PLATFORM_SETTINGS,
   exportRowsToCsv,
   formatNumberCompact,
+  formatRelativeTime,
   metricEntrySchema,
 } from '../lib/validation';
 import {
   getCampaignPosts,
   getFastestGrowing,
+  getManualCreatorMetrics,
   getSiteStats,
+  isFreshManualMetrics,
   type FollowerGrowth,
+  type ManualCreatorMetrics,
   type SiteStats,
 } from '../lib/creatorData';
 import {
@@ -153,6 +158,18 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     Record<string, FollowerGrowth>
   >({});
   const [siteStats, setSiteStats] = useState<SiteStats | null>(null);
+  const [manualMetrics, setManualMetrics] = useState<ManualCreatorMetrics[]>([]);
+  const [manualMetricUid, setManualMetricUid] = useState('');
+  const [manualMetricForm, setManualMetricForm] = useState({
+    views7d: '',
+    likes7d: '',
+    replies7d: '',
+    reposts7d: '',
+    postsChecked: '',
+    postIds: '',
+    notes: '',
+  });
+  const [manualMetricBusy, setManualMetricBusy] = useState(false);
   const [settings, setSettings] = useState<PlatformSettings>({
     ...DEFAULT_PLATFORM_SETTINGS,
     updatedBy: 'default',
@@ -318,10 +335,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     if (!isAdmin) return;
     let mounted = true;
     (async () => {
-      const [posts, growing, stats] = await Promise.all([
+      const [posts, growing, stats, manual] = await Promise.all([
         getCampaignPosts(),
         getFastestGrowing(7),
         getSiteStats(),
+        getManualCreatorMetrics(),
       ]);
       if (!mounted) return;
       const scores: Record<string, { views: number; engagement: number; total: number }> = {};
@@ -346,6 +364,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       for (const g of growing) growthMap[g.uid] = g.growth;
       setFastestGrowing(growthMap);
       setSiteStats(stats);
+      setManualMetrics(manual);
     })();
     return () => {
       mounted = false;
@@ -827,6 +846,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     }
   };
 
+
   const navItems: { id: AdminTab; label: string; icon: React.ComponentType<any> }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'creator_apps', label: 'Creator Applications', icon: ClipboardCheck },
@@ -850,6 +870,77 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const pendingPartnerCount = projectApps.filter((a) => a.status === 'pending').length;
 
   const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
+
+  const manualMetricsByUid = new Map(manualMetrics.map((item) => [item.uid, item]));
+  const freshManualMetricsCount = verifiedProfiles.filter((profile) =>
+    isFreshManualMetrics(manualMetricsByUid.get(profile.uid))
+  ).length;
+
+  const selectManualMetricCreator = (uid: string) => {
+    setManualMetricUid(uid);
+    const existing = manualMetricsByUid.get(uid);
+    setManualMetricForm({
+      views7d: existing ? String(existing.views7d) : '',
+      likes7d: existing ? String(existing.likes7d) : '',
+      replies7d: existing ? String(existing.replies7d) : '',
+      reposts7d: existing ? String(existing.reposts7d) : '',
+      postsChecked: existing ? String(existing.postsChecked) : '',
+      postIds: existing ? existing.postIds.join('\n') : '',
+      notes: existing?.notes || '',
+    });
+  };
+
+  const handleSaveManualMetrics = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const profile = verifiedProfiles.find((item) => item.uid === manualMetricUid);
+    if (!profile) {
+      showToast({ type: 'error', title: 'Select an approved creator first' });
+      return;
+    }
+    const values = {
+      views7d: Number(manualMetricForm.views7d),
+      likes7d: Number(manualMetricForm.likes7d),
+      replies7d: Number(manualMetricForm.replies7d),
+      reposts7d: Number(manualMetricForm.reposts7d),
+      postsChecked: Number(manualMetricForm.postsChecked),
+    };
+    if (Object.values(values).some((value) => !Number.isInteger(value) || value < 0)) {
+      showToast({
+        type: 'error',
+        title: 'Manual metrics must be non-negative whole numbers',
+      });
+      return;
+    }
+    setManualMetricBusy(true);
+    try {
+      await adminSaveManualCreatorMetrics({
+        uid: profile.uid,
+        xHandle: profile.username,
+        ...values,
+        postIds: manualMetricForm.postIds
+          .split(/[\s,]+/)
+          .map((id) => id.trim())
+          .filter(Boolean),
+        notes: manualMetricForm.notes,
+        adminUid,
+        adminEmail,
+      });
+      setManualMetrics(await getManualCreatorMetrics());
+      showToast({
+        type: 'success',
+        title: `Manual 7-day metrics saved for @${profile.username}`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Manual metrics save failed',
+        description: friendlyFirestoreError(err),
+      });
+    } finally {
+      setManualMetricBusy(false);
+    }
+  };
+
 
   /* Pending applications first, then revision requests, then decided ones. */
   const sortedCreatorApps = [...creatorApps].sort((a, b) => {
@@ -1322,6 +1413,169 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </tbody>
                     </table>
                   </div>
+
+                  <section className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-lg font-semibold text-white">
+                          Manual 7-day X metrics
+                        </h2>
+                        <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
+                          Views, likes, replies and reposts from posts made in the
+                          last 7 days. Followers, following, total posts and avatar
+                          stay automatic. Metrics are fresh for 36 hours; homepage
+                          totals appear only when every approved creator is fresh.
+                        </p>
+                      </div>
+                      <p className="text-sm font-medium text-zinc-200 whitespace-nowrap">
+                        {freshManualMetricsCount}/{verifiedProfiles.length} fresh
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleSaveManualMetrics} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <FormField label="Approved creator" required>
+                          <select
+                            value={manualMetricUid}
+                            onChange={(e) => selectManualMetricCreator(e.target.value)}
+                            required
+                            className={inputBaseClass}
+                          >
+                            <option value="">Select creator</option>
+                            {[...verifiedProfiles]
+                              .sort((a, b) => a.username.localeCompare(b.username))
+                              .map((profile) => (
+                                <option key={profile.uid} value={profile.uid}>
+                                  @{profile.username} — {profile.displayName}
+                                </option>
+                              ))}
+                          </select>
+                        </FormField>
+                        {([
+                          ['views7d', 'Views · 7 days'],
+                          ['likes7d', 'Likes · 7 days'],
+                          ['replies7d', 'Replies · 7 days'],
+                          ['reposts7d', 'Reposts · 7 days'],
+                          ['postsChecked', 'Posts checked'],
+                        ] as const).map(([field, label]) => (
+                          <FormField key={field} label={label} required>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              inputMode="numeric"
+                              value={manualMetricForm[field]}
+                              onChange={(e) =>
+                                setManualMetricForm({
+                                  ...manualMetricForm,
+                                  [field]: e.target.value,
+                                })
+                              }
+                              required
+                              className={inputBaseClass}
+                            />
+                          </FormField>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <FormField label="Post IDs checked (optional, one per line)">
+                          <textarea
+                            rows={3}
+                            value={manualMetricForm.postIds}
+                            onChange={(e) =>
+                              setManualMetricForm({
+                                ...manualMetricForm,
+                                postIds: e.target.value,
+                              })
+                            }
+                            className={inputBaseClass}
+                          />
+                        </FormField>
+                        <FormField label="Notes (optional)">
+                          <textarea
+                            rows={3}
+                            value={manualMetricForm.notes}
+                            onChange={(e) =>
+                              setManualMetricForm({
+                                ...manualMetricForm,
+                                notes: e.target.value,
+                              })
+                            }
+                            className={inputBaseClass}
+                          />
+                        </FormField>
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p className="text-sm text-zinc-400">
+                          Engagement total:{' '}
+                          <span className="font-mono text-zinc-100">
+                            {(
+                              (Number(manualMetricForm.likes7d) || 0) +
+                              (Number(manualMetricForm.replies7d) || 0) +
+                              (Number(manualMetricForm.reposts7d) || 0)
+                            ).toLocaleString()}
+                          </span>
+                        </p>
+                        <Button type="submit" disabled={manualMetricBusy}>
+                          {manualMetricBusy ? 'Saving...' : 'Save manual metrics'}
+                        </Button>
+                      </div>
+                    </form>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
+                            <th className="py-3 px-3 font-medium">Creator</th>
+                            <th className="py-3 px-3 font-medium">Status</th>
+                            <th className="py-3 px-3 font-medium text-right">Views 7d</th>
+                            <th className="py-3 px-3 font-medium text-right">Engagement 7d</th>
+                            <th className="py-3 px-3 font-medium text-right">Posts</th>
+                            <th className="py-3 px-3 font-medium text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06] text-sm">
+                          {[...verifiedProfiles]
+                            .sort((a, b) => a.username.localeCompare(b.username))
+                            .map((profile) => {
+                              const metrics = manualMetricsByUid.get(profile.uid);
+                              const fresh = isFreshManualMetrics(metrics);
+                              return (
+                                <tr key={profile.uid}>
+                                  <td className="py-3 px-3">
+                                    <p className="font-medium text-white">{profile.displayName}</p>
+                                    <p className="text-xs text-zinc-500">@{profile.username}</p>
+                                  </td>
+                                  <td className="py-3 px-3 text-zinc-300">
+                                    {metrics
+                                      ? `${fresh ? 'Fresh' : 'Stale'} · ${formatRelativeTime(metrics.checkedAt) || 'checked'}`
+                                      : 'Missing'}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono text-zinc-300 tabular-nums">
+                                    {metrics ? metrics.views7d.toLocaleString() : '—'}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono text-zinc-300 tabular-nums">
+                                    {metrics ? metrics.engagement7d.toLocaleString() : '—'}
+                                  </td>
+                                  <td className="py-3 px-3 text-right font-mono text-zinc-300 tabular-nums">
+                                    {metrics ? metrics.postsChecked.toLocaleString() : '—'}
+                                  </td>
+                                  <td className="py-3 px-3 text-right">
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      onClick={() => selectManualMetricCreator(profile.uid)}
+                                    >
+                                      Edit
+                                    </Button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
 
                   <ConfirmDialog
                     open={Boolean(suspendTarget)}

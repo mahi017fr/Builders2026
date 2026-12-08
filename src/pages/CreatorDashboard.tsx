@@ -75,11 +75,14 @@ import {
   getCampaignPosts,
   getCreator,
   getCreatorSnapshots,
+  getManualCreatorMetric,
+  isFreshManualMetrics,
   postsInLast7Days,
   type CampaignPost,
   type CreatorDoc,
   type CreatorSnapshot,
   type FollowerGrowth,
+  type ManualCreatorMetrics,
 } from '../lib/creatorData';
 import { unavatarUrl } from '../lib/xAvatar';
 import {
@@ -679,6 +682,8 @@ export function CreatorDashboard({
   // snapshots + the creator's own tracked campaign posts). Missing
   // data shows "—", never an invented number.
   const [myCreator, setMyCreator] = useState<CreatorDoc | null>(null);
+  const [myManualMetrics, setMyManualMetrics] =
+    useState<ManualCreatorMetrics | null>(null);
   const [mySnapshots, setMySnapshots] = useState<CreatorSnapshot[]>([]);
   const [myCampaignPosts, setMyCampaignPosts] = useState<CampaignPost[]>([]);
   const [postUrl, setPostUrl] = useState('');
@@ -764,13 +769,15 @@ export function CreatorDashboard({
     if (!firebaseUser?.uid) return;
     let mounted = true;
     (async () => {
-      const [doc, snaps, posts] = await Promise.all([
+      const [doc, snaps, posts, manualMetrics] = await Promise.all([
         getCreator(firebaseUser.uid),
         getCreatorSnapshots(firebaseUser.uid, 32),
         getCampaignPosts({ creatorUid: firebaseUser.uid }),
+        getManualCreatorMetric(firebaseUser.uid),
       ]);
       if (!mounted) return;
       setMyCreator(doc);
+      setMyManualMetrics(manualMetrics);
       setMySnapshots(snaps);
       setMyCampaignPosts(posts);
     })();
@@ -1252,6 +1259,10 @@ export function CreatorDashboard({
   const myPosts7d = postsInLast7Days(mySnaps7d);
   const mySparkline30d = followerSparkline30d(mySnapshots);
   const myUpdatedLabel = formatRelativeTime(myCreator?.lastGoodAt);
+  const myFreshManualMetrics = isFreshManualMetrics(myManualMetrics)
+    ? myManualMetrics
+    : null;
+  const myManualUpdatedLabel = formatRelativeTime(myManualMetrics?.checkedAt);
 
   const currentSection = sectionForTab(tab);
 
@@ -2409,6 +2420,46 @@ export function CreatorDashboard({
                       <p className="text-[11px] text-[#737373] mt-1.5">
                         {myUpdatedLabel ? `Updated ${myUpdatedLabel}` : '—'}
                       </p>
+                    </div>
+                  </div>
+                )}
+                {isXConnected && !loadingData && (
+                  <div className="mt-4">
+                    <div className="flex items-baseline justify-between gap-3 mb-3">
+                      <h3 className="cd-label !text-[11px] text-[#F5B82E] dark:text-white">
+                        Manual 7-day X metrics
+                      </h3>
+                      <span className="text-[12px] text-[#a5a5a5]">
+                        {myFreshManualMetrics
+                          ? `Checked ${myManualUpdatedLabel || 'recently'}`
+                          : 'Waiting for daily check'}
+                      </span>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {[
+                        ['Views · 7d', myFreshManualMetrics?.views7d],
+                        ['Likes · 7d', myFreshManualMetrics?.likes7d],
+                        ['Replies · 7d', myFreshManualMetrics?.replies7d],
+                        ['Reposts · 7d', myFreshManualMetrics?.reposts7d],
+                        ['Engagement · 7d', myFreshManualMetrics?.engagement7d],
+                      ].map(([label, value]) => (
+                        <div
+                          key={label as string}
+                          className="min-w-[142px] lg:min-w-0 rounded-3xl border border-[#262626] bg-[#121212] p-5 pb-4"
+                        >
+                          <p className="cd-label">{label}</p>
+                          <p className="font-display text-[32px] font-bold text-[#f4f4f4] mt-2.5 leading-none">
+                            {typeof value === 'number'
+                              ? formatNumberCompact(value)
+                              : '—'}
+                          </p>
+                          <p className="text-[11px] text-[#737373] mt-1.5">
+                            {myFreshManualMetrics
+                              ? `${myFreshManualMetrics.postsChecked} posts checked`
+                              : 'No fresh manual check'}
+                          </p>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}

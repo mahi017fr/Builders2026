@@ -18,7 +18,10 @@ import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
 import { GlowTaglineCta } from '../components/home/GlowFlowSections';
 import { PromoVideoSection } from '../components/home/PromoVideoSection';
 import {
+  getManualCreatorMetrics,
   getSiteStats,
+  manualMetricsTotals,
+  type ManualMetricsTotals,
   type SiteStats,
 } from '../lib/creatorData';
 import {
@@ -58,6 +61,7 @@ export function HomePage({
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [creators, setCreators] = useState<CreatorProfile[]>([]);
   const [siteStats, setSiteStats] = useState<SiteStats | null>(null);
+  const [manualTotals, setManualTotals] = useState<ManualMetricsTotals | null>(null);
   const [myApplications, setMyApplications] = useState<
     Record<string, CampaignApplication>
   >({});
@@ -126,6 +130,29 @@ export function HomePage({
     getSiteStats().then((tracked) => {
       if (mounted && tracked) setSiteStats(tracked);
     });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const [metrics, profiles] = await Promise.all([
+        getManualCreatorMetrics(),
+        fetchPublicProfiles({ pageSize: 100, sortBy: 'creatorScore' }).catch(
+          () => null,
+        ),
+      ]);
+      if (!mounted || !profiles) return;
+      const approvedUids = profiles.items
+        .filter(
+          (profile) =>
+            profile.verificationStatus === 'approved' && profile.isPublic,
+        )
+        .map((profile) => profile.uid);
+      setManualTotals(manualMetricsTotals(metrics, approvedUids));
+    })();
     return () => {
       mounted = false;
     };
@@ -588,6 +615,7 @@ export function HomePage({
       <VerifiedCreatorsSpotlight
         creators={creators}
         stats={siteStats}
+        manualTotals={manualTotals}
         onSelectCreator={onSelectCreator}
         onNavigate={onNavigate}
       />

@@ -837,6 +837,83 @@ export async function adminToggleCreatorSuspension(params: {
   }
 }
 
+export async function adminSaveManualCreatorMetrics(params: {
+  uid: string;
+  xHandle: string;
+  views7d: number;
+  likes7d: number;
+  replies7d: number;
+  reposts7d: number;
+  postsChecked: number;
+  postIds: string[];
+  notes?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const integerFields = [
+    params.views7d,
+    params.likes7d,
+    params.replies7d,
+    params.reposts7d,
+    params.postsChecked,
+  ];
+  if (integerFields.some((value) => !Number.isInteger(value) || value < 0)) {
+    throw new Error('Manual metrics must be non-negative whole numbers.');
+  }
+  const postIds = [...new Set(params.postIds.map((id) => id.trim()).filter(Boolean))];
+  if (postIds.length > 200) {
+    throw new Error('At most 200 post IDs can be stored for one manual check.');
+  }
+
+  const checkedAt = new Date();
+  const historyDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(checkedAt);
+  const data = cleanOptional({
+    uid: params.uid,
+    xHandle: params.xHandle.replace(/^@/, '').trim().toLowerCase(),
+    views7d: params.views7d,
+    likes7d: params.likes7d,
+    replies7d: params.replies7d,
+    reposts7d: params.reposts7d,
+    engagement7d: params.likes7d + params.replies7d + params.reposts7d,
+    postsChecked: params.postsChecked,
+    postIds,
+    checkedAt,
+    checkedBy: params.adminEmail || params.adminUid,
+    source: 'manual-x-profile',
+    notes: params.notes?.trim() || undefined,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'manualCreatorMetrics', params.uid), data);
+    batch.set(
+      doc(db, 'manualCreatorMetrics', params.uid, 'history', historyDate),
+      data,
+    );
+    await batch.commit();
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'MANUAL_CREATOR_METRICS_UPDATE',
+      targetCollection: 'manualCreatorMetrics',
+      targetId: params.uid,
+      reason: `7d views ${params.views7d}, engagement ${params.likes7d + params.replies7d + params.reposts7d}, posts checked ${params.postsChecked}`,
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `manualCreatorMetrics/${params.uid}`,
+    );
+  }
+}
+
 export async function adminSaveProject(params: {
   existingId?: string;
   data: Omit<Project, 'projectId' | 'createdBy' | 'createdAt' | 'updatedAt'>;

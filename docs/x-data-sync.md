@@ -29,6 +29,13 @@ UTC+6, no DST). Also runnable on demand via `workflow_dispatch`.
 - `siteStats/global` — `verifiedCreators, combinedFollowers,
   trackedCampaignPosts, totalCampaignPostViews, totalUsdcPaid,
   updatedAt`.
+- `manualCreatorMetrics/{uid}` — manually checked totals for posts made
+  in the last 7 days: `views7d, likes7d, replies7d, reposts7d,
+  engagement7d, postsChecked, postIds, checkedAt, checkedBy, source,
+  notes`. History is stored at
+  `manualCreatorMetrics/{uid}/history/{YYYY-MM-DD}` (Asia/Dhaka date).
+  Metrics are fresh for 36 hours. Homepage weekly totals are shown only
+  when every approved public creator has fresh manual metrics.
 
 How the totals are derived (step 3):
 
@@ -247,3 +254,23 @@ the first workflow run (see (b)) to fill in profile data and snapshots.
   (3-hourly `creatorStats` sync — superseded by this re-scope).
 - [ ] 8. (Only if mirrors fail) Either enable the paid fallback (see
   (c)) or move the sync to a VPS/local machine (see (e)).
+
+
+## Manual 7-day X metrics
+
+Followers, following, total posts and avatar remain automatic. Only
+7-day views, likes, replies and reposts are checked manually from each
+approved creator's X profile. The definition is the current cumulative
+metrics of posts made in the last 7 days at check time.
+
+Admins can update one creator in **Admin → Creators → Manual 7-day X
+metrics**. The daily agent can update a checked batch with:
+
+```bash
+node scripts/update-manual-creator-metrics.mjs /path/to/metrics.json --dry-run
+node scripts/update-manual-creator-metrics.mjs /path/to/metrics.json
+```
+
+The script rejects non-approved creators and handle mismatches. If a
+creator cannot be checked, leave that creator out of the batch and
+report the failure; never estimate or reuse a number as fresh.

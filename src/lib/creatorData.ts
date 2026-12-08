@@ -6,6 +6,8 @@
 //   creators/{uid}/snapshots/{YYYY-MM-DD} — daily followers/following/posts
 //   campaignPosts/{id}                   — one tracked tweet per campaign post
 //   campaignPosts/{id}/metricsHistory/{YYYY-MM-DD}
+//   manualCreatorMetrics/{uid}           — manually checked 7-day X totals
+//   manualCreatorMetrics/{uid}/history/{YYYY-MM-DD}
 //   siteStats/global                     — totals computed from stored data
 //
 // Rules for every function here: never throw (return null / [] on any
@@ -86,6 +88,31 @@ export interface CampaignPost {
   url: string;
   status: CampaignPostStatus;
   metrics: CampaignPostMetrics | null;
+}
+
+export interface ManualCreatorMetrics {
+  uid: string;
+  xHandle: string;
+  views7d: number;
+  likes7d: number;
+  replies7d: number;
+  reposts7d: number;
+  engagement7d: number;
+  postsChecked: number;
+  postIds: string[];
+  checkedAt: string | null;
+  checkedBy: string;
+  source: string;
+  notes: string;
+}
+
+export interface ManualMetricsTotals {
+  views7d: number;
+  engagement7d: number;
+  averageEngagement7d: number;
+  checkedAt: string;
+  completeCount: number;
+  totalCount: number;
 }
 
 export interface SiteStats {
@@ -179,6 +206,44 @@ function parseMetrics(data: Record<string, unknown> | null | undefined): Campaig
     reposts: asNonNegativeInt(data.reposts),
     fetchedAt: asIsoString(data.fetchedAt),
     source: asString(data.source),
+  };
+}
+
+function parseManualCreatorMetrics(
+  id: string,
+  data: Record<string, unknown>,
+): ManualCreatorMetrics | null {
+  const views7d = asNonNegativeInt(data.views7d);
+  const likes7d = asNonNegativeInt(data.likes7d);
+  const replies7d = asNonNegativeInt(data.replies7d);
+  const reposts7d = asNonNegativeInt(data.reposts7d);
+  const postsChecked = asNonNegativeInt(data.postsChecked);
+  if (
+    views7d === null ||
+    likes7d === null ||
+    replies7d === null ||
+    reposts7d === null ||
+    postsChecked === null
+  ) {
+    return null;
+  }
+  const postIds = Array.isArray(data.postIds)
+    ? data.postIds.filter((value): value is string => typeof value === 'string')
+    : [];
+  return {
+    uid: id,
+    xHandle: asString(data.xHandle).toLowerCase(),
+    views7d,
+    likes7d,
+    replies7d,
+    reposts7d,
+    engagement7d: likes7d + replies7d + reposts7d,
+    postsChecked,
+    postIds,
+    checkedAt: asIsoString(data.checkedAt),
+    checkedBy: asString(data.checkedBy),
+    source: asString(data.source),
+    notes: asString(data.notes),
   };
 }
 
@@ -302,6 +367,72 @@ export async function getCampaignPostMetricsHistory(
   } catch {
     return [];
   }
+}
+
+/** Latest manually checked 7-day metrics for every creator. */
+export async function getManualCreatorMetrics(): Promise<ManualCreatorMetrics[]> {
+  try {
+    const snap = await withTimeout(getDocs(collection(db, 'manualCreatorMetrics')));
+    return snap.docs
+      .map((d) => parseManualCreatorMetrics(d.id, d.data() as Record<string, unknown>))
+      .filter((metrics): metrics is ManualCreatorMetrics => metrics !== null);
+  } catch {
+    return [];
+  }
+}
+
+/** Latest manually checked 7-day metrics for one creator. */
+export async function getManualCreatorMetric(
+  uid: string,
+): Promise<ManualCreatorMetrics | null> {
+  if (!uid) return null;
+  try {
+    const snap = await withTimeout(getDoc(doc(db, 'manualCreatorMetrics', uid)));
+    if (!snap.exists()) return null;
+    return parseManualCreatorMetrics(snap.id, snap.data() as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
+/** Manual metrics are current for 36 hours, allowing one daily cycle plus slack. */
+export function isFreshManualMetrics(
+  metrics: ManualCreatorMetrics | null | undefined,
+  now = Date.now(),
+): boolean {
+  if (!metrics?.checkedAt) return false;
+  const checkedAt = Date.parse(metrics.checkedAt);
+  return Number.isFinite(checkedAt) && now - checkedAt <= 36 * 60 * 60 * 1000;
+}
+
+/**
+ * Site totals are returned only when every approved creator has fresh
+ * manual metrics. Partial totals are never shown as complete totals.
+ */
+export function manualMetricsTotals(
+  metrics: ManualCreatorMetrics[],
+  approvedUids: string[],
+  now = Date.now(),
+): ManualMetricsTotals | null {
+  const uniqueApprovedUids = [...new Set(approvedUids.filter(Boolean))];
+  if (uniqueApprovedUids.length === 0) return null;
+  const byUid = new Map(metrics.map((item) => [item.uid, item]));
+  const complete = uniqueApprovedUids.map((uid) => byUid.get(uid));
+  if (complete.some((item) => !isFreshManualMetrics(item, now))) return null;
+  const rows = complete as ManualCreatorMetrics[];
+  const views7d = rows.reduce((sum, item) => sum + item.views7d, 0);
+  const engagement7d = rows.reduce((sum, item) => sum + item.engagement7d, 0);
+  const checkedAt = rows
+    .map((item) => item.checkedAt as string)
+    .sort()[0];
+  return {
+    views7d,
+    engagement7d,
+    averageEngagement7d: Math.round(engagement7d / rows.length),
+    checkedAt,
+    completeCount: rows.length,
+    totalCount: uniqueApprovedUids.length,
+  };
 }
 
 /** siteStats/global, or null when missing / unreadable. */

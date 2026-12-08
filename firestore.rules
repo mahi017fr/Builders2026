@@ -69,6 +69,37 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+
+    function isValidManualCreatorMetrics(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'xHandle', 'views7d', 'likes7d', 'replies7d',
+          'reposts7d', 'engagement7d', 'postsChecked', 'postIds',
+          'checkedAt', 'checkedBy', 'source', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'xHandle', 'views7d', 'likes7d', 'replies7d',
+          'reposts7d', 'engagement7d', 'postsChecked', 'postIds',
+          'checkedAt', 'checkedBy', 'source', 'notes', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isValidString(data.xHandle, 1, 50)
+        && data.views7d is int && data.views7d >= 0
+        && data.likes7d is int && data.likes7d >= 0
+        && data.replies7d is int && data.replies7d >= 0
+        && data.reposts7d is int && data.reposts7d >= 0
+        && data.engagement7d is int
+        && data.engagement7d == data.likes7d + data.replies7d + data.reposts7d
+        && data.postsChecked is int && data.postsChecked >= 0
+        && data.postIds is list && data.postIds.size() <= 200
+        && (data.postIds.size() == 0 || (data.postIds[0] is string && data.postIds[0].size() <= 40))
+        && data.checkedAt is timestamp
+        && isValidString(data.checkedBy, 1, 254)
+        && data.source == 'manual-x-profile'
+        && isOptionalString(data, 'notes', 1000)
+        && data.updatedAt is timestamp;
+    }
+
     // 3. Entity Validation Blueprints
     function isValidAdminRecord(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
@@ -876,6 +907,26 @@ service cloud.firestore {
         allow get: if isValidId(date);
         allow list: if true;
         allow create, update, delete: if false;
+      }
+    }
+
+
+    // Manually checked 7-day X metrics. Publicly readable because the
+    // dashboard and homepage display them. Only a verified admin may
+    // create/update them from the browser; the daily agent script uses
+    // the service account and bypasses rules. History is one doc per
+    // Asia/Dhaka date.
+    match /manualCreatorMetrics/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidManualCreatorMetrics(incoming(), uid);
+      allow delete: if false;
+
+      match /history/{date} {
+        allow get: if isValidId(date);
+        allow list: if true;
+        allow create, update: if isAdmin() && isValidManualCreatorMetrics(incoming(), uid);
+        allow delete: if false;
       }
     }
 
