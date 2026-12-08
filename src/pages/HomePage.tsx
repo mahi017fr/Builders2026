@@ -185,7 +185,7 @@ export function HomePage({
             : 'Approved creator account required',
         description:
           creatorApplication?.status === 'pending'
-            ? 'Only approved creators can apply. Your 24-hour verification review is active.'
+            ? 'Only approved creators can apply. Your application is under manual review.'
             : 'Complete your creator onboarding and wait for admin approval before applying.',
       });
       onNavigate('dashboard');

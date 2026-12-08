@@ -95,7 +95,7 @@ import {
 } from '../components/ui/Primitives';
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { PrivyXButton } from '../components/auth/PrivyXButton';
-import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
+import { UnderReviewGate } from '../components/dashboard/ReviewCountdownGate';
 import { findEmbeddedWallet, isPrivyXUser, PRIVY_X_ENABLED } from '../lib/privy';
 
 type CreatorTab =
@@ -1144,13 +1144,13 @@ export function CreatorDashboard({
 
   const isApprovedCreator = creatorProfile?.verificationStatus === 'approved';
 
-  // Strict Approval Gate: show 24-hour review countdown or onboarding form until approved
+  // Strict Approval Gate: show the manual-review screen or onboarding
+  // form until approved. AuthContext listens to the application doc in
+  // realtime, so approval unlocks this dashboard without a refresh.
   if (!isApprovedCreator) {
-    // Pending review: the gate is a full-screen hero with NO header
-    // bar above it — Sign Out lives inside the review card instead.
     if (creatorApplication?.status === 'pending') {
       return (
-        <ReviewCountdownGate
+        <UnderReviewGate
           application={creatorApplication}
           onRefresh={refreshUserRecords}
           onSignOut={() => void logout()}
@@ -1165,7 +1165,7 @@ export function CreatorDashboard({
               {firebaseUser.displayName || firebaseUser.email}
             </p>
             <p className="text-xs text-zinc-400 truncate">
-              Complete your creator onboarding dossier to enter 24h review
+              Complete your creator onboarding dossier for manual review
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -1195,8 +1195,8 @@ export function CreatorDashboard({
                     : 'Join AkatsukiLabs as Creator'}
                 </h1>
                 <p className="text-sm text-zinc-400 mt-1">
-                  Provide your Email, X handle, Telegram, Name, and Country to start your
-                  24-hour verification countdown.
+                  Provide your Email, X handle, Telegram, Name, and Country for
+                  manual verification.
                 </p>
               </div>
               {creatorApplication && (
@@ -1797,7 +1797,7 @@ export function CreatorDashboard({
               {creatorApplication?.status === 'pending' && tab === 'overview' && (
                 <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 px-3.5 py-2 font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-[#F5B82E] dark:text-white">
                   <Clock className="w-3.5 h-3.5" />
-                  Under 24h review
+                  Under review
                 </span>
               )}
             </div>

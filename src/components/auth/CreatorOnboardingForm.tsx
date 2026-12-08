@@ -322,7 +322,7 @@ export function CreatorOnboardingForm({
       if (existingApp?.status === 'pending') {
         showToast({
           type: 'info',
-          title: 'Application already under 24-hour review',
+          title: 'Application already under review',
         });
         onSubmitted?.();
         return;
@@ -366,7 +366,7 @@ export function CreatorOnboardingForm({
       showToast({
         type: 'success',
         title: 'Profile submitted',
-        description: 'Your 24-hour review countdown is now active.',
+        description: 'Reviews are done manually. Your dashboard will unlock automatically once approved.',
       });
       onSubmitted?.();
     } catch (err: any) {
@@ -391,7 +391,7 @@ export function CreatorOnboardingForm({
           Create Your Creator Profile
         </h2>
         <p className="text-sm text-zinc-400">
-          Submit your channels and creator identity to start the 24-hour review.
+          Submit your channels and creator identity for manual review.
         </p>
       </div>
 
@@ -671,8 +671,8 @@ export function CreatorOnboardingForm({
             {isBusy
               ? 'Submitting...'
               : creatorApplication
-              ? 'Resubmit & Start 24h Review'
-              : 'Submit & Start 24h Review'}
+              ? 'Resubmit for Review'
+              : 'Submit for Review'}
           </span>
           <ArrowRight className="w-4 h-4" />
         </button>

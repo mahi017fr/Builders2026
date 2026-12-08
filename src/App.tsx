@@ -14,7 +14,7 @@ import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
 import { PrivySessionSync } from './components/auth/PrivySessionSync';
-import { PRIVY_X_ENABLED } from './lib/privy';
+import { isPrivyXUser, PRIVY_X_ENABLED } from './lib/privy';
 import { fetchPublicCampaigns, fetchPublicProfiles } from './services/firestoreService';
 import { getSiteStats } from './lib/creatorData';
 import { FullPageLoader } from './components/ui/FullPageLoader';
@@ -78,7 +78,13 @@ function BuildersAppShell() {
   // loaded. Minimum 2s so the cloud-draw is actually seen (the cloud
   // is fully revealed by ~62% of its 3.2s cycle); hard cap 10s so a
   // slow/failed source never hangs the site.
-  const { isLoading: authLoading } = useAuth();
+  const {
+    isLoading: authLoading,
+    firebaseUser,
+    userAccount,
+    creatorProfile,
+    creatorApplication,
+  } = useAuth();
   const [dataDone, setDataDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [booted, setBooted] = useState(false);
@@ -171,16 +177,23 @@ function BuildersAppShell() {
   };
 
   const isFullscreenJoin = route === 'join';
-  // Dashboard has its own chrome (pill dock + home cloud) and no site
-  // navbar — the top bar is hidden ONLY on the dashboard; every other
-  // page keeps it.
+  // The approved dashboard has its own chrome (pill dock + home cloud)
+  // and no site navbar. The pending-review screen is the exception: it
+  // keeps the same floating pill navbar as the main site.
   const isDashboard = route === 'dashboard';
+  const isPendingReview =
+    isDashboard &&
+    Boolean(firebaseUser) &&
+    Boolean(firebaseUser?.emailVerified || isPrivyXUser(firebaseUser)) &&
+    userAccount?.accountStatus !== 'suspended' &&
+    creatorProfile?.verificationStatus !== 'approved' &&
+    creatorApplication?.status === 'pending';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#050507] text-zinc-100">
       {!booted && <FullPageLoader leaving={leaving} />}
 
-      {!isFullscreenJoin && !isDashboard && (
+      {!isFullscreenJoin && (!isDashboard || isPendingReview) && (
         <Navbar
           currentRoute={route}
           onNavigate={navigateTo}

@@ -1,253 +1,503 @@
-import React, { useEffect, useState } from 'react';
-import { LogOut, RefreshCw, Send } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  BadgeCheck,
+  Check,
+  ClipboardCheck,
+  FileSearch,
+  LifeBuoy,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
 import { CreatorApplication } from '../../types/builders';
-import { Button, StatusLabel } from '../ui/Primitives';
+import { useToast } from '../ui/Primitives';
 
-interface ReviewCountdownGateProps {
+interface UnderReviewGateProps {
   application: CreatorApplication;
   onRefresh?: () => Promise<void> | void;
-  /** Sign out from inside the review card (the header bar above the
-      gate was removed, so this is the only way out). */
   onSignOut?: () => void;
 }
 
-const REVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
+type StepState = 'done' | 'active' | 'pending';
 
-function resolveSubmittedAtMs(application: CreatorApplication): number {
-  const updated = application.updatedAt as any;
-  if (updated && typeof updated.toMillis === 'function') {
-    return updated.toMillis();
-  }
-  if (updated && typeof updated.seconds === 'number') {
-    return updated.seconds * 1000;
-  }
-  const created = application.createdAt as any;
-  if (created && typeof created.toMillis === 'function') {
-    return created.toMillis();
-  }
-  if (created && typeof created.seconds === 'number') {
-    return created.seconds * 1000;
-  }
-  return Date.now();
+interface ReviewStep {
+  title: string;
+  caption: string;
+  icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
 }
 
-function pad2(n: number): string {
-  return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+const REVIEW_STEPS: ReviewStep[] = [
+  {
+    title: 'Application submitted',
+    caption: 'Your creator dossier is with our team.',
+    icon: ClipboardCheck,
+  },
+  {
+    title: 'X account verification',
+    caption: 'We are checking your connected X profile.',
+    icon: UserCheck,
+  },
+  {
+    title: 'Telegram & dossier check',
+    caption: 'We will confirm your contact and creator details.',
+    icon: FileSearch,
+  },
+  {
+    title: 'Dashboard unlocked',
+    caption: 'Campaigns and rewards open after approval.',
+    icon: Lock,
+  },
+];
+
+function cleanText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
 }
 
-export function ReviewCountdownGate({
+function handleFromUrl(value: string, host: string): string {
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    if (!url.hostname.toLowerCase().endsWith(host)) return '';
+    return url.pathname.split('/').filter(Boolean)[0] || '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizeHandle(value: string): string {
+  return value.trim().replace(/^@/, '').replace(/\/$/, '');
+}
+
+function resolveXHandle(application: CreatorApplication): string {
+  return normalizeHandle(
+    cleanText(application.xUsername) ||
+      handleFromUrl(cleanText(application.xUrl), 'x.com') ||
+      handleFromUrl(cleanText(application.xUrl), 'twitter.com')
+  );
+}
+
+function resolveTelegramHandle(application: CreatorApplication): string {
+  const telegram = cleanText(application.telegram);
+  return normalizeHandle(handleFromUrl(telegram, 't.me') || telegram);
+}
+
+function resolveSubmittedAt(application: CreatorApplication): Date | null {
+  const candidates = [application.updatedAt, application.createdAt];
+
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (candidate instanceof Date && !Number.isNaN(candidate.getTime())) {
+      return candidate;
+    }
+    if (typeof candidate.toDate === 'function') {
+      const date = candidate.toDate();
+      if (date instanceof Date && !Number.isNaN(date.getTime())) return date;
+    }
+    if (typeof candidate.toMillis === 'function') {
+      const date = new Date(candidate.toMillis());
+      if (!Number.isNaN(date.getTime())) return date;
+    }
+    if (typeof candidate.seconds === 'number') {
+      const date = new Date(candidate.seconds * 1000);
+      if (!Number.isNaN(date.getTime())) return date;
+    }
+    if (typeof candidate === 'number' || typeof candidate === 'string') {
+      const date = new Date(candidate);
+      if (!Number.isNaN(date.getTime())) return date;
+    }
+  }
+
+  return null;
+}
+
+function activeStepIndex(status: string): number {
+  switch (status.toLowerCase()) {
+    case 'submitted':
+    case 'pending':
+    case 'verifying':
+      return 1;
+    case 'reviewing':
+      return 2;
+    case 'approved':
+      return REVIEW_STEPS.length;
+    default:
+      return 1;
+  }
+}
+
+function stepState(index: number, activeIndex: number): StepState {
+  if (index < activeIndex) return 'done';
+  if (index === activeIndex) return 'active';
+  return 'pending';
+}
+
+function XIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
+    </svg>
+  );
+}
+
+export function UnderReviewGate({
   application,
   onRefresh,
   onSignOut,
-}: ReviewCountdownGateProps) {
-  const submittedAtMs = resolveSubmittedAtMs(application);
-  const deadlineMs = submittedAtMs + REVIEW_WINDOW_MS;
-
-  const [nowMs, setNowMs] = useState(() => Date.now());
+}: UnderReviewGateProps) {
+  const { showToast } = useToast();
   const [refreshing, setRefreshing] = useState(false);
+  const statusRef = useRef(application.status);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    setNowMs(Date.now());
-    const id = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [submittedAtMs]);
+    statusRef.current = application.status;
+  }, [application.status]);
 
-  const remainingMs = Math.max(0, deadlineMs - nowMs);
-  const elapsedMs = Math.min(REVIEW_WINDOW_MS, Math.max(0, nowMs - submittedAtMs));
-  const progressPct = Math.min(100, Math.max(2, Math.round((elapsedMs / REVIEW_WINDOW_MS) * 100)));
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
-  const totalSeconds = Math.floor(remainingMs / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const activeIndex = activeStepIndex(application.status);
+  const fullName =
+    cleanText(application.fullName) || cleanText(application.displayName) || '—';
+  const xHandle = resolveXHandle(application);
+  const telegramHandle = resolveTelegramHandle(application);
+  const submittedAt = resolveSubmittedAt(application);
+  const submittedLabel = submittedAt
+    ? submittedAt.toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      })
+    : '—';
+  const xProfileUrl = cleanText(application.xUrl) ||
+    (xHandle ? `https://x.com/${xHandle}` : '');
 
   const handleManualRefresh = async () => {
-    if (!onRefresh) return;
+    if (!onRefresh || refreshing) return;
     setRefreshing(true);
     try {
       await onRefresh();
+      // AuthContext already listens to creatorApplications/{uid} in
+      // realtime. Give that listener a brief moment to unlock the
+      // dashboard before reporting that the review is still pending.
+      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      if (mountedRef.current && statusRef.current === 'pending') {
+        showToast({
+          type: 'info',
+          title: 'Still under review',
+          description:
+            'Reviews are done manually. You will be unlocked automatically once approved.',
+        });
+      }
     } finally {
-      setRefreshing(false);
+      if (mountedRef.current) setRefreshing(false);
     }
   };
 
-  const estimatedCompletionText = new Date(deadlineMs).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-  const telegramHandle = (application.telegram || '').replace(/^@/, '');
-
   return (
-    // 24h review hero — full-screen waitlist-style stage: golden silk
-    // glow, giant heading, frosted glass card, socials, giant
-    // background word. Inter font + silver word, exactly like the
-    // reference; yellow accents go white in dark mode, stay amber in
-    // light mode. The stage is edge-to-edge (no rounded card, no
-    // max-width) so the giant word fits properly on mobile.
-    <div className="relative overflow-hidden bg-black font-inter min-h-[100dvh] w-full flex flex-col">
-        {/* Golden silk glow — layered blurred waves across the top.
-            Golden (amber/yellow), never orange, to match the site theme. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          <div className="absolute left-1/2 top-[-190px] h-[430px] w-[760px] -translate-x-1/2 rounded-full bg-amber-500/25 blur-[90px]" />
-          <div className="absolute left-1/2 top-[-70px] h-[230px] w-[920px] -translate-x-1/2 -rotate-6 rounded-full bg-amber-400/20 blur-[70px]" />
-          <div className="absolute left-1/2 top-[30px] h-[170px] w-[720px] -translate-x-1/2 rotate-6 rounded-full bg-yellow-500/15 blur-[60px]" />
-          <div className="absolute left-1/2 top-[120px] h-[120px] w-[480px] -translate-x-1/2 rounded-full bg-yellow-300/10 blur-[50px]" />
+    <section className="relative isolate overflow-hidden bg-[#050507] text-zinc-100">
+      <div className="relative z-10 mx-auto w-full max-w-5xl space-y-5 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        <div
+          className="under-review-enter flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#0D0D12] px-4 py-3 shadow-[0_10px_30px_rgba(0,0,0,0.10)] sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="flex min-w-0 items-center gap-2.5 text-sm font-medium text-zinc-300">
+            <Lock className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            <span>Creator Dashboard is locked until review approval</span>
+          </p>
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-white/[0.08] bg-white/[0.03] px-4 text-sm font-semibold text-zinc-300 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:self-auto"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign Out
+            </button>
+          )}
         </div>
 
-        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 sm:px-8 pt-10 sm:pt-14 pb-6 text-center">
-          {/* Giant heading — same font + metallic color style as the
-              hero "Become a rewarded creator" headline (Outfit, metallic
-              white→zinc gradient, shine). The hero itself is untouched. */}
-          <div className="relative inline-block">
-            <h1
-              className="font-display font-normal tracking-[-0.03em] leading-[1.03] bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent"
-              style={{
-                fontSize: 'clamp(2.75rem, 5.6vw, 4.75rem)',
-                textWrap: 'balance',
-              }}
-            >
-              Under review!
-            </h1>
-            <span
-              aria-hidden="true"
-              className="hero-text-shine pointer-events-none select-none absolute inset-0 font-display font-normal tracking-[-0.03em] leading-[1.03]"
-              style={{
-                fontSize: 'clamp(2.75rem, 5.6vw, 4.75rem)',
-                textWrap: 'balance',
-              }}
-            >
-              Under review!
+        <div
+          className="under-review-enter relative overflow-hidden rounded-[28px] border border-amber-400/25 bg-[#0D0D12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.16)] sm:p-8 lg:p-10"
+          style={{ animationDelay: '60ms' }}
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 left-10 h-44 w-44 rounded-full bg-amber-400/10 blur-3xl"
+          />
+          <div className="relative">
+            <span className="relative inline-flex items-center gap-2.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 shadow-[0_0_28px_rgba(255,179,0,0.14)]">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#FFC21A] to-[#FFB300]" />
+              </span>
+              Under review
             </span>
-          </div>
 
-          {/* Frosted glass card — the countdown lives here */}
-          <div className="mt-8 w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.06] backdrop-blur-xl p-6 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
-            <h2 className="font-inter text-lg sm:text-xl font-semibold text-white">
-              Your spot is in line!
-            </h2>
-            <p className="mt-1.5 text-sm text-zinc-400 leading-relaxed">
-              We&apos;re verifying your X handle, Telegram contact, and creator
-              dossier. Your full Creator Dashboard unlocks automatically once
+            <h1 className="mt-6 max-w-3xl font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-white sm:text-5xl lg:text-6xl">
+              Application <span className="text-amber-400">received.</span>
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+              Our team is manually verifying your X account, Telegram contact
+              and creator profile. Your dashboard unlocks automatically once
               you&apos;re approved.
             </p>
-
-            {/* Ticking HH : MM : SS clock */}
-            <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] px-3 py-3.5">
-                <p className="text-3xl sm:text-4xl font-bold text-amber-400 dark:text-white tabular-nums tracking-tight">
-                  {pad2(hours)}
-                </p>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
-                  Hours
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] px-3 py-3.5">
-                <p className="text-3xl sm:text-4xl font-bold text-white tabular-nums tracking-tight">
-                  {pad2(minutes)}
-                </p>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
-                  Minutes
-                </p>
-              </div>
-              <div className="rounded-2xl bg-[#0D0D12] border border-white/[0.08] px-3 py-3.5">
-                <p className="text-3xl sm:text-4xl font-bold text-amber-300 dark:text-white tabular-nums tracking-tight">
-                  {pad2(seconds)}
-                </p>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-500 mt-1">
-                  Seconds
-                </p>
-              </div>
-            </div>
-
-            {/* 24h progress */}
-            <div className="mt-5 space-y-2">
-              <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-200 dark:from-white dark:via-white dark:to-white transition-all duration-700"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-zinc-500 tabular-nums">
-                <span>{progressPct}% of 24h window elapsed</span>
-                <span>Target: {estimatedCompletionText}</span>
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <StatusLabel status={application.status} className="dark:text-white" />
-              {onRefresh && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => void handleManualRefresh()}
-                  disabled={refreshing}
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                  <span>{refreshing ? 'Checking...' : 'Check Approval Status'}</span>
-                </Button>
-              )}
-            </div>
-
-            {/* Sign Out lives inside the card — the header bar above
-                the gate was removed, so this is the way out. */}
-            {onSignOut && (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="mt-4 inline-flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign Out</span>
-              </button>
-            )}
           </div>
+        </div>
 
-          {/* Socials — the creator's own X + Telegram */}
-          <div className="mt-5 flex items-center gap-2.5">
-            <a
-              href={application.xUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="View X profile"
-              className="flex items-center justify-center w-9 h-9 rounded-lg bg-white/[0.06] border border-white/10 text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+        <section
+          aria-labelledby="under-review-progress-heading"
+          aria-live="polite"
+          className="under-review-enter rounded-[28px] border border-white/[0.08] bg-[#0D0D12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.14)] sm:p-8"
+          style={{ animationDelay: '120ms' }}
+        >
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+            Review progress
+          </p>
+          <h2
+            id="under-review-progress-heading"
+            className="mt-2 font-display text-2xl font-semibold tracking-[-0.02em] text-white"
+          >
+            What we are checking
+          </h2>
+
+          <ol className="mt-8 grid gap-0 md:grid-cols-4 md:gap-5">
+            {REVIEW_STEPS.map((step, index) => {
+              const state = stepState(index, activeIndex);
+              const StepIcon = step.icon;
+              const isLast = index === REVIEW_STEPS.length - 1;
+
+              return (
+                <li
+                  key={step.title}
+                  className="relative flex gap-4 pb-7 last:pb-0 md:flex-col md:gap-0 md:pb-0"
+                  aria-current={state === 'active' ? 'step' : undefined}
+                >
+                  {!isLast && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-[21px] top-12 h-[calc(100%-3rem)] w-px md:left-[calc(50%+28px)] md:right-[calc(-50%+28px)] md:top-[21px] md:h-px md:w-auto ${
+                        state === 'done' ? 'bg-amber-400' : 'bg-white/[0.08]'
+                      }`}
+                    />
+                  )}
+
+                  <span
+                    className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border md:mx-auto ${
+                      state === 'done'
+                        ? 'border-amber-400 bg-gradient-to-br from-[#FFC21A] to-[#FFB300] text-zinc-950 shadow-[0_0_24px_rgba(255,179,0,0.20)]'
+                        : state === 'active'
+                          ? 'border-amber-400 bg-amber-400/10 text-amber-300 shadow-[0_0_0_6px_rgba(255,179,0,0.08),0_0_28px_rgba(255,179,0,0.16)]'
+                          : 'border-white/[0.12] bg-[#14141A] text-zinc-400'
+                    }`}
+                  >
+                    {state === 'active' && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full border border-amber-400/50 motion-safe:animate-ping"
+                      />
+                    )}
+                    {state === 'done' ? (
+                      <Check className="relative h-5 w-5" aria-hidden={true} />
+                    ) : (
+                      <StepIcon className="relative h-5 w-5" aria-hidden={true} />
+                    )}
+                  </span>
+
+                  <div className="min-w-0 pt-1 md:pt-4 md:text-center">
+                    <h3
+                      className={`text-sm font-semibold leading-snug ${
+                        state === 'pending' ? 'text-zinc-400' : 'text-white'
+                      }`}
+                    >
+                      {step.title}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+                      {step.caption}
+                    </p>
+                    <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+                      {state === 'done'
+                        ? 'Done'
+                        : state === 'active'
+                          ? 'In progress'
+                          : 'Pending'}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <section
+          aria-labelledby="under-review-submission-heading"
+          className="under-review-enter rounded-[28px] border border-white/[0.08] bg-[#0D0D12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.14)] sm:p-8"
+          style={{ animationDelay: '180ms' }}
+        >
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+            Your submission
+          </p>
+          <h2
+            id="under-review-submission-heading"
+            className="mt-2 font-display text-2xl font-semibold tracking-[-0.02em] text-white"
+          >
+            Details we received
+          </h2>
+
+          <dl className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                Full name
+              </dt>
+              <dd className="mt-1.5 break-words text-base font-medium text-zinc-100">
+                {fullName}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                X handle
+              </dt>
+              <dd className="mt-1.5 flex min-w-0 items-center gap-2 break-all text-base font-medium text-zinc-100">
+                <XIcon className="h-4 w-4 shrink-0 text-zinc-400" />
+                <span>{xHandle ? `@${xHandle}` : '—'}</span>
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                Telegram handle
+              </dt>
+              <dd className="mt-1.5 break-all text-base font-medium text-zinc-100">
+                {telegramHandle ? `@${telegramHandle}` : '—'}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-400">
+                Submitted on
+              </dt>
+              <dd className="mt-1.5 break-words text-base font-medium text-zinc-100">
+                {submittedLabel}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <div
+          className="under-review-enter flex flex-wrap items-center gap-3"
+          style={{ animationDelay: '240ms' }}
+        >
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={() => void handleManualRefresh()}
+              disabled={refreshing}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFC21A] to-[#FFB300] px-6 text-sm font-bold text-zinc-950 shadow-[0_12px_32px_rgba(255,179,0,0.20)] transition hover:shadow-[0_16px_38px_rgba(255,179,0,0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507] disabled:cursor-not-allowed disabled:opacity-60 motion-safe:hover:-translate-y-0.5"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="currentColor"
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`}
                 aria-hidden="true"
-                className="w-4 h-4"
+              />
+              {refreshing ? 'Checking…' : 'Check Approval Status'}
+            </button>
+          )}
+
+          <div className="flex items-center gap-2.5">
+            {xProfileUrl && (
+              <a
+                href={xProfileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="View your X profile"
+                title="View your X profile"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.08] bg-[#14141A] text-zinc-300 transition hover:border-amber-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 motion-safe:hover:-translate-y-0.5"
               >
-                <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
-              </svg>
-            </a>
+                <XIcon className="h-4 w-4" />
+              </a>
+            )}
             {telegramHandle && (
               <a
                 href={`https://t.me/${telegramHandle}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Open Telegram"
-                className="flex items-center justify-center w-9 h-9 rounded-lg bg-white/[0.06] border border-white/10 text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+                aria-label="Open your Telegram profile"
+                title="Open your Telegram profile"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.08] bg-[#14141A] text-zinc-300 transition hover:border-amber-400/40 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 motion-safe:hover:-translate-y-0.5"
               >
-                <Send className="w-4 h-4" />
+                <Send className="h-4 w-4" aria-hidden="true" />
               </a>
             )}
           </div>
         </div>
 
-        {/* Giant background word — silver, like the reference */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none relative z-0 select-none overflow-hidden -mb-4 sm:-mb-8"
+        <section
+          aria-labelledby="under-review-next-heading"
+          className="under-review-enter rounded-[28px] border border-white/[0.08] bg-[#0D0D12] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.14)] sm:p-8"
+          style={{ animationDelay: '300ms' }}
         >
-          <p className="review-giant-word text-center font-inter font-bold leading-none whitespace-nowrap">
-            Wishlist
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+            What happens next
           </p>
-        </div>
+          <h2
+            id="under-review-next-heading"
+            className="mt-2 font-display text-2xl font-semibold tracking-[-0.02em] text-white"
+          >
+            While you wait
+          </h2>
+
+          <ul className="mt-6 space-y-4 text-sm leading-relaxed text-zinc-400 sm:text-base">
+            <li className="flex gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-300">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="pt-1.5">
+                Approval unlocks your Creator Dashboard, campaigns and rewards.
+              </span>
+            </li>
+            <li className="flex gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-300">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="pt-1.5">
+                Make sure your X profile is public and your Telegram username
+                is correct.
+              </span>
+            </li>
+            <li className="flex gap-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-amber-400/25 bg-amber-400/10 text-amber-300">
+                <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="pt-1.5">
+                Need help? Contact us on Telegram.
+              </span>
+            </li>
+          </ul>
+
+          <p className="mt-6 flex items-center gap-2 border-t border-white/[0.08] pt-5 text-sm text-zinc-400">
+            <BadgeCheck className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            Reviews are done manually, and you&apos;ll be unlocked automatically
+            once approved.
+          </p>
+        </section>
       </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative z-0 h-[clamp(4.25rem,12vw,9.5rem)] select-none overflow-hidden"
+      >
+        <p className="review-giant-word translate-y-[16%] text-center font-display font-bold leading-none whitespace-nowrap">
+          Wishlist
+        </p>
+      </div>
+    </section>
   );
 }

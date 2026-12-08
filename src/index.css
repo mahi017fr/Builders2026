@@ -36,35 +36,40 @@
   }
 }
 
-/* 24h review page — giant background word in metallic silver, like the
-   waitlist reference (light silver sheen on dark, darker silver on light). */
+/* Under-review page — faded outline watermark. It sits in normal flow
+   below the content, so it can be cropped cleanly without overlapping
+   cards or controls on mobile. */
 .review-giant-word {
-  /* Sized so the whole word fits a phone screen with room to spare
-     (the old 20vw / 5.5rem minimum clipped it to "Wishlis" on
-     mobile); desktop stays giant. */
   font-size: clamp(3rem, 16vw, 15rem);
-  background: linear-gradient(
-    180deg,
-    rgba(226, 232, 240, 0.55) 0%,
-    rgba(148, 163, 184, 0.28) 55%,
-    rgba(100, 116, 139, 0.14) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.1);
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.13);
 }
 html.light .review-giant-word {
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.3) 0%,
-    rgba(0, 0, 0, 0.18) 55%,
-    rgba(0, 0, 0, 0.09) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.1);
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.13);
+}
+
+/* Under-review screen entrance: one subtle fade/slide, staggered by
+   inline animation-delay in the component. */
+@keyframes under-review-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.under-review-enter {
+  animation: under-review-enter 480ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .under-review-enter {
+    animation: none;
+  }
 }
 
 /* Smooth compositor-only marquee animations for circular creator showcases */

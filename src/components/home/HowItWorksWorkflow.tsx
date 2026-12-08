@@ -21,7 +21,7 @@ import { ResilientImage } from '../ui/Primitives';
  *
  * NO fake numbers: the reference mockups' "1.2M views" and "$2,400"
  * are never shown. Charts are illustrative (no axis numbers); the only
- * numbers are the step numbers and the real "24h" review window.
+ * numbers are the step numbers; review is manual, with no fixed window.
  * Where a visual needs a value it uses real site data (real creator
  * avatars) or no value at all.
  *
@@ -200,7 +200,7 @@ export function HowItWorksWorkflow({
     {
       num: '01',
       title: 'Connect X & Get Verified',
-      desc: 'Link your X account — our team verifies you within 24 hours.',
+      desc: 'Link your X account — our team reviews your creator profile manually.',
       visual: (
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
@@ -210,7 +210,7 @@ export function HowItWorksWorkflow({
             Connect X
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-            <ShieldCheck className="w-3.5 h-3.5" /> 24h
+            <ShieldCheck className="w-3.5 h-3.5" /> Manual review
           </span>
         </div>
       ),

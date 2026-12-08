@@ -3,7 +3,7 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { AppRoute } from '../types/builders';
 import { useAuth } from '../context/AuthContext';
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
-import { ReviewCountdownGate } from '../components/dashboard/ReviewCountdownGate';
+import { UnderReviewGate } from '../components/dashboard/ReviewCountdownGate';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
 import { Button } from '../components/ui/Primitives';
 
@@ -18,6 +18,7 @@ export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps
     creatorProfile,
     creatorApplication,
     refreshUserRecords,
+    logout,
   } = useAuth();
 
   const isApproved = creatorProfile?.verificationStatus === 'approved';
@@ -166,9 +167,10 @@ export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps
               </div>
             </div>
           ) : firebaseUser && isPending && creatorApplication ? (
-            <ReviewCountdownGate
+            <UnderReviewGate
               application={creatorApplication}
               onRefresh={refreshUserRecords}
+              onSignOut={() => void logout()}
             />
           ) : (
             <div className="space-y-5">
