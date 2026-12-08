@@ -10,9 +10,14 @@ import { Button } from '../components/ui/Primitives';
 interface JoinCreatorPageProps {
   onNavigate: (route: AppRoute) => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
+  onApplicationSubmitted?: () => void;
 }
 
-export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps) {
+export function JoinCreatorPage({
+  onNavigate,
+  onOpenAuth,
+  onApplicationSubmitted,
+}: JoinCreatorPageProps) {
   const {
     firebaseUser,
     creatorProfile,
@@ -185,6 +190,7 @@ export function JoinCreatorPage({ onNavigate, onOpenAuth }: JoinCreatorPageProps
 
               <CreatorOnboardingForm
                 onSubmitted={() => onNavigate('dashboard')}
+                onApplicationSubmitted={onApplicationSubmitted}
                 onSignIn={() => onOpenAuth('login')}
               />
             </div>

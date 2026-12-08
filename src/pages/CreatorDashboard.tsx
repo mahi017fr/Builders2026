@@ -563,11 +563,13 @@ function ProgressGauge({ pct }: { pct: number }) {
 interface CreatorDashboardProps {
   onNavigate: (route: AppRoute) => void;
   onSelectCampaign: (camp: Campaign) => void;
+  onApplicationSubmitted?: () => void;
 }
 
 export function CreatorDashboard({
   onNavigate,
   onSelectCampaign,
+  onApplicationSubmitted,
 }: CreatorDashboardProps) {
   const {
     firebaseUser,
@@ -1213,7 +1215,10 @@ export function CreatorDashboard({
               </div>
             )}
 
-            <CreatorOnboardingForm onSubmitted={() => void refreshUserRecords()} />
+            <CreatorOnboardingForm
+              onSubmitted={() => void refreshUserRecords()}
+              onApplicationSubmitted={onApplicationSubmitted}
+            />
           </div>
       </div>
     );

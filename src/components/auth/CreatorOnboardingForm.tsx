@@ -22,6 +22,7 @@ const JOIN_DRAFT_KEY = 'builders-join-draft-v1';
 
 interface CreatorOnboardingFormProps {
   onSubmitted?: () => void;
+  onApplicationSubmitted?: () => void;
   onSignIn?: () => void;
 }
 
@@ -54,6 +55,7 @@ const COMMON_COUNTRIES = [
 
 export function CreatorOnboardingForm({
   onSubmitted,
+  onApplicationSubmitted,
   onSignIn,
 }: CreatorOnboardingFormProps) {
   const {
@@ -368,7 +370,11 @@ export function CreatorOnboardingForm({
         title: 'Profile submitted',
         description: 'Reviews are done manually. Your dashboard will unlock automatically once approved.',
       });
-      onSubmitted?.();
+      if (onApplicationSubmitted) {
+        onApplicationSubmitted();
+      } else {
+        onSubmitted?.();
+      }
     } catch (err: any) {
       const msg =
         err?.message || 'Unable to verify account and submit your application.';

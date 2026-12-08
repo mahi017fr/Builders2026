@@ -67,10 +67,7 @@ html.light .review-giant-word {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .under-review-enter,
-  .under-review-page .animate-logo-jitter,
-  .under-review-page .animate-logo-slice-a,
-  .under-review-page .animate-logo-slice-b {
+  .under-review-enter {
     animation: none;
   }
 }

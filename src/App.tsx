@@ -88,6 +88,9 @@ function BuildersAppShell() {
   const [dataDone, setDataDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [booted, setBooted] = useState(false);
+  const [submitLoaderVisible, setSubmitLoaderVisible] = useState(false);
+  const [submitLoaderLeaving, setSubmitLoaderLeaving] = useState(false);
+  const submitLoaderTimers = useRef<number[]>([]);
   const bootStartedAt = useRef(Date.now());
   const BOOT_MIN_MS = 2000;
   const BOOT_MAX_MS = 10000;
@@ -153,6 +156,38 @@ function BuildersAppShell() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // After a successful application submit, reuse the same full-screen
+  // loader as app boot for 1.5s, then navigate to the waitlist page
+  // while the loader fades out over 500ms.
+  useEffect(
+    () => () => {
+      submitLoaderTimers.current.forEach((timer) => window.clearTimeout(timer));
+    },
+    []
+  );
+
+  const handleApplicationSubmitted = () => {
+    submitLoaderTimers.current.forEach((timer) => window.clearTimeout(timer));
+    submitLoaderTimers.current = [];
+    setSubmitLoaderLeaving(false);
+    setSubmitLoaderVisible(true);
+
+    const navigateTimer = window.setTimeout(() => {
+      if (route !== 'dashboard') {
+        navigateTo('dashboard');
+      } else {
+        window.scrollTo({ top: 0 });
+      }
+      setSubmitLoaderLeaving(true);
+      const hideTimer = window.setTimeout(() => {
+        setSubmitLoaderVisible(false);
+        setSubmitLoaderLeaving(false);
+      }, 500);
+      submitLoaderTimers.current.push(hideTimer);
+    }, 1500);
+    submitLoaderTimers.current.push(navigateTimer);
+  };
+
   const handleSelectCampaign = (camp: Campaign | null) => {
     setSelectedCampaign(camp);
     setRoute(camp ? 'program-detail' : 'programs');
@@ -192,6 +227,9 @@ function BuildersAppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-[#050507] text-zinc-100">
       {!booted && <FullPageLoader leaving={leaving} />}
+      {submitLoaderVisible && (
+        <FullPageLoader leaving={submitLoaderLeaving} />
+      )}
 
       {!isFullscreenJoin && (!isDashboard || isPendingReview) && (
         <Navbar
@@ -212,7 +250,11 @@ function BuildersAppShell() {
         )}
 
         {route === 'join' && (
-          <JoinCreatorPage onNavigate={navigateTo} onOpenAuth={openAuth} />
+          <JoinCreatorPage
+            onNavigate={navigateTo}
+            onOpenAuth={openAuth}
+            onApplicationSubmitted={handleApplicationSubmitted}
+          />
         )}
 
         {(route === 'programs' || route === 'program-detail') && (
@@ -241,6 +283,7 @@ function BuildersAppShell() {
           <CreatorDashboard
             onNavigate={navigateTo}
             onSelectCampaign={(camp) => handleSelectCampaign(camp)}
+            onApplicationSubmitted={handleApplicationSubmitted}
           />
         )}
 
