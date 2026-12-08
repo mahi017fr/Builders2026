@@ -391,7 +391,7 @@ export function CreatorOnboardingForm({
           Create Your Creator Profile
         </h2>
         <p className="text-sm text-zinc-400">
-          Submit your channels and creator identity for manual review.
+          Submit your channels and creator identity to start your review.
         </p>
       </div>
 

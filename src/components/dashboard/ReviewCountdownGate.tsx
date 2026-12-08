@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Lock, LogOut, RefreshCw } from 'lucide-react';
 import { CreatorApplication } from '../../types/builders';
+import { BuildersBlockLogo } from '../ui/BuildersBlockLogo';
 import { useToast } from '../ui/Primitives';
 
 interface UnderReviewGateProps {
@@ -44,6 +44,111 @@ function XIcon({ className = '' }: { className?: string }) {
     >
       <path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z" />
     </svg>
+  );
+}
+
+function HorizonArc() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none relative h-[120px] shrink-0 select-none overflow-hidden sm:h-[160px]"
+    >
+      <p
+        className="review-giant-word absolute inset-x-0 bottom-8 translate-y-[28%] text-center font-display font-bold leading-none whitespace-nowrap sm:bottom-0"
+        style={{ fontSize: 'clamp(3rem, 12vw, 9rem)' }}
+      >
+        Wishlist
+      </p>
+
+      <div
+        className="absolute inset-x-0 bottom-8 h-40"
+        style={{
+          background:
+            'radial-gradient(ellipse 62% 100% at 50% 100%, rgba(250, 204, 21, 0.18), rgba(217, 119, 6, 0.06) 55%, transparent 82%)',
+        }}
+      />
+
+      <svg
+        viewBox="0 0 1440 165"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 block h-[96px] w-full sm:h-[145px]"
+      >
+        <defs>
+          <linearGradient
+            id="underReviewHorizonCore"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="0%"
+          >
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0" />
+            <stop offset="18%" stopColor="#D97706" stopOpacity="0.65" />
+            <stop offset="50%" stopColor="#FEF08A" stopOpacity="1" />
+            <stop offset="82%" stopColor="#D97706" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient
+            id="underReviewHorizonAura"
+            x1="0%"
+            y1="0%"
+            x2="100%"
+            y2="0%"
+          >
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0" />
+            <stop offset="22%" stopColor="#F59E0B" stopOpacity="0.45" />
+            <stop offset="50%" stopColor="#FACC15" stopOpacity="0.9" />
+            <stop offset="78%" stopColor="#F59E0B" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </linearGradient>
+          <filter
+            id="underReviewArcGlowSm"
+            x="-10%"
+            y="-80%"
+            width="120%"
+            height="260%"
+          >
+            <feGaussianBlur stdDeviation="5" />
+          </filter>
+          <filter
+            id="underReviewArcGlowLg"
+            x="-10%"
+            y="-120%"
+            width="120%"
+            height="340%"
+          >
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
+        </defs>
+
+        <path
+          d="M -40 165 Q 720 -10 1480 165 L 1480 175 L -40 175 Z"
+          fill="#000000"
+        />
+        <path
+          d="M -40 165 Q 720 -10 1480 165"
+          fill="none"
+          stroke="url(#underReviewHorizonAura)"
+          strokeWidth="18"
+          filter="url(#underReviewArcGlowLg)"
+          opacity="0.55"
+        />
+        <path
+          d="M -40 165 Q 720 -10 1480 165"
+          fill="none"
+          stroke="url(#underReviewHorizonAura)"
+          strokeWidth="6"
+          filter="url(#underReviewArcGlowSm)"
+          opacity="0.85"
+        />
+        <path
+          d="M -40 165 Q 720 -10 1480 165"
+          fill="none"
+          stroke="url(#underReviewHorizonCore)"
+          strokeWidth="2.2"
+        />
+      </svg>
+    </div>
   );
 }
 
@@ -94,34 +199,35 @@ export function UnderReviewGate({
   };
 
   return (
-    <section className="relative isolate flex min-h-[calc(100dvh-84px)] flex-col overflow-hidden bg-[#050507] text-zinc-100">
-      <div className="relative z-10 grid flex-1 place-items-center px-4 py-6 sm:px-6">
-        <div className="under-review-enter relative w-full max-w-xl rounded-[28px] border border-amber-400/25 bg-[#0D0D12] p-6 text-center shadow-[0_18px_50px_rgba(0,0,0,0.16)] sm:p-8">
-          <div className="flex min-h-11 items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300 shadow-[0_0_28px_rgba(255,179,0,0.14)]">
-              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60 motion-safe:animate-ping" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#FFC21A] to-[#FFB300]" />
-              </span>
-              Under review
+    <section className="under-review-page relative isolate flex min-h-[calc(100dvh-84px)] flex-col overflow-hidden bg-black text-zinc-100">
+      <div className="relative z-10 grid flex-1 place-items-center px-4 py-8 sm:px-6">
+        <div className="under-review-enter flex w-full max-w-3xl flex-col items-center text-center">
+          <BuildersBlockLogo className="justify-center [&_svg]:max-w-[190px] sm:[&_svg]:max-w-[215px]" />
+
+          <p className="mt-8 flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.22em] text-zinc-500">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-amber-400 motion-safe:animate-pulse"
+            />
+            Under review
+          </p>
+
+          <h1
+            className="mt-6 font-display font-normal leading-[1.03] tracking-[-0.03em]"
+            style={{
+              fontSize: 'clamp(2.75rem, 5.6vw, 4.75rem)',
+              textWrap: 'balance',
+            }}
+          >
+            <span className="block bg-gradient-to-b from-white via-zinc-200 to-zinc-300 bg-clip-text text-transparent">
+              Application
             </span>
-
-            {onSignOut && (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold text-zinc-400 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Sign Out
-              </button>
-            )}
-          </div>
-
-          <h1 className="mt-7 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] text-white sm:text-5xl">
-            Application <span className="text-amber-400">received.</span>
+            <span className="block bg-gradient-to-b from-zinc-300 via-zinc-400 to-zinc-500 bg-clip-text text-transparent">
+              received.
+            </span>
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-zinc-400">
+
+          <p className="mt-5 max-w-lg text-sm leading-relaxed text-zinc-400 sm:text-base">
             We&apos;re verifying your X account. You&apos;ll be unlocked
             automatically once approved.
           </p>
@@ -129,15 +235,11 @@ export function UnderReviewGate({
           <ol
             aria-label="Review status"
             aria-live="polite"
-            className="relative mx-auto mt-8 grid max-w-md grid-cols-3"
+            className="relative mt-9 grid w-full max-w-md grid-cols-3"
           >
             <span
               aria-hidden="true"
-              className="absolute left-[16.666%] right-[16.666%] top-[13px] h-px bg-white/[0.08]"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute left-[16.666%] top-[13px] h-px w-1/3 bg-amber-400"
+              className="absolute left-[16.666%] right-[16.666%] top-[3px] h-px bg-white/[0.08]"
             />
             {STATUS_STEPS.map((label, index) => {
               const isDone = index < activeStep;
@@ -146,42 +248,26 @@ export function UnderReviewGate({
               return (
                 <li
                   key={label}
-                  className="relative z-10 flex flex-col items-center gap-2"
+                  className="relative z-10 flex flex-col items-center"
                   aria-current={isActive ? 'step' : undefined}
                 >
                   <span
-                    className={`relative flex h-7 w-7 items-center justify-center rounded-full border ${
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${
                       isDone
-                        ? 'border-amber-400 bg-gradient-to-br from-[#FFC21A] to-[#FFB300] text-[#1a1200]'
+                        ? 'bg-white'
                         : isActive
-                          ? 'border-amber-400 bg-amber-400/10 shadow-[0_0_0_5px_rgba(255,179,0,0.08),0_0_24px_rgba(255,179,0,0.16)]'
-                          : 'border-white/[0.12] bg-[#14141A] text-zinc-400'
+                          ? 'bg-amber-400'
+                          : 'bg-zinc-600'
                     }`}
-                  >
-                    {isDone ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : isActive ? (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-0 rounded-full border border-amber-400/50 motion-safe:animate-ping"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="relative h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#FFC21A] to-[#FFB300]"
-                        />
-                      </>
-                    ) : (
-                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </span>
+                  />
                   <span
-                    className={`text-xs font-semibold ${
+                    className={`mt-3 font-mono text-[10px] uppercase tracking-[0.18em] sm:text-[11px] ${
                       isActive
-                        ? 'text-amber-300'
+                        ? 'text-zinc-100'
                         : isDone
-                          ? 'text-zinc-100'
-                          : 'text-zinc-400'
+                          ? 'text-zinc-300'
+                          : 'text-zinc-500'
                     }`}
                   >
                     {label}
@@ -191,38 +277,36 @@ export function UnderReviewGate({
             })}
           </ol>
 
-          <div className="mt-7">
-            <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-2 text-sm font-medium text-zinc-300">
-              <XIcon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-              <span className="truncate">{xHandle ? `@${xHandle}` : '—'}</span>
-            </span>
-          </div>
+          <p className="mt-7 inline-flex max-w-full items-center gap-2 text-sm text-zinc-400">
+            <XIcon className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
+            <span className="truncate">{xHandle ? `@${xHandle}` : '—'}</span>
+          </p>
 
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={() => void handleManualRefresh()}
-              disabled={refreshing}
-              className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFC21A] to-[#FFB300] px-6 text-sm font-bold text-[#1a1200] shadow-[0_12px_32px_rgba(255,179,0,0.20)] transition hover:shadow-[0_16px_38px_rgba(255,179,0,0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050507] disabled:cursor-not-allowed disabled:opacity-60 motion-safe:hover:-translate-y-0.5 sm:w-auto"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              {refreshing ? 'Checking…' : 'Check Approval Status'}
-            </button>
-          )}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={() => void handleManualRefresh()}
+                disabled={refreshing}
+                className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-zinc-950 shadow-[0_0_24px_rgba(255,255,255,0.16)] transition-colors hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {refreshing ? 'Checking…' : 'Check Approval Status'}
+              </button>
+            )}
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-white/[0.14] bg-[#0B0B10]/90 px-6 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative z-0 h-[clamp(3.75rem,12vw,9.5rem)] shrink-0 select-none overflow-hidden"
-      >
-        <p className="review-giant-word translate-y-[18%] text-center font-display font-bold leading-none whitespace-nowrap">
-          Wishlist
-        </p>
-      </div>
+      <HorizonArc />
     </section>
   );
 }
