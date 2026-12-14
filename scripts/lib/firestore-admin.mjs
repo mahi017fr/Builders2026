@@ -43,13 +43,13 @@ function normalizePrivateKey(key) {
   const pem = k.match(/-----BEGIN ([^-]+)-----([\s\S]*?)-----END \1-----/);
   if (pem) {
     const label = pem[1].trim();
-    const body = pem[2].replace(/[^A-Za-z0-9+/=]/g, "");
+    const body = pem[2].replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
     if (body) {
       return `-----BEGIN ${label}-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END ${label}-----\n`;
     }
     return k;
   }
-  const body = k.replace(/[^A-Za-z0-9+/=]/g, "");
+  const body = k.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
   if (body) {
     return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`;
   }
