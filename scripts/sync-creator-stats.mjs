@@ -79,10 +79,17 @@ const SA_KEY_PATH =
   process.env.FIREBASE_SA_KEY_PATH ||
   "/home/hatch/workspace/browser_downloads/sess-2643976268/browser-download-20261203T132214.849635567Z-0-gen-lang-client-0498826206-firebase-adminsdk-fbsvc-51ab05b11a.json";
 
+function normalizeServiceAccount(sa) {
+  if (typeof sa?.private_key === "string") {
+    sa.private_key = sa.private_key.replace(/\\n/g, "\n");
+  }
+  return sa;
+}
+
 async function loadServiceAccount() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT) {
     try {
-      const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+      const sa = normalizeServiceAccount(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT));
       if (sa.project_id === PROJECT_ID && sa.private_key && sa.client_email) return sa;
       console.log("Firestore write skipped: FIREBASE_SERVICE_ACCOUNT is not a valid key for this project.");
       return null;
@@ -92,7 +99,7 @@ async function loadServiceAccount() {
     }
   }
   try {
-    const sa = JSON.parse(await readFile(SA_KEY_PATH, "utf8"));
+    const sa = normalizeServiceAccount(JSON.parse(await readFile(SA_KEY_PATH, "utf8")));
     if (sa.project_id !== PROJECT_ID) {
       console.log("Firestore write skipped: service-account key is for a different project.");
       return null;
