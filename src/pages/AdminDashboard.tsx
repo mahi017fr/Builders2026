@@ -544,6 +544,88 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     }
   };
 
+  // NOTE: nav computation, moderator loading and their effects MUST stay
+  // above the first early return below. Hooks after a gate change the
+  // hook count when auth/staff state flips and crash React (#300/#310).
+  const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
+  const pendingCreatorAppsCount = creatorApps.filter((a) => a.status === 'pending').length;
+  const pendingCampaignAppsCount = campaignApps.filter((a) => a.status === 'pending').length;
+  const pendingSubsCount = submissions.filter((s) => s.status === 'pending_review').length;
+  const pendingPartnerCount = projectApps.filter((a) => a.status === 'pending').length;
+
+  const allNavItems: {
+    id: AdminTab;
+    label: string;
+    icon: React.ComponentType<any>;
+    group: 'Platform' | 'Operations' | 'System';
+    permission?: StaffPermission;
+    anyPermission?: StaffPermission[];
+    badge?: number;
+    ownerOnly?: boolean;
+  }[] = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'Platform', permission: 'overview.view' },
+    { id: 'creator_apps', label: 'Creator Applications', icon: ClipboardCheck, group: 'Platform', permission: 'creator_apps.review', badge: pendingCreatorAppsCount },
+    { id: 'creators', label: 'Creators', icon: Users, group: 'Platform', anyPermission: ['creators.manage', 'creators.metrics', 'site.metrics'], badge: verifiedProfiles.length },
+    { id: 'projects', label: 'Projects', icon: FolderKanban, group: 'Operations', permission: 'projects.manage' },
+    { id: 'project_apps', label: 'Project Applications', icon: Handshake, group: 'Operations', permission: 'project_apps.review', badge: pendingPartnerCount },
+    { id: 'campaigns', label: 'Campaigns', icon: Briefcase, group: 'Operations', permission: 'campaigns.manage', badge: campaigns.filter((c) => c.status === 'active').length },
+    { id: 'campaign_apps', label: 'Campaign Applications', icon: FileText, group: 'Operations', permission: 'campaign_apps.review', badge: pendingCampaignAppsCount },
+    { id: 'submissions', label: 'Submissions', icon: Activity, group: 'Operations', permission: 'submissions.review', badge: pendingSubsCount },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Operations', permission: 'analytics.view' },
+    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, group: 'Operations', permission: 'leaderboard.view' },
+    { id: 'rewards', label: 'Rewards', icon: Award, group: 'Operations', permission: 'rewards.manage', badge: rewards.filter((r) => r.status === 'pending').length },
+    { id: 'notifications', label: 'Notifications', icon: Bell, group: 'System', permission: 'notifications.manage' },
+    { id: 'moderators', label: 'Moderators', icon: UserCog, group: 'System', permission: 'moderators.manage', ownerOnly: true, badge: moderators.filter((m) => m.active).length },
+    { id: 'settings', label: 'Admin Settings', icon: Settings, group: 'System', permission: 'settings.manage' },
+    { id: 'audit', label: 'Audit Logs', icon: ScrollText, group: 'System', permission: 'audit.view' },
+  ];
+  const navItems = allNavItems.filter((item) =>
+    item.ownerOnly
+      ? isOwnerAdmin
+      : item.anyPermission
+        ? item.anyPermission.some((permission) => can(permission))
+        : !item.permission || can(item.permission)
+  );
+  const visibleNavItems = navItems.filter((item) =>
+    item.label.toLowerCase().includes(navSearch.trim().toLowerCase())
+  );
+
+  // Keep the open section inside the staff member's permissions.
+  useEffect(() => {
+    if (navItems.length && !navItems.some((item) => item.id === tab)) {
+      setTab(navItems[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, isOwnerAdmin, moderatorProfile?.permissions?.join(',')]);
+
+  const moderatorApi = async (payload: Record<string, unknown>) => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error('Owner session expired. Sign in again.');
+    const res = await fetch('/api/moderator-accounts', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Moderator request failed');
+    return data;
+  };
+
+  const loadModerators = async () => {
+    if (!isOwnerAdmin) return;
+    try {
+      const data = await moderatorApi({ action: 'list' });
+      setModerators(data.moderators || []);
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Could not load moderators', description: err.message });
+    }
+  };
+
+  useEffect(() => {
+    if (isOwnerAdmin) void loadModerators();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOwnerAdmin]);
+
   if (!firebaseUser) {
     return (
       <div className={`ak-admin ak-admin--${adminTheme} max-w-none px-4 py-20`}><div className="max-w-md mx-auto">
@@ -909,49 +991,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   };
 
 
-  const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
-  const pendingCreatorAppsCount = creatorApps.filter((a) => a.status === 'pending').length;
-  const pendingCampaignAppsCount = campaignApps.filter((a) => a.status === 'pending').length;
-  const pendingSubsCount = submissions.filter((s) => s.status === 'pending_review').length;
-  const pendingPartnerCount = projectApps.filter((a) => a.status === 'pending').length;
-
-  const allNavItems: {
-    id: AdminTab;
-    label: string;
-    icon: React.ComponentType<any>;
-    group: 'Platform' | 'Operations' | 'System';
-    permission?: StaffPermission;
-    anyPermission?: StaffPermission[];
-    badge?: number;
-    ownerOnly?: boolean;
-  }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'Platform', permission: 'overview.view' },
-    { id: 'creator_apps', label: 'Creator Applications', icon: ClipboardCheck, group: 'Platform', permission: 'creator_apps.review', badge: pendingCreatorAppsCount },
-    { id: 'creators', label: 'Creators', icon: Users, group: 'Platform', anyPermission: ['creators.manage', 'creators.metrics', 'site.metrics'], badge: verifiedProfiles.length },
-    { id: 'projects', label: 'Projects', icon: FolderKanban, group: 'Operations', permission: 'projects.manage' },
-    { id: 'project_apps', label: 'Project Applications', icon: Handshake, group: 'Operations', permission: 'project_apps.review', badge: pendingPartnerCount },
-    { id: 'campaigns', label: 'Campaigns', icon: Briefcase, group: 'Operations', permission: 'campaigns.manage', badge: campaigns.filter((c) => c.status === 'active').length },
-    { id: 'campaign_apps', label: 'Campaign Applications', icon: FileText, group: 'Operations', permission: 'campaign_apps.review', badge: pendingCampaignAppsCount },
-    { id: 'submissions', label: 'Submissions', icon: Activity, group: 'Operations', permission: 'submissions.review', badge: pendingSubsCount },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Operations', permission: 'analytics.view' },
-    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, group: 'Operations', permission: 'leaderboard.view' },
-    { id: 'rewards', label: 'Rewards', icon: Award, group: 'Operations', permission: 'rewards.manage', badge: rewards.filter((r) => r.status === 'pending').length },
-    { id: 'notifications', label: 'Notifications', icon: Bell, group: 'System', permission: 'notifications.manage' },
-    { id: 'moderators', label: 'Moderators', icon: UserCog, group: 'System', permission: 'moderators.manage', ownerOnly: true, badge: moderators.filter((m) => m.active).length },
-    { id: 'settings', label: 'Admin Settings', icon: Settings, group: 'System', permission: 'settings.manage' },
-    { id: 'audit', label: 'Audit Logs', icon: ScrollText, group: 'System', permission: 'audit.view' },
-  ];
-  const navItems = allNavItems.filter((item) =>
-    item.ownerOnly
-      ? isOwnerAdmin
-      : item.anyPermission
-        ? item.anyPermission.some((permission) => can(permission))
-        : !item.permission || can(item.permission)
-  );
-  const visibleNavItems = navItems.filter((item) =>
-    item.label.toLowerCase().includes(navSearch.trim().toLowerCase())
-  );
-
   const manualMetricsByUid = new Map(manualMetrics.map((item) => [item.uid, item]));
   const freshManualMetricsCount = verifiedProfiles.filter((profile) =>
     isFreshManualMetrics(manualMetricsByUid.get(profile.uid))
@@ -1092,14 +1131,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   });
 
 
-  // Keep the open section inside the staff member's permissions.
-  useEffect(() => {
-    if (navItems.length && !navItems.some((item) => item.id === tab)) {
-      setTab(navItems[0].id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, isOwnerAdmin, moderatorProfile?.permissions?.join(',')]);
-
   const matchesSectionQuery = (value: unknown) => {
     const q = sectionQuery.trim().toLowerCase();
     return !q || JSON.stringify(value).toLowerCase().includes(q);
@@ -1146,34 +1177,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     }
     exportRowsToCsv(`akatsukilabs-admin-${tab}.csv`, rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]))));
   };
-
-  const moderatorApi = async (payload: Record<string, unknown>) => {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) throw new Error('Owner session expired. Sign in again.');
-    const res = await fetch('/api/moderator-accounts', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Moderator request failed');
-    return data;
-  };
-
-  const loadModerators = async () => {
-    if (!isOwnerAdmin) return;
-    try {
-      const data = await moderatorApi({ action: 'list' });
-      setModerators(data.moderators || []);
-    } catch (err: any) {
-      showToast({ type: 'error', title: 'Could not load moderators', description: err.message });
-    }
-  };
-
-  useEffect(() => {
-    if (isOwnerAdmin) void loadModerators();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOwnerAdmin]);
 
   const toggleModeratorPermission = (permission: StaffPermission) => {
     setModeratorPermissions((prev) =>
