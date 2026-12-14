@@ -1,7 +1,18 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
-// @ts-ignore JSON config is bundled by Vercel; it contains only the public web config.
-import firebaseConfig from '../firebase-applet-config.json';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Public Firebase web config (same values shipped to the browser).
+// Read at runtime: a static JSON import crashes Node ESM functions
+// without an import attribute.
+const firebaseConfig = (() => {
+  try {
+    return JSON.parse(readFileSync(join(process.cwd(), 'firebase-applet-config.json'), 'utf8'));
+  } catch {
+    return {} as Record<string, string>;
+  }
+})();
 
 /**
  * POST /api/moderator-accounts
