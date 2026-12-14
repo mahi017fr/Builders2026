@@ -58,6 +58,7 @@ import {
   adminReviewSubmissionAndMetrics,
   adminSaveCampaign,
   adminSaveManualCreatorMetrics,
+  adminSaveManualSiteMetrics,
   adminSavePlatformSettings,
   adminSaveProject,
   adminSaveReward,
@@ -80,10 +81,12 @@ import {
   getCampaignPosts,
   getFastestGrowing,
   getManualCreatorMetrics,
+  getManualSiteMetrics,
   getSiteStats,
   isFreshManualMetrics,
   type FollowerGrowth,
   type ManualCreatorMetrics,
+  type ManualSiteMetrics,
   type SiteStats,
 } from '../lib/creatorData';
 import {
@@ -170,6 +173,17 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     notes: '',
   });
   const [manualMetricBusy, setManualMetricBusy] = useState(false);
+  const [manualSiteMetrics, setManualSiteMetrics] =
+    useState<ManualSiteMetrics | null>(null);
+  const [manualSiteMetricForm, setManualSiteMetricForm] = useState({
+    views7d: '',
+    likes7d: '',
+    replies7d: '',
+    reposts7d: '',
+    postsChecked: '',
+    notes: '',
+  });
+  const [manualSiteMetricBusy, setManualSiteMetricBusy] = useState(false);
   const [settings, setSettings] = useState<PlatformSettings>({
     ...DEFAULT_PLATFORM_SETTINGS,
     updatedBy: 'default',
@@ -335,11 +349,12 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     if (!isAdmin) return;
     let mounted = true;
     (async () => {
-      const [posts, growing, stats, manual] = await Promise.all([
+      const [posts, growing, stats, manual, manualSite] = await Promise.all([
         getCampaignPosts(),
         getFastestGrowing(7),
         getSiteStats(),
         getManualCreatorMetrics(),
+        getManualSiteMetrics(),
       ]);
       if (!mounted) return;
       const scores: Record<string, { views: number; engagement: number; total: number }> = {};
@@ -365,6 +380,17 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setFastestGrowing(growthMap);
       setSiteStats(stats);
       setManualMetrics(manual);
+      setManualSiteMetrics(manualSite);
+      if (manualSite) {
+        setManualSiteMetricForm({
+          views7d: String(manualSite.views7d),
+          likes7d: String(manualSite.likes7d),
+          replies7d: String(manualSite.replies7d),
+          reposts7d: String(manualSite.reposts7d),
+          postsChecked: String(manualSite.postsChecked),
+          notes: manualSite.notes || '',
+        });
+      }
     })();
     return () => {
       mounted = false;
@@ -942,6 +968,49 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   };
 
 
+  const handleSaveManualSiteMetrics = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const values = {
+      views7d: Number(manualSiteMetricForm.views7d),
+      likes7d: Number(manualSiteMetricForm.likes7d),
+      replies7d: Number(manualSiteMetricForm.replies7d),
+      reposts7d: Number(manualSiteMetricForm.reposts7d),
+      postsChecked: Number(manualSiteMetricForm.postsChecked),
+    };
+    if (
+      Object.values(values).some(
+        (value) => !Number.isInteger(value) || value < 0,
+      ) ||
+      verifiedProfiles.length === 0
+    ) {
+      showToast({
+        type: 'error',
+        title: 'Site metrics must be non-negative whole numbers',
+      });
+      return;
+    }
+    setManualSiteMetricBusy(true);
+    try {
+      await adminSaveManualSiteMetrics({
+        ...values,
+        creatorsCount: verifiedProfiles.length,
+        notes: manualSiteMetricForm.notes,
+        adminUid,
+        adminEmail,
+      });
+      setManualSiteMetrics(await getManualSiteMetrics());
+      showToast({ type: 'success', title: 'Site total metrics saved' });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Site metrics save failed',
+        description: friendlyFirestoreError(err),
+      });
+    } finally {
+      setManualSiteMetricBusy(false);
+    }
+  };
+
   /* Pending applications first, then revision requests, then decided ones. */
   const sortedCreatorApps = [...creatorApps].sort((a, b) => {
     const rank = (s: string) =>
@@ -1418,13 +1487,143 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div>
                         <h2 className="font-display text-lg font-semibold text-white">
-                          Manual 7-day X metrics
+                          Site total data upload
                         </h2>
                         <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
-                          Views, likes, replies and reposts from posts made in the
-                          last 7 days. Followers, following, total posts and avatar
-                          stay automatic. Metrics are fresh for 36 hours; homepage
-                          totals appear only when every approved creator is fresh.
+                          Directly upload the site-wide last-7-days total from
+                          verified creators&apos; Posts-tab posts only. Replies
+                          to other people are not counted. A fresh upload is
+                          used on the homepage unless complete creator metrics
+                          are newer.
+                        </p>
+                      </div>
+                      <p className="text-sm font-medium text-zinc-200 whitespace-nowrap">
+                        {manualSiteMetrics
+                          ? `${isFreshManualMetrics(manualSiteMetrics) ? 'Fresh' : 'Stale'} · ${formatRelativeTime(manualSiteMetrics.checkedAt) || 'checked'}`
+                          : 'Missing'}
+                      </p>
+                    </div>
+
+                    {manualSiteMetrics && (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                        {[
+                          ['Current views · 7d', manualSiteMetrics.views7d],
+                          ['Engagement · 7d', manualSiteMetrics.engagement7d],
+                          [
+                            'Avg engagement',
+                            Math.round(
+                              manualSiteMetrics.engagement7d /
+                                manualSiteMetrics.creatorsCount,
+                            ),
+                          ],
+                          ['Posts checked', manualSiteMetrics.postsChecked],
+                        ].map(([label, value]) => (
+                          <div
+                            key={label as string}
+                            className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-3"
+                          >
+                            <p className="text-xs text-zinc-500">{label}</p>
+                            <p className="font-mono text-zinc-100 mt-1 tabular-nums">
+                              {(value as number).toLocaleString()}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <form onSubmit={handleSaveManualSiteMetrics} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {([
+                          ['views7d', 'Total views · 7 days'],
+                          ['likes7d', 'Total likes · 7 days'],
+                          ['replies7d', 'Total replies · 7 days'],
+                          ['reposts7d', 'Total reposts · 7 days'],
+                          ['postsChecked', 'Total posts checked'],
+                        ] as const).map(([field, label]) => (
+                          <FormField key={field} label={label} required>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              inputMode="numeric"
+                              value={manualSiteMetricForm[field]}
+                              onChange={(e) =>
+                                setManualSiteMetricForm({
+                                  ...manualSiteMetricForm,
+                                  [field]: e.target.value,
+                                })
+                              }
+                              required
+                              className={inputBaseClass}
+                            />
+                          </FormField>
+                        ))}
+                        <FormField label="Verified creators">
+                          <input
+                            type="number"
+                            value={verifiedProfiles.length}
+                            readOnly
+                            className={inputBaseClass}
+                          />
+                        </FormField>
+                      </div>
+                      <FormField label="Notes (optional)">
+                        <textarea
+                          rows={2}
+                          value={manualSiteMetricForm.notes}
+                          onChange={(e) =>
+                            setManualSiteMetricForm({
+                              ...manualSiteMetricForm,
+                              notes: e.target.value,
+                            })
+                          }
+                          className={inputBaseClass}
+                        />
+                      </FormField>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p className="text-sm text-zinc-400">
+                          Engagement total:{' '}
+                          <span className="font-mono text-zinc-100">
+                            {(
+                              (Number(manualSiteMetricForm.likes7d) || 0) +
+                              (Number(manualSiteMetricForm.replies7d) || 0) +
+                              (Number(manualSiteMetricForm.reposts7d) || 0)
+                            ).toLocaleString()}
+                          </span>
+                          {' · '}Average:{' '}
+                          <span className="font-mono text-zinc-100">
+                            {verifiedProfiles.length
+                              ? Math.round(
+                                  ((Number(manualSiteMetricForm.likes7d) || 0) +
+                                    (Number(manualSiteMetricForm.replies7d) || 0) +
+                                    (Number(manualSiteMetricForm.reposts7d) || 0)) /
+                                    verifiedProfiles.length,
+                                ).toLocaleString()
+                              : '—'}
+                          </span>
+                        </p>
+                        <Button type="submit" disabled={manualSiteMetricBusy}>
+                          {manualSiteMetricBusy
+                            ? 'Uploading...'
+                            : 'Upload site total'}
+                        </Button>
+                      </div>
+                    </form>
+                  </section>
+
+                  <section className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-lg font-semibold text-white">
+                          Creator dashboard data upload
+                        </h2>
+                        <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
+                          Upload one verified creator&apos;s last-7-days views,
+                          likes, replies and reposts from Posts-tab posts only;
+                          replies to other people are not counted. This updates
+                          that creator&apos;s dashboard. Followers, following,
+                          total posts and avatar stay automatic. Metrics are
+                          fresh for 36 hours.
                         </p>
                       </div>
                       <p className="text-sm font-medium text-zinc-200 whitespace-nowrap">
@@ -1517,7 +1716,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           </span>
                         </p>
                         <Button type="submit" disabled={manualMetricBusy}>
-                          {manualMetricBusy ? 'Saving...' : 'Save manual metrics'}
+                          {manualMetricBusy
+                            ? 'Uploading...'
+                            : 'Upload creator dashboard data'}
                         </Button>
                       </div>
                     </form>

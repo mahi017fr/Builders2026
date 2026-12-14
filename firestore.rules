@@ -100,6 +100,32 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidManualSiteMetrics(data) {
+      return data.keys().hasAll([
+          'views7d', 'likes7d', 'replies7d', 'reposts7d',
+          'engagement7d', 'postsChecked', 'creatorsCount',
+          'checkedAt', 'checkedBy', 'source', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'views7d', 'likes7d', 'replies7d', 'reposts7d',
+          'engagement7d', 'postsChecked', 'creatorsCount',
+          'checkedAt', 'checkedBy', 'source', 'notes', 'updatedAt'
+        ])
+        && data.views7d is int && data.views7d >= 0
+        && data.likes7d is int && data.likes7d >= 0
+        && data.replies7d is int && data.replies7d >= 0
+        && data.reposts7d is int && data.reposts7d >= 0
+        && data.engagement7d is int
+        && data.engagement7d == data.likes7d + data.replies7d + data.reposts7d
+        && data.postsChecked is int && data.postsChecked >= 0
+        && data.creatorsCount is int && data.creatorsCount > 0
+        && data.checkedAt is timestamp
+        && isValidString(data.checkedBy, 1, 254)
+        && data.source == 'manual-x-profile'
+        && isOptionalString(data, 'notes', 1000)
+        && data.updatedAt is timestamp;
+    }
+
     // 3. Entity Validation Blueprints
     function isValidAdminRecord(data, uid) {
       return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
@@ -926,6 +952,24 @@ service cloud.firestore {
         allow get: if isValidId(date);
         allow list: if true;
         allow create, update: if isAdmin() && isValidManualCreatorMetrics(incoming(), uid);
+        allow delete: if false;
+      }
+    }
+
+    // Manually uploaded site-wide 7-day total. Publicly readable for
+    // the homepage; only a verified admin may create/update it from
+    // the browser. The daily agent script uses the service account
+    // and bypasses rules. History is one doc per Asia/Dhaka date.
+    match /manualSiteMetrics/{docId} {
+      allow get: if docId == 'global';
+      allow list: if true;
+      allow create, update: if isAdmin() && docId == 'global' && isValidManualSiteMetrics(incoming());
+      allow delete: if false;
+
+      match /history/{date} {
+        allow get: if docId == 'global' && isValidId(date);
+        allow list: if docId == 'global';
+        allow create, update: if isAdmin() && docId == 'global' && isValidManualSiteMetrics(incoming());
         allow delete: if false;
       }
     }

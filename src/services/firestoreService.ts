@@ -914,6 +914,79 @@ export async function adminSaveManualCreatorMetrics(params: {
   }
 }
 
+export async function adminSaveManualSiteMetrics(params: {
+  views7d: number;
+  likes7d: number;
+  replies7d: number;
+  reposts7d: number;
+  postsChecked: number;
+  creatorsCount: number;
+  notes?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const integerFields = [
+    params.views7d,
+    params.likes7d,
+    params.replies7d,
+    params.reposts7d,
+    params.postsChecked,
+    params.creatorsCount,
+  ];
+  if (
+    integerFields.some((value) => !Number.isInteger(value) || value < 0) ||
+    params.creatorsCount === 0
+  ) {
+    throw new Error('Manual site metrics must be non-negative whole numbers.');
+  }
+
+  const checkedAt = new Date();
+  const historyDate = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(checkedAt);
+  const data = cleanOptional({
+    views7d: params.views7d,
+    likes7d: params.likes7d,
+    replies7d: params.replies7d,
+    reposts7d: params.reposts7d,
+    engagement7d: params.likes7d + params.replies7d + params.reposts7d,
+    postsChecked: params.postsChecked,
+    creatorsCount: params.creatorsCount,
+    checkedAt,
+    checkedBy: params.adminEmail || params.adminUid,
+    source: 'manual-x-profile',
+    notes: params.notes?.trim() || undefined,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'manualSiteMetrics', 'global'), data);
+    batch.set(
+      doc(db, 'manualSiteMetrics', 'global', 'history', historyDate),
+      data,
+    );
+    await batch.commit();
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'MANUAL_SITE_METRICS_UPDATE',
+      targetCollection: 'manualSiteMetrics',
+      targetId: 'global',
+      reason: `7d views ${params.views7d}, engagement ${params.likes7d + params.replies7d + params.reposts7d}, posts checked ${params.postsChecked}, creators ${params.creatorsCount}`,
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      'manualSiteMetrics/global',
+    );
+  }
+}
+
 export async function adminSaveProject(params: {
   existingId?: string;
   data: Omit<Project, 'projectId' | 'createdBy' | 'createdAt' | 'updatedAt'>;

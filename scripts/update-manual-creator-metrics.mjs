@@ -18,12 +18,15 @@
 //   "notes": "optional"
 // }
 //
-// The script refuses rows for creators who are not approved/public and
-// rows whose handle does not match the approved profile username. It
-// writes manualCreatorMetrics/{uid} plus one history doc per
-// Asia/Dhaka date. Missing creators are left untouched; partial totals
-// are handled by the site, which shows "—" until every approved
-// creator has fresh metrics.
+// Metrics cover Posts-tab authored posts only; replies to other
+// people are not counted. The script refuses rows for creators who
+// are not approved/public and rows whose handle does not match the
+// approved profile username. It writes manualCreatorMetrics/{uid}
+// plus one history doc per Asia/Dhaka date. When the input covers
+// every approved/public creator, it also writes the derived site
+// total to manualSiteMetrics/global plus dated history. Partial
+// input leaves missing creators and the existing site total
+// untouched.
 
 import { readFile } from "node:fs/promises";
 import { listDocs, writeDoc } from "./lib/firestore-admin.mjs";
@@ -126,6 +129,39 @@ const prepared = rows.map((row) => {
   };
 });
 
+const coversEveryApprovedCreator =
+  approvedByUid.size > 0 &&
+  prepared.length === approvedByUid.size &&
+  prepared.every((metrics) => approvedByUid.has(metrics.uid));
+
+const siteMetrics = coversEveryApprovedCreator
+  ? (() => {
+      const sum = (field) =>
+        prepared.reduce((total, metrics) => total + metrics[field], 0);
+      const checkedAt = new Date(
+        Math.max(...prepared.map((metrics) => metrics.checkedAt.getTime()))
+      );
+      const checkedByValues = [...new Set(prepared.map((metrics) => metrics.checkedBy))];
+      return {
+        views7d: sum("views7d"),
+        likes7d: sum("likes7d"),
+        replies7d: sum("replies7d"),
+        reposts7d: sum("reposts7d"),
+        engagement7d: sum("engagement7d"),
+        postsChecked: sum("postsChecked"),
+        creatorsCount: prepared.length,
+        checkedAt,
+        checkedBy:
+          checkedByValues.length === 1
+            ? checkedByValues[0]
+            : "kuchu puchu manual X check",
+        source: "manual-x-profile",
+        notes: "Derived from complete approved-creator manual check; Posts-tab posts only, replies to other people excluded.",
+        updatedAt: new Date(),
+      };
+    })()
+  : null;
+
 for (const metrics of prepared) {
   const historyDate = dhakaDateKey(metrics.checkedAt);
   if (dryRun) {
@@ -142,6 +178,29 @@ for (const metrics of prepared) {
   );
   console.log(
     `updated @${metrics.xHandle}: views7d=${metrics.views7d} engagement7d=${metrics.engagement7d} postsChecked=${metrics.postsChecked}`
+  );
+}
+
+if (siteMetrics) {
+  const historyDate = dhakaDateKey(siteMetrics.checkedAt);
+  if (dryRun) {
+    console.log(
+      `[dry-run] site total: views7d=${siteMetrics.views7d} engagement7d=${siteMetrics.engagement7d} postsChecked=${siteMetrics.postsChecked} creators=${siteMetrics.creatorsCount} history=${historyDate}`
+    );
+  } else {
+    await writeDoc("manualSiteMetrics", "global", siteMetrics);
+    await writeDoc(
+      "manualSiteMetrics/global/history",
+      historyDate,
+      siteMetrics
+    );
+    console.log(
+      `updated site total: views7d=${siteMetrics.views7d} engagement7d=${siteMetrics.engagement7d} postsChecked=${siteMetrics.postsChecked} creators=${siteMetrics.creatorsCount}`
+    );
+  }
+} else {
+  console.log(
+    `${dryRun ? "[dry-run] " : ""}partial creator input; existing site total left untouched.`
   );
 }
 

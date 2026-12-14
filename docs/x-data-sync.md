@@ -29,13 +29,20 @@ UTC+6, no DST). Also runnable on demand via `workflow_dispatch`.
 - `siteStats/global` — `verifiedCreators, combinedFollowers,
   trackedCampaignPosts, totalCampaignPostViews, totalUsdcPaid,
   updatedAt`.
-- `manualCreatorMetrics/{uid}` — manually checked totals for posts made
-  in the last 7 days: `views7d, likes7d, replies7d, reposts7d,
+- `manualCreatorMetrics/{uid}` — manually checked totals for
+  Posts-tab authored posts made in the last 7 days (replies to other
+  people excluded): `views7d, likes7d, replies7d, reposts7d,
   engagement7d, postsChecked, postIds, checkedAt, checkedBy, source,
   notes`. History is stored at
   `manualCreatorMetrics/{uid}/history/{YYYY-MM-DD}` (Asia/Dhaka date).
-  Metrics are fresh for 36 hours. Homepage weekly totals are shown only
-  when every approved public creator has fresh manual metrics.
+- `manualSiteMetrics/global` — manually uploaded or batch-derived
+  site-wide 7-day total: `views7d, likes7d, replies7d, reposts7d,
+  engagement7d, postsChecked, creatorsCount, checkedAt, checkedBy,
+  source, notes`. History is stored at
+  `manualSiteMetrics/global/history/{YYYY-MM-DD}` (Asia/Dhaka date).
+  Metrics are fresh for 36 hours. Homepage weekly totals use the
+  newer fresh source: this site total or the complete derived total
+  from every approved public creator.
 
 How the totals are derived (step 3):
 
@@ -261,16 +268,30 @@ the first workflow run (see (b)) to fill in profile data and snapshots.
 Followers, following, total posts and avatar remain automatic. Only
 7-day views, likes, replies and reposts are checked manually from each
 approved creator's X profile. The definition is the current cumulative
-metrics of posts made in the last 7 days at check time.
+metrics of Posts-tab authored posts made in the last 7 days at check
+time; replies to other people are not counted.
 
-Admins can update one creator in **Admin → Creators → Manual 7-day X
-metrics**. The daily agent can update a checked batch with:
+Admin → Creators has two separate direct-upload sections:
+
+- **Site total data upload** writes `manualSiteMetrics/global` and its
+  dated history for the homepage total.
+- **Creator dashboard data upload** writes one creator's
+  `manualCreatorMetrics/{uid}` and dated history for that creator's
+  dashboard.
+
+The homepage prefers whichever fresh source is newer: the uploaded
+site total or the complete derived creator total. The daily agent can
+update a checked batch with:
 
 ```bash
 node scripts/update-manual-creator-metrics.mjs /path/to/metrics.json --dry-run
 node scripts/update-manual-creator-metrics.mjs /path/to/metrics.json
 ```
 
-The script rejects non-approved creators and handle mismatches. If a
-creator cannot be checked, leave that creator out of the batch and
-report the failure; never estimate or reuse a number as fresh.
+The script rejects non-approved creators and handle mismatches. When
+the batch covers every approved public creator, it also derives and
+writes `manualSiteMetrics/global` plus dated history; dry-run reports
+that site total without writing. Partial input does not overwrite the
+existing site total. If a creator cannot be checked, leave that
+creator out of the batch and report the failure; never estimate or
+reuse a number as fresh.

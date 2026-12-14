@@ -339,8 +339,9 @@ export function VerifiedCreatorsSpotlight({
       )}
 
       {/* Stats — profile totals from siteStats/global plus manually
-          checked 7-day X totals. Manual totals are shown only when
-          every approved creator has fresh metrics; otherwise "—". */}
+          checked 7-day X totals from Posts-tab posts only (replies to
+          other people excluded). Manual totals come from a fresh site
+          upload or complete fresh creator metrics; otherwise "—". */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 sm:mt-8">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 sm:gap-4 lg:divide-x lg:divide-white/[0.08]">
           <div className="text-center sm:text-left sm:px-5 first:pl-0">

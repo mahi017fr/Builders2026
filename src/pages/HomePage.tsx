@@ -19,8 +19,9 @@ import { GlowTaglineCta } from '../components/home/GlowFlowSections';
 import { PromoVideoSection } from '../components/home/PromoVideoSection';
 import {
   getManualCreatorMetrics,
+  getManualSiteMetrics,
   getSiteStats,
-  manualMetricsTotals,
+  resolveManualMetricsTotals,
   type ManualMetricsTotals,
   type SiteStats,
 } from '../lib/creatorData';
@@ -138,8 +139,9 @@ export function HomePage({
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const [metrics, profiles] = await Promise.all([
+      const [metrics, siteMetrics, profiles] = await Promise.all([
         getManualCreatorMetrics(),
+        getManualSiteMetrics(),
         fetchPublicProfiles({ pageSize: 100, sortBy: 'creatorScore' }).catch(
           () => null,
         ),
@@ -151,7 +153,9 @@ export function HomePage({
             profile.verificationStatus === 'approved' && profile.isPublic,
         )
         .map((profile) => profile.uid);
-      setManualTotals(manualMetricsTotals(metrics, approvedUids));
+      setManualTotals(
+        resolveManualMetricsTotals(siteMetrics, metrics, approvedUids),
+      );
     })();
     return () => {
       mounted = false;

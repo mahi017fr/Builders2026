@@ -8,6 +8,8 @@
 //   campaignPosts/{id}/metricsHistory/{YYYY-MM-DD}
 //   manualCreatorMetrics/{uid}           — manually checked 7-day X totals
 //   manualCreatorMetrics/{uid}/history/{YYYY-MM-DD}
+//   manualSiteMetrics/global             — manually uploaded site 7-day total
+//   manualSiteMetrics/global/history/{YYYY-MM-DD}
 //   siteStats/global                     — totals computed from stored data
 //
 // Rules for every function here: never throw (return null / [] on any
@@ -100,6 +102,20 @@ export interface ManualCreatorMetrics {
   engagement7d: number;
   postsChecked: number;
   postIds: string[];
+  checkedAt: string | null;
+  checkedBy: string;
+  source: string;
+  notes: string;
+}
+
+export interface ManualSiteMetrics {
+  views7d: number;
+  likes7d: number;
+  replies7d: number;
+  reposts7d: number;
+  engagement7d: number;
+  postsChecked: number;
+  creatorsCount: number;
   checkedAt: string | null;
   checkedBy: string;
   source: string;
@@ -240,6 +256,41 @@ function parseManualCreatorMetrics(
     engagement7d: likes7d + replies7d + reposts7d,
     postsChecked,
     postIds,
+    checkedAt: asIsoString(data.checkedAt),
+    checkedBy: asString(data.checkedBy),
+    source: asString(data.source),
+    notes: asString(data.notes),
+  };
+}
+
+function parseManualSiteMetrics(
+  data: Record<string, unknown>,
+): ManualSiteMetrics | null {
+  const views7d = asNonNegativeInt(data.views7d);
+  const likes7d = asNonNegativeInt(data.likes7d);
+  const replies7d = asNonNegativeInt(data.replies7d);
+  const reposts7d = asNonNegativeInt(data.reposts7d);
+  const postsChecked = asNonNegativeInt(data.postsChecked);
+  const creatorsCount = asNonNegativeInt(data.creatorsCount);
+  if (
+    views7d === null ||
+    likes7d === null ||
+    replies7d === null ||
+    reposts7d === null ||
+    postsChecked === null ||
+    creatorsCount === null ||
+    creatorsCount === 0
+  ) {
+    return null;
+  }
+  return {
+    views7d,
+    likes7d,
+    replies7d,
+    reposts7d,
+    engagement7d: likes7d + replies7d + reposts7d,
+    postsChecked,
+    creatorsCount,
     checkedAt: asIsoString(data.checkedAt),
     checkedBy: asString(data.checkedBy),
     source: asString(data.source),
@@ -395,9 +446,20 @@ export async function getManualCreatorMetric(
   }
 }
 
+/** Latest manually uploaded site-wide 7-day total, or null. */
+export async function getManualSiteMetrics(): Promise<ManualSiteMetrics | null> {
+  try {
+    const snap = await withTimeout(getDoc(doc(db, 'manualSiteMetrics', 'global')));
+    if (!snap.exists()) return null;
+    return parseManualSiteMetrics(snap.data() as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+}
+
 /** Manual metrics are current for 36 hours, allowing one daily cycle plus slack. */
 export function isFreshManualMetrics(
-  metrics: ManualCreatorMetrics | null | undefined,
+  metrics: ManualCreatorMetrics | ManualSiteMetrics | null | undefined,
   now = Date.now(),
 ): boolean {
   if (!metrics?.checkedAt) return false;
@@ -433,6 +495,44 @@ export function manualMetricsTotals(
     completeCount: rows.length,
     totalCount: uniqueApprovedUids.length,
   };
+}
+
+/** Convert a fresh manually uploaded site total to homepage totals. */
+export function manualSiteMetricsTotals(
+  metrics: ManualSiteMetrics | null | undefined,
+  now = Date.now(),
+): ManualMetricsTotals | null {
+  if (!metrics || !metrics.checkedAt || !isFreshManualMetrics(metrics, now)) {
+    return null;
+  }
+  return {
+    views7d: metrics.views7d,
+    engagement7d: metrics.engagement7d,
+    averageEngagement7d: Math.round(metrics.engagement7d / metrics.creatorsCount),
+    checkedAt: metrics.checkedAt,
+    completeCount: metrics.creatorsCount,
+    totalCount: metrics.creatorsCount,
+  };
+}
+
+/**
+ * Prefer the newer fresh source: a direct site-total upload or the
+ * complete derived total from every approved creator. This prevents an
+ * older site upload masking a newer daily creator check (and vice versa).
+ */
+export function resolveManualMetricsTotals(
+  siteMetrics: ManualSiteMetrics | null | undefined,
+  creatorMetrics: ManualCreatorMetrics[],
+  approvedUids: string[],
+  now = Date.now(),
+): ManualMetricsTotals | null {
+  const siteTotals = manualSiteMetricsTotals(siteMetrics, now);
+  const creatorTotals = manualMetricsTotals(creatorMetrics, approvedUids, now);
+  if (!siteTotals) return creatorTotals;
+  if (!creatorTotals) return siteTotals;
+  return Date.parse(siteTotals.checkedAt) >= Date.parse(creatorTotals.checkedAt)
+    ? siteTotals
+    : creatorTotals;
 }
 
 /** siteStats/global, or null when missing / unreadable. */
