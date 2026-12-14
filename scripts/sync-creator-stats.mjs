@@ -79,17 +79,57 @@ const SA_KEY_PATH =
   process.env.FIREBASE_SA_KEY_PATH ||
   "/home/hatch/workspace/browser_downloads/sess-2643976268/browser-download-20261203T132214.849635567Z-0-gen-lang-client-0498826206-firebase-adminsdk-fbsvc-51ab05b11a.json";
 
+// GitHub/Vercel secrets are sometimes pasted with the PEM newlines escaped
+// once ("\\n" after JSON.parse), twice ("\\\\n"), or with the whole JSON
+// double-encoded. Collapse every escaped-newline form and re-wrap the
+// base64 body so importPKCS8 always receives a clean PEM. Never log the key.
+function normalizePrivateKey(key) {
+  if (typeof key !== "string") return key;
+  let k = key.trim();
+  while (
+    k.length >= 2 &&
+    ((k.startsWith('"') && k.endsWith('"')) || (k.startsWith("'") && k.endsWith("'")))
+  ) {
+    k = k.slice(1, -1).trim();
+  }
+  k = k
+    .replace(/\\+r\\+n/g, "\n")
+    .replace(/\\+n/g, "\n")
+    .replace(/\\+r/g, "\n")
+    .replace(/\r\n?/g, "\n");
+  const pem = k.match(/-----BEGIN ([^-]+)-----([\s\S]*?)-----END \1-----/);
+  if (pem) {
+    const label = pem[1].trim();
+    const body = pem[2].replace(/[^A-Za-z0-9+/=]/g, "");
+    if (body) {
+      return `-----BEGIN ${label}-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END ${label}-----\n`;
+    }
+    return k;
+  }
+  const body = k.replace(/[^A-Za-z0-9+/=]/g, "");
+  if (body) {
+    return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`;
+  }
+  return k;
+}
+
 function normalizeServiceAccount(sa) {
   if (typeof sa?.private_key === "string") {
-    sa.private_key = sa.private_key.replace(/\\n/g, "\n");
+    sa.private_key = normalizePrivateKey(sa.private_key);
   }
   return sa;
+}
+
+function parseServiceAccount(raw) {
+  let parsed = JSON.parse(raw);
+  if (typeof parsed === "string") parsed = JSON.parse(parsed);
+  return normalizeServiceAccount(parsed);
 }
 
 async function loadServiceAccount() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT) {
     try {
-      const sa = normalizeServiceAccount(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT));
+      const sa = parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT);
       if (sa.project_id === PROJECT_ID && sa.private_key && sa.client_email) return sa;
       console.log("Firestore write skipped: FIREBASE_SERVICE_ACCOUNT is not a valid key for this project.");
       return null;
@@ -99,7 +139,7 @@ async function loadServiceAccount() {
     }
   }
   try {
-    const sa = normalizeServiceAccount(JSON.parse(await readFile(SA_KEY_PATH, "utf8")));
+    const sa = parseServiceAccount(await readFile(SA_KEY_PATH, "utf8"));
     if (sa.project_id !== PROJECT_ID) {
       console.log("Firestore write skipped: service-account key is for a different project.");
       return null;
