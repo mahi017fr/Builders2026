@@ -295,3 +295,24 @@ that site total without writing. Partial input does not overwrite the
 existing site total. If a creator cannot be checked, leave that
 creator out of the batch and report the failure; never estimate or
 reuse a number as fresh.
+
+## Admin themes and moderator permissions
+
+The admin console has two local themes, **Pure Black** and **Dark**
+(charcoal), stored under `akatsuki-admin-theme`. This is separate from
+the public site theme.
+
+Only the bootstrapped owner admin can open Admin → Moderators. Creating
+a moderator calls `POST /api/moderator-accounts`; the server verifies
+the owner's Firebase ID token, creates the Firebase Auth user with a
+synthetic `{username}@moderator.akatsukilabs.app` email and
+`emailVerified=true`, and writes only `moderatorProfiles/{uid}` plus a
+`moderatorUsernames/{username}` reservation. Passwords are handled by
+Firebase Auth and are never stored in Firestore or logs. Moderators
+sign in at `/admin` with username + password.
+
+Firestore rules enforce each moderator's permission list per
+collection/action (`creators.metrics`, `site.metrics`,
+`creator_apps.review`, etc.). Hiding a section in the UI is not the
+security boundary. `moderators.manage` is owner-only and cannot be
+granted to a moderator.

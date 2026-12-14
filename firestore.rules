@@ -61,6 +61,36 @@ service cloud.firestore {
       );
     }
 
+    // Full admins keep every permission. Moderators are active
+    // moderatorProfiles documents created only by the owner-only server
+    // endpoint; their permission list is enforced here, not just in UI.
+    function isFullAdmin() {
+      return isAdmin();
+    }
+
+    function moderatorProfile() {
+      return get(/databases/$(database)/documents/moderatorProfiles/$(request.auth.uid)).data;
+    }
+
+    function isActiveModerator() {
+      return isEmailVerified()
+        && exists(/databases/$(database)/documents/moderatorProfiles/$(request.auth.uid))
+        && moderatorProfile().active == true
+        && moderatorProfile().permissions is list;
+    }
+
+    function hasPermission(permission) {
+      return isFullAdmin() || (isActiveModerator() && permission in moderatorProfile().permissions);
+    }
+
+    function hasAnyPermission(permissions) {
+      return isFullAdmin() || (isActiveModerator() && moderatorProfile().permissions.hasAny(permissions));
+    }
+
+    function isStaffActor() {
+      return isFullAdmin() || (isActiveModerator() && moderatorProfile().permissions.size() > 0);
+    }
+
     function isOptionalString(data, key, maxLen) {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
@@ -146,7 +176,7 @@ service cloud.firestore {
         && isValidString(data.displayName, 1, 100)
         && isOptionalString(data, 'photoURL', 500)
         && isOptionalString(data, 'xUsername', 50)
-        && data.role in ['creator', 'admin']
+        && data.role in ['creator', 'admin', 'moderator']
         && data.accountStatus in ['active', 'suspended']
         && data.creatorStatus in ['none', 'pending', 'approved', 'rejected', 'revision_requested']
         && data.createdAt is timestamp
@@ -527,16 +557,16 @@ service cloud.firestore {
 
     // Admins registry
     match /admins/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
-      allow list: if isAdmin();
-      allow create: if isValidId(uid) && isAdmin() && isValidAdminRecord(incoming(), uid) && incoming().createdAt == request.time;
-      allow update, delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+      allow get: if isValidId(uid) && (isOwner(uid) || isFullAdmin());
+      allow list: if isFullAdmin();
+      allow create: if isValidId(uid) && isFullAdmin() && isValidAdminRecord(incoming(), uid) && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(uid) && isFullAdmin() && uid != request.auth.uid;
     }
 
     // Private user accounts (PII isolated)
     match /users/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
-      allow list: if isAdmin();
+      allow get: if isValidId(uid) && (isOwner(uid) || hasAnyPermission(['overview.view','creator_apps.review','creators.manage']));
+      allow list: if hasAnyPermission(['overview.view','creator_apps.review','creators.manage']);
       allow create: if isValidId(uid)
         && isEmailVerified()
         && isOwner(uid)
@@ -553,7 +583,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() || (
+          hasAnyPermission(['creator_apps.review','creators.manage']) || (
             isOwner(uid)
             && incoming().role == existing().role
             && incoming().accountStatus == existing().accountStatus
@@ -569,13 +599,13 @@ service cloud.firestore {
       allow get: if isValidId(uid) && (
         (existing().isPublic == true && existing().verificationStatus == 'approved')
         || isOwner(uid)
-        || isAdmin()
+        || hasAnyPermission(['overview.view','creator_apps.review','creators.manage','creators.metrics','site.metrics','leaderboard.view','submissions.review'])
       );
       allow list: if (resource.data.isPublic == true && resource.data.verificationStatus == 'approved')
         || (isSignedIn() && resource.data.uid == request.auth.uid)
-        || isAdmin();
+        || hasAnyPermission(['overview.view','creator_apps.review','creators.manage','creators.metrics','site.metrics','leaderboard.view','submissions.review','rewards.manage']);
       allow create: if isValidId(uid)
-        && isAdmin()
+        && hasAnyPermission(['creator_apps.review','creators.manage'])
         && isValidCreatorProfile(incoming(), uid)
         && incoming().updatedAt == request.time;
       allow update: if isValidId(uid)
@@ -584,7 +614,7 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time
         && (
-          isAdmin() || (
+          hasAnyPermission(['creator_apps.review','creators.manage','submissions.review']) || (
             isOwner(uid)
             && existing().verificationStatus == 'approved'
             && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -594,13 +624,13 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isValidId(uid) && isAdmin();
+      allow delete: if isValidId(uid) && hasPermission('creators.manage');
     }
 
     // Creator Verification Applications (1 doc per uid)
     match /creatorApplications/{uid} {
-      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow get: if isValidId(uid) && (isOwner(uid) || hasPermission('creator_apps.review'));
+      allow list: if hasPermission('creator_apps.review') || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isValidId(uid)
         && isEmailVerified()
         && isOwner(uid)
@@ -617,7 +647,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() || (
+          hasPermission('creator_apps.review') || (
             isOwner(uid)
             && existing().status in ['rejected', 'revision_requested']
             && incoming().status == 'pending'
@@ -629,31 +659,31 @@ service cloud.firestore {
             ])
           )
         );
-      allow delete: if isValidId(uid) && isAdmin();
+      allow delete: if isValidId(uid) && hasPermission('creator_apps.review');
     }
 
     // Partner Projects
     match /projects/{projectId} {
-      allow get: if isValidId(projectId) && (existing().status == 'active' || isAdmin());
-      allow list: if resource.data.status == 'active' || isAdmin();
+      allow get: if isValidId(projectId) && (existing().status == 'active' || hasAnyPermission(['projects.manage','campaigns.manage','overview.view']));
+      allow list: if resource.data.status == 'active' || hasAnyPermission(['projects.manage','campaigns.manage','overview.view']);
       allow create: if isValidId(projectId)
-        && isAdmin()
+        && hasPermission('projects.manage')
         && isValidProject(incoming(), projectId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(projectId)
-        && isAdmin()
+        && hasPermission('projects.manage')
         && isValidProject(incoming(), projectId)
         && incoming().projectId == existing().projectId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(projectId) && isAdmin();
+      allow delete: if isValidId(projectId) && hasPermission('projects.manage');
     }
 
     // Project Partnership Applications (PII isolated to Admins)
     match /projectApplications/{applicationId} {
-      allow get: if isValidId(applicationId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(applicationId) && hasPermission('project_apps.review');
+      allow list: if hasPermission('project_apps.review');
       allow create: if isValidId(applicationId)
         && isValidProjectApplication(incoming(), applicationId)
         && incoming().status == 'pending'
@@ -662,37 +692,37 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(applicationId)
-        && isAdmin()
+        && hasPermission('project_apps.review')
         && isValidProjectApplication(incoming(), applicationId)
         && incoming().applicationId == existing().applicationId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(applicationId) && isAdmin();
+      allow delete: if isValidId(applicationId) && hasPermission('project_apps.review');
     }
 
     // Campaigns
     match /campaigns/{campaignId} {
-      allow get: if isValidId(campaignId) && (existing().status != 'draft' || isAdmin());
-      allow list: if resource.data.status != 'draft' || isAdmin();
+      allow get: if isValidId(campaignId) && (existing().status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']));
+      allow list: if resource.data.status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
-        && isAdmin()
+        && hasAnyPermission(['campaigns.manage','campaign_apps.review'])
         && isValidCampaign(incoming(), campaignId)
         && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(campaignId)
-        && isAdmin()
+        && hasAnyPermission(['campaigns.manage','campaign_apps.review'])
         && isValidCampaign(incoming(), campaignId)
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(campaignId) && isAdmin();
+      allow delete: if isValidId(campaignId) && hasAnyPermission(['campaigns.manage','campaign_apps.review']);
     }
 
     // Campaign Applications (ID format: campaignId_creatorUid)
     match /campaignApplications/{appId} {
-      allow get: if isValidId(appId) && (isOwner(existing().creatorUid) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow get: if isValidId(appId) && (isOwner(existing().creatorUid) || hasPermission('campaign_apps.review'));
+      allow list: if hasPermission('campaign_apps.review') || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
       allow create: if isValidId(appId)
         && isEmailVerified()
         && isValidCampaignApplication(incoming(), appId)
@@ -717,14 +747,14 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() || (
+          hasPermission('campaign_apps.review') || (
             isOwner(existing().creatorUid)
             && existing().status == 'pending'
             && incoming().status == 'withdrawn'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(appId) && isAdmin();
+      allow delete: if isValidId(appId) && hasPermission('campaign_apps.review');
     }
 
     // Submissions
@@ -732,11 +762,11 @@ service cloud.firestore {
       allow get: if isValidId(submissionId) && (
         existing().status == 'approved'
         || isOwner(existing().creatorUid)
-        || isAdmin()
+        || hasAnyPermission(['submissions.review','analytics.view','leaderboard.view'])
       );
       allow list: if resource.data.status == 'approved'
         || (isSignedIn() && resource.data.creatorUid == request.auth.uid)
-        || isAdmin();
+        || hasAnyPermission(['submissions.review','analytics.view','leaderboard.view']);
       allow create: if isValidId(submissionId)
         && isEmailVerified()
         && isValidSubmission(incoming(), submissionId)
@@ -762,52 +792,52 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin() || (
+          hasPermission('submissions.review') || (
             isOwner(existing().creatorUid)
             && existing().status in ['pending_review', 'revision_requested']
             && incoming().status == 'pending_review'
             && incoming().diff(existing()).affectedKeys().hasOnly(['postUrl', 'platform', 'caption', 'evidenceUrl', 'status', 'statusHistory', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(submissionId) && isAdmin();
+      allow delete: if isValidId(submissionId) && hasPermission('submissions.review');
     }
 
     // Verified Metric Records
     match /metricRecords/{recordId} {
-      allow get: if isValidId(recordId) && (isOwner(existing().creatorUid) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow get: if isValidId(recordId) && (isOwner(existing().creatorUid) || hasAnyPermission(['submissions.review','analytics.view']));
+      allow list: if hasAnyPermission(['submissions.review','analytics.view']) || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
       allow create: if isValidId(recordId)
-        && isAdmin()
+        && hasPermission('submissions.review')
         && isValidMetricRecord(incoming(), recordId)
         && exists(/databases/$(database)/documents/submissions/$(incoming().submissionId))
         && incoming().createdAt == request.time;
-      allow update, delete: if isValidId(recordId) && isAdmin();
+      allow update, delete: if isValidId(recordId) && hasPermission('submissions.review');
     }
 
     // Rewards
     match /rewards/{rewardId} {
-      allow get: if isValidId(rewardId) && (isOwner(existing().creatorUid) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow get: if isValidId(rewardId) && (isOwner(existing().creatorUid) || hasAnyPermission(['rewards.manage','overview.view']));
+      allow list: if hasAnyPermission(['rewards.manage','overview.view']) || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
       allow create: if isValidId(rewardId)
-        && isAdmin()
+        && hasAnyPermission(['rewards.manage','submissions.review'])
         && isValidReward(incoming(), rewardId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(rewardId)
-        && isAdmin()
+        && hasAnyPermission(['rewards.manage','submissions.review'])
         && isValidReward(incoming(), rewardId)
         && incoming().rewardId == existing().rewardId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(rewardId) && isAdmin();
+      allow delete: if isValidId(rewardId) && hasAnyPermission(['rewards.manage','submissions.review']);
     }
 
     // Payout (withdrawal) Requests — creator asks to withdraw USDC rewards.
     // A creator can create their own pending request and read their own;
     // only an admin can change the status / pay it out.
     match /payoutRequests/{payoutId} {
-      allow get: if isValidId(payoutId) && (isOwner(existing().creatorUid) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
+      allow get: if isValidId(payoutId) && (isOwner(existing().creatorUid) || hasPermission('rewards.manage'));
+      allow list: if hasPermission('rewards.manage') || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
       allow create: if isValidId(payoutId)
         && isEmailVerified()
         && isOwner(incoming().creatorUid)
@@ -818,7 +848,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(payoutId)
-        && isAdmin()
+        && hasPermission('rewards.manage')
         && isValidPayoutRequest(incoming(), payoutId)
         && incoming().payoutId == existing().payoutId
         && incoming().creatorUid == existing().creatorUid
@@ -826,15 +856,15 @@ service cloud.firestore {
         && incoming().walletAddress == existing().walletAddress
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(payoutId) && isAdmin();
+      allow delete: if isValidId(payoutId) && hasPermission('rewards.manage');
     }
 
     // Notifications
     match /notifications/{notificationId} {
-      allow get: if isValidId(notificationId) && (isOwner(existing().recipientUid) || isAdmin());
-      allow list: if isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid);
+      allow get: if isValidId(notificationId) && (isOwner(existing().recipientUid) || hasPermission('notifications.manage'));
+      allow list: if hasPermission('notifications.manage') || (isSignedIn() && resource.data.recipientUid == request.auth.uid);
       allow create: if isValidId(notificationId)
-        && isAdmin()
+        && hasAnyPermission(['notifications.manage','creator_apps.review','project_apps.review','campaign_apps.review','submissions.review','rewards.manage'])
         && isValidNotification(incoming(), notificationId)
         && incoming().createdAt == request.time;
       allow update: if isValidId(notificationId)
@@ -844,20 +874,20 @@ service cloud.firestore {
         && incoming().recipientUid == existing().recipientUid
         && incoming().createdAt == existing().createdAt
         && (
-          isAdmin() || (
+          hasPermission('notifications.manage') || (
             isOwner(existing().recipientUid)
             && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
           )
         );
-      allow delete: if isValidId(notificationId) && (isOwner(existing().recipientUid) || isAdmin());
+      allow delete: if isValidId(notificationId) && (isOwner(existing().recipientUid) || hasPermission('notifications.manage'));
     }
 
     // Immutable Admin Audit Logs
     match /adminLogs/{logId} {
-      allow get: if isValidId(logId) && isAdmin();
-      allow list: if isAdmin();
+      allow get: if isValidId(logId) && hasPermission('audit.view');
+      allow list: if hasPermission('audit.view');
       allow create: if isValidId(logId)
-        && isAdmin()
+        && isStaffActor()
         && isValidAdminLog(incoming(), logId)
         && incoming().actorUid == request.auth.uid
         && incoming().createdAt == request.time;
@@ -869,7 +899,7 @@ service cloud.firestore {
       allow get: if isValidId(settingId);
       allow list: if true;
       allow create, update: if isValidId(settingId)
-        && isAdmin()
+        && hasPermission('settings.manage')
         && isValidPlatformSettings(incoming())
         && incoming().updatedAt == request.time;
       allow delete: if false;
@@ -945,13 +975,13 @@ service cloud.firestore {
     match /manualCreatorMetrics/{uid} {
       allow get: if isValidId(uid);
       allow list: if true;
-      allow create, update: if isAdmin() && isValidManualCreatorMetrics(incoming(), uid);
+      allow create, update: if hasPermission('creators.metrics') && isValidManualCreatorMetrics(incoming(), uid);
       allow delete: if false;
 
       match /history/{date} {
         allow get: if isValidId(date);
         allow list: if true;
-        allow create, update: if isAdmin() && isValidManualCreatorMetrics(incoming(), uid);
+        allow create, update: if hasPermission('creators.metrics') && isValidManualCreatorMetrics(incoming(), uid);
         allow delete: if false;
       }
     }
@@ -963,15 +993,29 @@ service cloud.firestore {
     match /manualSiteMetrics/{docId} {
       allow get: if docId == 'global';
       allow list: if true;
-      allow create, update: if isAdmin() && docId == 'global' && isValidManualSiteMetrics(incoming());
+      allow create, update: if hasPermission('site.metrics') && docId == 'global' && isValidManualSiteMetrics(incoming());
       allow delete: if false;
 
       match /history/{date} {
         allow get: if docId == 'global' && isValidId(date);
         allow list: if docId == 'global';
-        allow create, update: if isAdmin() && docId == 'global' && isValidManualSiteMetrics(incoming());
+        allow create, update: if hasPermission('site.metrics') && docId == 'global' && isValidManualSiteMetrics(incoming());
         allow delete: if false;
       }
+    }
+
+    // Moderator profiles are written only by the owner-only server
+    // endpoint (service account). A moderator may read their own
+    // profile; only a full admin may list them. No client writes.
+    match /moderatorProfiles/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isFullAdmin());
+      allow list: if isFullAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Username uniqueness reservations, server-only.
+    match /moderatorUsernames/{username} {
+      allow get, list, create, update, delete: if false;
     }
 
     // Site-wide totals, single doc siteStats/global. Written ONLY by

@@ -15,7 +15,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
-  const { firebaseUser, userAccount, creatorProfile, isAdmin, unreadCount } =
+  const { firebaseUser, userAccount, creatorProfile, isStaff, unreadCount } =
     useAuth();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -230,7 +230,7 @@ export function Navbar({ currentRoute, onNavigate, onOpenAuth }: NavbarProps) {
                 <Button onClick={() => handleNav('dashboard')} className="w-full rounded-full">
                   Creator Dashboard
                 </Button>
-                {isAdmin && (
+                {isStaff && (
                   <Button
                     variant="secondary"
                     onClick={() => handleNav('admin')}

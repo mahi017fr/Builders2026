@@ -13,13 +13,19 @@ import {
   FolderKanban,
   Handshake,
   LayoutDashboard,
+  Moon,
   Pin,
+  RefreshCw,
   ScrollText,
+  Search,
+  Sun,
   Settings,
   ShieldCheck,
   Trash2,
   Trophy,
+  UserCog,
   Users,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -47,9 +53,16 @@ import {
   SubmissionStatus,
   UserAccount,
 } from '../types/builders';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { useAuth } from '../context/AuthContext';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
+import {
+  moderatorEmailForUsername,
+  STAFF_PERMISSION_LABELS,
+  STAFF_PERMISSION_PRESETS,
+  STAFF_PERMISSIONS,
+  type ModeratorProfile,
+  type StaffPermission,
+} from '../lib/staffPermissions';
 import {
   adminDeleteCampaign,
   adminFetchCollection,
@@ -114,7 +127,8 @@ type AdminTab =
   | 'rewards'
   | 'notifications'
   | 'settings'
-  | 'audit';
+  | 'audit'
+  | 'moderators';
 
 /** Turn a raw Firestore error (JSON with auth info) into a readable message. */
 function friendlyFirestoreError(err: any): string {
@@ -131,12 +145,45 @@ function friendlyFirestoreError(err: any): string {
 }
 
 export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
-  const { firebaseUser, isAdmin, notifications, signInEmail, resendVerificationEmail, logout } =
+  const { firebaseUser, isAdmin, isOwnerAdmin, isStaff, staffRole, moderatorProfile, can, notifications, signInEmail, resendVerificationEmail, logout } =
     useAuth();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [loading, setLoading] = useState(true);
+  const [adminTheme, setAdminTheme] = useState<'black' | 'dark'>(() =>
+    typeof window !== 'undefined' && window.localStorage.getItem('akatsuki-admin-theme') === 'dark'
+      ? 'dark'
+      : 'black'
+  );
+  const [navSearch, setNavSearch] = useState('');
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState('');
+  const [sectionQuery, setSectionQuery] = useState('');
+  const [sortMode, setSortMode] = useState<'default' | 'newest' | 'oldest' | 'name' | 'status'>('default');
+  const [moderators, setModerators] = useState<ModeratorProfile[]>([]);
+  const [moderatorBusy, setModeratorBusy] = useState(false);
+  const [moderatorForm, setModeratorForm] = useState({ username: '', displayName: '', password: '' });
+  const [moderatorPermissions, setModeratorPermissions] = useState<StaffPermission[]>(['overview.view']);
+  const [editingModerator, setEditingModerator] = useState<ModeratorProfile | null>(null);
+  const [resetModerator, setResetModerator] = useState<ModeratorProfile | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+
+  useEffect(() => {
+    window.localStorage.setItem('akatsuki-admin-theme', adminTheme);
+  }, [adminTheme]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen(true);
+      }
+      if (event.key === 'Escape') setPaletteOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [seeding, setSeeding] = useState(false);
 
   const [users, setUsers] = useState<UserAccount[]>([]);
@@ -261,7 +308,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [settingsBusy, setSettingsBusy] = useState(false);
 
   // Admin email + password sign-in shown on the gate.
-  const [adminLoginEmail, setAdminLoginEmail] = useState(BOOTSTRAPPED_ADMIN_EMAIL);
+  const [adminLoginEmail, setAdminLoginEmail] = useState('');
   const [adminLoginPassword, setAdminLoginPassword] = useState('');
   const [adminLoginBusy, setAdminLoginBusy] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState('');
@@ -272,7 +319,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [verifyError, setVerifyError] = useState('');
 
   const loadAll = async () => {
-    if (!isAdmin) return;
+    if (!isStaff) return;
+    const fetchIf = async <T,>(allowed: boolean, collectionName: string): Promise<T[]> =>
+      allowed ? adminFetchCollection<T>(collectionName) : [];
     setLoading(true);
     try {
       const [
@@ -289,17 +338,17 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         logList,
         cfg,
       ] = await Promise.all([
-        adminFetchCollection<UserAccount>('users'),
-        adminFetchCollection<CreatorApplication>('creatorApplications'),
-        adminFetchCollection<CreatorProfile>('profiles'),
-        adminFetchCollection<Project>('projects'),
-        adminFetchCollection<ProjectApplication>('projectApplications'),
-        adminFetchCollection<Campaign>('campaigns'),
-        adminFetchCollection<CampaignApplication>('campaignApplications'),
-        adminFetchCollection<Submission>('submissions'),
-        adminFetchCollection<MetricRecord>('metricRecords'),
-        adminFetchCollection<Reward>('rewards'),
-        adminFetchCollection<AdminLog>('adminLogs'),
+        fetchIf<UserAccount>(can('overview.view') || can('creator_apps.review') || can('creators.manage'), 'users'),
+        fetchIf<CreatorApplication>(can('creator_apps.review') || can('overview.view'), 'creatorApplications'),
+        fetchIf<CreatorProfile>(can('overview.view') || can('creator_apps.review') || can('creators.manage') || can('creators.metrics') || can('site.metrics') || can('leaderboard.view') || can('rewards.manage'), 'profiles'),
+        fetchIf<Project>(can('projects.manage') || can('campaigns.manage') || can('overview.view'), 'projects'),
+        fetchIf<ProjectApplication>(can('project_apps.review') || can('overview.view'), 'projectApplications'),
+        fetchIf<Campaign>(can('campaigns.manage') || can('campaign_apps.review') || can('submissions.review') || can('rewards.manage') || can('analytics.view') || can('overview.view'), 'campaigns'),
+        fetchIf<CampaignApplication>(can('campaign_apps.review') || can('overview.view'), 'campaignApplications'),
+        fetchIf<Submission>(can('submissions.review') || can('analytics.view') || can('overview.view'), 'submissions'),
+        fetchIf<MetricRecord>(can('submissions.review') || can('analytics.view'), 'metricRecords'),
+        fetchIf<Reward>(can('rewards.manage') || can('overview.view'), 'rewards'),
+        fetchIf<AdminLog>(can('audit.view'), 'adminLogs'),
         fetchPlatformSettings(),
       ]);
       setUsers(uList);
@@ -341,12 +390,13 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
 
   useEffect(() => {
     void loadAll();
-  }, [isAdmin]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isStaff, moderatorProfile?.uid, moderatorProfile?.permissions?.join(',')]);
 
   // Campaign-post scores + fastest-growing ranking + site totals, from
   // the new collections. Independent of the admin data load above.
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isStaff) return;
     let mounted = true;
     (async () => {
       const [posts, growing, stats, manual, manualSite] = await Promise.all([
@@ -395,13 +445,13 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     return () => {
       mounted = false;
     };
-  }, [isAdmin]);
+  }, [isStaff]);
 
   // Signed in as the admin email, but the email isn't verified yet. Firestore
   // only grants admin access to verified accounts, so send the link once.
   const needsEmailVerification =
     Boolean(firebaseUser) &&
-    !isAdmin &&
+    !isStaff &&
     firebaseUser?.email === BOOTSTRAPPED_ADMIN_EMAIL &&
     !firebaseUser?.emailVerified;
 
@@ -423,41 +473,29 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
 
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const email = adminLoginEmail.trim();
+    const identifier = adminLoginEmail.trim();
     const password = adminLoginPassword;
-    if (!email || !password) {
-      setAdminLoginError('Email and password are both required.');
+    if (!identifier || !password) {
+      setAdminLoginError('Username/email and password are both required.');
       return;
     }
+    // Moderators sign in with a username; the owner/full admin uses email.
+    // There is deliberately no client-side account auto-setup path.
+    const email = identifier.includes('@')
+      ? identifier.toLowerCase()
+      : moderatorEmailForUsername(identifier);
     setAdminLoginError('');
     setAdminLoginBusy(true);
     try {
       await signInEmail(email, password);
     } catch (err: any) {
-      // First-time admin setup: no email/password account exists yet in Firebase Auth.
-      // Create it on the spot when the password matches the admin email (the setup
-      // rule for this console), so the admin can sign in without touching the
-      // Firebase console. Any other password just shows a wrong-password error,
-      // so a typo can never lock in the wrong password.
-      const isMissingAccount =
-        err?.code === 'auth/user-not-found' || err?.code === 'auth/invalid-credential';
-      if (email === BOOTSTRAPPED_ADMIN_EMAIL && password === email && isMissingAccount) {
-        try {
-          await createUserWithEmailAndPassword(auth, email, password);
-        } catch (createErr: any) {
-          setAdminLoginError(
-            createErr?.code === 'auth/operation-not-allowed'
-              ? 'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
-              : 'Could not set up the admin account. Please try again.'
-          );
-        }
-      } else if (err?.code === 'auth/operation-not-allowed') {
-        setAdminLoginError(
-          'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
-        );
-      } else {
-        setAdminLoginError('Wrong email or password.');
-      }
+      setAdminLoginError(
+        err?.code === 'auth/operation-not-allowed'
+          ? 'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
+          : err?.code === 'auth/user-disabled'
+            ? 'This moderator account is disabled. Ask the owner admin to enable it.'
+            : 'Wrong username/email or password.'
+      );
     } finally {
       setAdminLoginBusy(false);
     }
@@ -508,7 +546,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
 
   if (!firebaseUser) {
     return (
-      <div className="max-w-md mx-auto px-4 py-20">
+      <div className={`ak-admin ak-admin--${adminTheme} max-w-none px-4 py-20`}><div className="max-w-md mx-auto">
         <form
           onSubmit={handleAdminLogin}
           className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4"
@@ -519,12 +557,12 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
               Admin Sign In
             </h1>
             <p className="text-sm text-zinc-400">
-              Sign in with the administrator email and password to open the console.
+              Owner/full admin: sign in with email. Moderator: sign in with your username. Use the password the owner gave you.
             </p>
           </div>
-          <FormField label="Admin Email">
+          <FormField label="Admin email or moderator username">
             <input
-              type="email"
+              type="text"
               required
               value={adminLoginEmail}
               onChange={(e) => setAdminLoginEmail(e.target.value)}
@@ -547,7 +585,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
             <p className="text-sm text-rose-400">{adminLoginError}</p>
           )}
           <Button type="submit" disabled={adminLoginBusy} className="w-full justify-center">
-            {adminLoginBusy ? 'Signing in...' : 'Sign In as Admin'}
+            {adminLoginBusy ? 'Signing in...' : 'Sign In to Admin Console'}
           </Button>
           <Button
             type="button"
@@ -558,14 +596,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
             Return to Platform
           </Button>
         </form>
-      </div>
+      </div></div>
     );
   }
 
-  if (!isAdmin) {
+  if (!isStaff) {
     if (needsEmailVerification) {
       return (
-        <div className="max-w-md mx-auto px-4 py-20">
+        <div className={`ak-admin ak-admin--${adminTheme} max-w-none px-4 py-20`}><div className="max-w-md mx-auto">
           <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4 text-center">
             <ShieldCheck className="w-8 h-8 text-amber-400 mx-auto" />
             <h1 className="font-display text-2xl font-bold text-white">
@@ -618,29 +656,27 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
               Sign out
             </button>
           </div>
-        </div>
+        </div></div>
       );
     }
     return (
-      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+      <div className={`ak-admin ak-admin--${adminTheme} px-4 py-20`}><div className="max-w-xl mx-auto text-center space-y-4">
         <ShieldCheck className="w-8 h-8 text-rose-400 mx-auto" />
         <h1 className="font-display text-2xl font-bold text-white">
           Administrator Access Required
         </h1>
         <p className="text-sm text-zinc-400">
-          You&apos;re signed in as {firebaseUser.email}, which is not an administrator
-          account. This console is strictly restricted to verified AkatsukiLabs
-          administrators.
+          You&apos;re signed in as {firebaseUser.email}, which does not have an active staff permission profile. This console is restricted to the owner admin and active moderators.
         </p>
         <Button variant="secondary" onClick={onBackToSite}>
           Return to Platform
         </Button>
-      </div>
+      </div></div>
     );
   }
 
   const adminUid = firebaseUser.uid;
-  const adminEmail = firebaseUser.email || 'admin@builders';
+  const adminEmail = moderatorProfile ? `@${moderatorProfile.username}` : firebaseUser.email || 'admin@builders';
 
   const handleSeedData = async () => {
     setSeeding(true);
@@ -873,29 +909,48 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   };
 
 
-  const navItems: { id: AdminTab; label: string; icon: React.ComponentType<any> }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'creator_apps', label: 'Creator Applications', icon: ClipboardCheck },
-    { id: 'creators', label: 'Creators', icon: Users },
-    { id: 'projects', label: 'Projects', icon: FolderKanban },
-    { id: 'project_apps', label: 'Project Applications', icon: Handshake },
-    { id: 'campaigns', label: 'Campaigns', icon: Briefcase },
-    { id: 'campaign_apps', label: 'Campaign Applications', icon: FileText },
-    { id: 'submissions', label: 'Submissions', icon: Activity },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy },
-    { id: 'rewards', label: 'Rewards', icon: Award },
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'settings', label: 'Admin Settings', icon: Settings },
-    { id: 'audit', label: 'Audit Logs', icon: ScrollText },
-  ];
-
+  const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
   const pendingCreatorAppsCount = creatorApps.filter((a) => a.status === 'pending').length;
   const pendingCampaignAppsCount = campaignApps.filter((a) => a.status === 'pending').length;
   const pendingSubsCount = submissions.filter((s) => s.status === 'pending_review').length;
   const pendingPartnerCount = projectApps.filter((a) => a.status === 'pending').length;
 
-  const verifiedProfiles = profiles.filter((p) => p.verificationStatus === 'approved');
+  const allNavItems: {
+    id: AdminTab;
+    label: string;
+    icon: React.ComponentType<any>;
+    group: 'Platform' | 'Operations' | 'System';
+    permission?: StaffPermission;
+    anyPermission?: StaffPermission[];
+    badge?: number;
+    ownerOnly?: boolean;
+  }[] = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'Platform', permission: 'overview.view' },
+    { id: 'creator_apps', label: 'Creator Applications', icon: ClipboardCheck, group: 'Platform', permission: 'creator_apps.review', badge: pendingCreatorAppsCount },
+    { id: 'creators', label: 'Creators', icon: Users, group: 'Platform', anyPermission: ['creators.manage', 'creators.metrics', 'site.metrics'], badge: verifiedProfiles.length },
+    { id: 'projects', label: 'Projects', icon: FolderKanban, group: 'Operations', permission: 'projects.manage' },
+    { id: 'project_apps', label: 'Project Applications', icon: Handshake, group: 'Operations', permission: 'project_apps.review', badge: pendingPartnerCount },
+    { id: 'campaigns', label: 'Campaigns', icon: Briefcase, group: 'Operations', permission: 'campaigns.manage', badge: campaigns.filter((c) => c.status === 'active').length },
+    { id: 'campaign_apps', label: 'Campaign Applications', icon: FileText, group: 'Operations', permission: 'campaign_apps.review', badge: pendingCampaignAppsCount },
+    { id: 'submissions', label: 'Submissions', icon: Activity, group: 'Operations', permission: 'submissions.review', badge: pendingSubsCount },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3, group: 'Operations', permission: 'analytics.view' },
+    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, group: 'Operations', permission: 'leaderboard.view' },
+    { id: 'rewards', label: 'Rewards', icon: Award, group: 'Operations', permission: 'rewards.manage', badge: rewards.filter((r) => r.status === 'pending').length },
+    { id: 'notifications', label: 'Notifications', icon: Bell, group: 'System', permission: 'notifications.manage' },
+    { id: 'moderators', label: 'Moderators', icon: UserCog, group: 'System', permission: 'moderators.manage', ownerOnly: true, badge: moderators.filter((m) => m.active).length },
+    { id: 'settings', label: 'Admin Settings', icon: Settings, group: 'System', permission: 'settings.manage' },
+    { id: 'audit', label: 'Audit Logs', icon: ScrollText, group: 'System', permission: 'audit.view' },
+  ];
+  const navItems = allNavItems.filter((item) =>
+    item.ownerOnly
+      ? isOwnerAdmin
+      : item.anyPermission
+        ? item.anyPermission.some((permission) => can(permission))
+        : !item.permission || can(item.permission)
+  );
+  const visibleNavItems = navItems.filter((item) =>
+    item.label.toLowerCase().includes(navSearch.trim().toLowerCase())
+  );
 
   const manualMetricsByUid = new Map(manualMetrics.map((item) => [item.uid, item]));
   const freshManualMetricsCount = verifiedProfiles.filter((profile) =>
@@ -1036,134 +1091,380 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     };
   });
 
+
+  // Keep the open section inside the staff member's permissions.
+  useEffect(() => {
+    if (navItems.length && !navItems.some((item) => item.id === tab)) {
+      setTab(navItems[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, isOwnerAdmin, moderatorProfile?.permissions?.join(',')]);
+
+  const matchesSectionQuery = (value: unknown) => {
+    const q = sectionQuery.trim().toLowerCase();
+    return !q || JSON.stringify(value).toLowerCase().includes(q);
+  };
+  const sortRows = <T,>(rows: T[]): T[] => {
+    if (sortMode === 'default') return rows;
+    const time = (row: any) => row?.createdAt?.toMillis?.() ?? row?.updatedAt?.toMillis?.() ?? 0;
+    const name = (row: any) => String(row?.displayName || row?.title || row?.name || row?.username || row?.action || '');
+    return [...rows].sort((a: any, b: any) =>
+      sortMode === 'newest' ? time(b) - time(a)
+      : sortMode === 'oldest' ? time(a) - time(b)
+      : sortMode === 'name' ? name(a).localeCompare(name(b))
+      : String(a?.status || a?.verificationStatus || '').localeCompare(String(b?.status || b?.verificationStatus || ''))
+    );
+  };
+  const filteredCreatorApps = sortRows(sortedCreatorApps.filter(matchesSectionQuery));
+  const filteredProfiles = sortRows(profiles.filter(matchesSectionQuery));
+  const filteredProjects = sortRows(projects.filter(matchesSectionQuery));
+  const filteredProjectApps = sortRows(projectApps.filter(matchesSectionQuery));
+  const filteredCampaigns = sortRows(sortedCampaigns.filter(matchesSectionQuery));
+  const filteredCampaignApps = sortRows(campaignApps.filter(matchesSectionQuery));
+  const filteredSubmissions = sortRows(submissions.filter(matchesSectionQuery));
+  const filteredRewards = sortRows(rewards.filter(matchesSectionQuery));
+  const filteredAuditLogs = sortRows(auditLogs.filter(matchesSectionQuery));
+  const filteredModerators = sortRows(moderators.filter(matchesSectionQuery));
+
+  const exportCurrentSection = () => {
+    const rowsByTab: Partial<Record<AdminTab, Record<string, unknown>[]>> = {
+      creator_apps: filteredCreatorApps as any,
+      creators: filteredProfiles as any,
+      projects: filteredProjects as any,
+      project_apps: filteredProjectApps as any,
+      campaigns: filteredCampaigns as any,
+      campaign_apps: filteredCampaignApps as any,
+      submissions: filteredSubmissions as any,
+      rewards: filteredRewards as any,
+      audit: filteredAuditLogs as any,
+      moderators: filteredModerators.map((m) => ({ uid: m.uid, username: m.username, displayName: m.displayName, active: m.active, permissions: m.permissions.join(' ') })),
+    };
+    const rows = rowsByTab[tab] || [];
+    if (!rows.length) {
+      showToast({ type: 'error', title: 'Nothing to export in this section' });
+      return;
+    }
+    exportRowsToCsv(`akatsukilabs-admin-${tab}.csv`, rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]))));
+  };
+
+  const moderatorApi = async (payload: Record<string, unknown>) => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error('Owner session expired. Sign in again.');
+    const res = await fetch('/api/moderator-accounts', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Moderator request failed');
+    return data;
+  };
+
+  const loadModerators = async () => {
+    if (!isOwnerAdmin) return;
+    try {
+      const data = await moderatorApi({ action: 'list' });
+      setModerators(data.moderators || []);
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Could not load moderators', description: err.message });
+    }
+  };
+
+  useEffect(() => {
+    if (isOwnerAdmin) void loadModerators();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOwnerAdmin]);
+
+  const toggleModeratorPermission = (permission: StaffPermission) => {
+    setModeratorPermissions((prev) =>
+      prev.includes(permission) ? prev.filter((p) => p !== permission) : [...prev, permission]
+    );
+  };
+
+  const handleSaveModerator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModeratorBusy(true);
+    try {
+      if (editingModerator) {
+        await moderatorApi({
+          action: 'update',
+          uid: editingModerator.uid,
+          displayName: moderatorForm.displayName,
+          permissions: moderatorPermissions,
+          active: editingModerator.active,
+        });
+        showToast({ type: 'success', title: `Moderator @${editingModerator.username} updated` });
+      } else {
+        await moderatorApi({
+          action: 'create',
+          username: moderatorForm.username,
+          displayName: moderatorForm.displayName,
+          password: moderatorForm.password,
+          permissions: moderatorPermissions,
+        });
+        showToast({
+          type: 'success',
+          title: 'Moderator created',
+          description: 'They can now sign in at /admin with their username and password.',
+        });
+      }
+      setEditingModerator(null);
+      setModeratorForm({ username: '', displayName: '', password: '' });
+      setModeratorPermissions(['overview.view']);
+      await loadModerators();
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Moderator save failed', description: err.message });
+    } finally {
+      setModeratorBusy(false);
+    }
+  };
+
+  const handleModeratorActive = async (moderator: ModeratorProfile) => {
+    setModeratorBusy(true);
+    try {
+      await moderatorApi({
+        action: 'update', uid: moderator.uid, displayName: moderator.displayName,
+        permissions: moderator.permissions, active: !moderator.active,
+      });
+      showToast({ type: 'success', title: moderator.active ? 'Moderator disabled' : 'Moderator enabled' });
+      await loadModerators();
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Moderator update failed', description: err.message });
+    } finally { setModeratorBusy(false); }
+  };
+
+  const handleModeratorReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetModerator) return;
+    setModeratorBusy(true);
+    try {
+      await moderatorApi({ action: 'resetPassword', uid: resetModerator.uid, password: resetPassword });
+      showToast({ type: 'success', title: `Password reset for @${resetModerator.username}` });
+      setResetModerator(null);
+      setResetPassword('');
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Password reset failed', description: err.message });
+    } finally { setModeratorBusy(false); }
+  };
+
+  const handleModeratorDelete = async (moderator: ModeratorProfile) => {
+    if (!window.confirm(`Delete moderator @${moderator.username}? Their login will stop working.`)) return;
+    setModeratorBusy(true);
+    try {
+      await moderatorApi({ action: 'delete', uid: moderator.uid });
+      showToast({ type: 'success', title: 'Moderator deleted' });
+      await loadModerators();
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Moderator delete failed', description: err.message });
+    } finally { setModeratorBusy(false); }
+  };
+
+  const weeklyManual = manualSiteMetrics && isFreshManualMetrics(manualSiteMetrics)
+    ? manualSiteMetrics
+    : null;
+  const queueChartData = [
+    { name: 'Creator apps', pending: pendingCreatorAppsCount, total: creatorApps.length },
+    { name: 'Project apps', pending: pendingPartnerCount, total: projectApps.length },
+    { name: 'Campaign apps', pending: pendingCampaignAppsCount, total: campaignApps.length },
+    { name: 'Submissions', pending: pendingSubsCount, total: submissions.length },
+    { name: 'Rewards', pending: rewards.filter((r) => r.status === 'pending').length, total: rewards.length },
+  ];
+  const paletteItems = [
+    ...navItems.map((item) => ({ id: `tab-${item.id}`, label: item.label, hint: 'Open section', tab: item.id })),
+    ...profiles.slice(0, 30).map((profile) => ({ id: `creator-${profile.uid}`, label: `${profile.displayName} @${profile.username}`, hint: 'Creator', tab: 'creators' as AdminTab })),
+    ...campaigns.slice(0, 30).map((campaign) => ({ id: `campaign-${campaign.campaignId}`, label: campaign.title, hint: 'Campaign', tab: 'campaigns' as AdminTab })),
+    ...projects.slice(0, 30).map((project) => ({ id: `project-${project.projectId}`, label: project.name, hint: 'Project', tab: 'projects' as AdminTab })),
+  ].filter((item) => navItems.some((nav) => nav.id === item.tab))
+   .filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(paletteQuery.trim().toLowerCase()))
+   .slice(0, 20);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Sidebar */}
-        <aside className="lg:w-64 shrink-0 space-y-4">
-          <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-4 space-y-1">
-            <p className="text-xs font-medium text-amber-400">Admin Console</p>
-            <p className="text-sm font-semibold text-white truncate">{adminEmail}</p>
+    <div className={`ak-admin ak-admin--${adminTheme}`} data-admin-theme={adminTheme}>
+      <div className="ak-admin-shell">
+        <aside className="ak-admin-sidebar">
+          <div className="ak-admin-brand">
+            <div>
+              <p className="ak-admin-eyebrow">AkatsukiLabs</p>
+              <p className="ak-admin-title">Admin Console</p>
+              <p className="ak-admin-user">{adminEmail}</p>
+              <p className="ak-admin-role">{staffRole === 'owner' ? 'Owner admin' : staffRole === 'admin' ? 'Full admin' : 'Moderator'}</p>
+            </div>
+            <span className="ak-admin-live-dot" aria-label="Live" />
           </div>
-          <nav aria-label="Admin navigation" className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
+
+          <button type="button" className="ak-admin-search" onClick={() => setPaletteOpen(true)}>
+            <Search className="w-4 h-4" />
+            <span>Search admin…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <input
+            value={navSearch}
+            onChange={(e) => setNavSearch(e.target.value)}
+            placeholder="Filter sections"
+            className="ak-admin-nav-filter"
+            aria-label="Filter admin sections"
+          />
+
+          <nav aria-label="Admin navigation" className="ak-admin-nav">
+            {(['Platform', 'Operations', 'System'] as const).map((group) => {
+              const items = visibleNavItems.filter((item) => item.group === group);
+              if (!items.length) return null;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-amber-400/15 text-amber-300 border border-amber-400/35'
-                      : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </button>
+                <div key={group} className="ak-admin-nav-group">
+                  <p>{group}</p>
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => { setTab(item.id); setSectionQuery(''); }}
+                        className={active ? 'is-active' : ''}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{item.label}</span>
+                        {typeof item.badge === 'number' && item.badge > 0 && <b>{item.badge}</b>}
+                      </button>
+                    );
+                  })}
+                </div>
               );
             })}
           </nav>
+
+          <div className="ak-admin-theme-toggle" role="group" aria-label="Admin theme">
+            <button type="button" className={adminTheme === 'black' ? 'is-active' : ''} onClick={() => setAdminTheme('black')}>
+              <Moon className="w-3.5 h-3.5" /> Pure Black
+            </button>
+            <button type="button" className={adminTheme === 'dark' ? 'is-active' : ''} onClick={() => setAdminTheme('dark')}>
+              <Sun className="w-3.5 h-3.5" /> Dark
+            </button>
+          </div>
+          <button type="button" className="ak-admin-signout" onClick={() => void logout()}>Sign out</button>
         </aside>
 
-        {/* Main Content */}
-        <main className="flex-1 min-w-0 space-y-6">
+        <main className="ak-admin-main">
+          <div className="ak-admin-toolbar">
+            <div className="ak-admin-toolbar-search">
+              <Search className="w-4 h-4" />
+              <input
+                value={sectionQuery}
+                onChange={(e) => setSectionQuery(e.target.value)}
+                placeholder={`Search ${navItems.find((item) => item.id === tab)?.label || 'section'}…`}
+                aria-label="Search current admin section"
+              />
+              {sectionQuery && <button type="button" onClick={() => setSectionQuery('')} aria-label="Clear search"><X className="w-4 h-4" /></button>}
+            </div>
+            <select value={sortMode} onChange={(e) => setSortMode(e.target.value as typeof sortMode)} aria-label="Sort current section">
+              <option value="default">Default sort</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name">Name A–Z</option>
+              <option value="status">Status</option>
+            </select>
+            <button type="button" onClick={() => { void loadAll(); if (isOwnerAdmin) void loadModerators(); }}>
+              <RefreshCw className="w-4 h-4" /> Refresh
+            </button>
+            <button type="button" onClick={exportCurrentSection}>
+              <Download className="w-4 h-4" /> CSV
+            </button>
+          </div>
+
           {loading ? (
             <LoadingRows count={4} />
           ) : (
             <>
               {tab === 'overview' && (
-                <div className="space-y-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-5">
+                  <div className="ak-admin-page-head">
                     <div>
-                      <h1 className="font-display text-2xl font-bold text-white">
-                        Platform Operations Overview
-                      </h1>
-                      <p className="text-sm text-zinc-400 mt-1">
-                        Live queues and administrative totals across AkatsukiLabs.
-                      </p>
+                      <p className="ak-admin-eyebrow">Platform</p>
+                      <h1>Overview</h1>
+                      <p>Real AkatsukiLabs queues, creators, campaigns and manually checked X totals.</p>
                     </div>
-                    {campaigns.length === 0 && (
+                    {campaigns.length === 0 && isAdmin && (
                       <Button onClick={handleSeedData} disabled={seeding}>
                         <Database className="w-4 h-4" />
-                        <span>
-                          {seeding ? 'Seeding...' : 'Seed Initial Platform Data'}
-                        </span>
+                        <span>{seeding ? 'Seeding...' : 'Seed Initial Platform Data'}</span>
                       </Button>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Total Accounts</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {users.length}
-                      </p>
+                  <div className="ak-admin-kpis">
+                    {[
+                      ['Verified creators', verifiedProfiles.length.toLocaleString(), `${profiles.length} creator profiles`, 'green'],
+                      ['Combined followers', siteStats ? formatNumberCompact(siteStats.combinedFollowers) : '—', 'Across verified creators', 'green'],
+                      ['Weekly views', weeklyManual ? formatNumberCompact(weeklyManual.views7d) : '—', weeklyManual ? `${weeklyManual.postsChecked} Posts-tab posts checked` : 'Manual check pending', weeklyManual ? 'green' : 'red'],
+                      ['Avg weekly engagement', weeklyManual ? formatNumberCompact(Math.round(weeklyManual.engagement7d / weeklyManual.creatorsCount)) : '—', weeklyManual ? `${weeklyManual.creatorsCount} creators in site total` : 'Manual check pending', weeklyManual ? 'green' : 'red'],
+                      ['Pending queues', (pendingCreatorAppsCount + pendingPartnerCount + pendingCampaignAppsCount + pendingSubsCount).toLocaleString(), 'Applications + submissions waiting', pendingCreatorAppsCount + pendingPartnerCount + pendingCampaignAppsCount + pendingSubsCount ? 'red' : 'green'],
+                      ['Active campaigns', campaigns.filter((c) => c.status === 'active').length.toLocaleString(), `${campaigns.length} campaigns total`, 'green'],
+                      ['Tracked campaign posts', siteStats ? formatNumberCompact(siteStats.trackedCampaignPosts) : '—', siteStats ? `${formatNumberCompact(siteStats.totalCampaignPostViews)} tracked post views` : 'Sync data unavailable', 'green'],
+                      ['Rewards logged', rewards.reduce((a, r) => a + r.amount, 0).toLocaleString(), `${rewards.filter((r) => r.status === 'pending').length} pending rewards`, 'green'],
+                    ].map(([label, value, note, tone]) => (
+                      <div key={label as string} className="ak-admin-kpi">
+                        <div><p>{label}</p><span className={`ak-admin-dot is-${tone}`} /></div>
+                        <strong>{value}</strong>
+                        <small>{note}</small>
+                      </div>
+                    ))}
+                  </div>
+
+                  <section className="ak-admin-panel">
+                    <div className="ak-admin-panel-head">
+                      <div>
+                        <h2>Queue workload</h2>
+                        <p>Pending work compared with the real total in each queue. No estimated series.</p>
+                      </div>
+                      <div className="ak-admin-legend"><span className="is-pending" /> Pending <span className="is-total" /> Total</div>
                     </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Verified Creators</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {profiles.filter((p) => p.verificationStatus === 'approved').length}
-                      </p>
+                    <div className="h-[300px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={queueChartData} margin={{ top: 12, right: 12, left: -18, bottom: 0 }}>
+                          <CartesianGrid stroke="rgba(255,255,255,0.07)" vertical={false} />
+                          <XAxis dataKey="name" tick={{ fill: '#8b8b93', fontSize: 11 }} axisLine={false} tickLine={false} />
+                          <YAxis allowDecimals={false} tick={{ fill: '#8b8b93', fontSize: 11 }} axisLine={false} tickLine={false} />
+                          <Tooltip contentStyle={{ background: '#101014', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: '#fff' }} />
+                          <Bar dataKey="total" fill="#3f3f46" radius={[5, 5, 0, 0]} />
+                          <Bar dataKey="pending" fill="#34d399" radius={[5, 5, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
                     </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Combined Followers</p>
-                      <p className="font-mono text-2xl font-semibold text-emerald-400 mt-1.5 tabular-nums">
-                        {siteStats ? formatNumberCompact(siteStats.combinedFollowers) : '—'}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 mt-1">
-                        X followers across all verified creators
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Tracked Campaign Posts</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {siteStats ? formatNumberCompact(siteStats.trackedCampaignPosts) : '—'}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 mt-1">
-                        {siteStats
-                          ? `${formatNumberCompact(siteStats.totalCampaignPostViews)} total views on tracked posts`
-                          : 'Across all verified creators'}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Pending Verifications</p>
-                      <p className="font-mono text-2xl font-semibold text-amber-400 mt-1.5 tabular-nums">
-                        {pendingCreatorAppsCount}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Active Campaigns</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {campaigns.filter((c) => c.status === 'active').length}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Campaign Apps Queue</p>
-                      <p className="font-mono text-2xl font-semibold text-amber-400 mt-1.5 tabular-nums">
-                        {pendingCampaignAppsCount}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Submissions Queue</p>
-                      <p className="font-mono text-2xl font-semibold text-amber-400 mt-1.5 tabular-nums">
-                        {pendingSubsCount}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Partnership Inquiries</p>
-                      <p className="font-mono text-2xl font-semibold text-white mt-1.5 tabular-nums">
-                        {pendingPartnerCount}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-5">
-                      <p className="text-xs text-zinc-400">Total Rewards Logged</p>
-                      <p className="font-mono text-2xl font-semibold text-emerald-400 mt-1.5 tabular-nums">
-                        {rewards.reduce((a, r) => a + r.amount, 0).toLocaleString()}
-                      </p>
-                    </div>
+                  </section>
+
+                  <div className="ak-admin-lower-grid">
+                    <section className="ak-admin-panel">
+                      <div className="ak-admin-panel-head"><div><h2>Needs attention</h2><p>Oldest operational queues first.</p></div></div>
+                      <div className="ak-admin-queue-list">
+                        {[
+                          ['Creator applications', pendingCreatorAppsCount, 'creator_apps'],
+                          ['Project applications', pendingPartnerCount, 'project_apps'],
+                          ['Campaign applications', pendingCampaignAppsCount, 'campaign_apps'],
+                          ['Submissions', pendingSubsCount, 'submissions'],
+                        ].map(([label, count, target]) => (
+                          <button key={label as string} type="button" disabled={!navItems.some((item) => item.id === target)} onClick={() => setTab(target as AdminTab)}>
+                            <span>{label}</span><b className={Number(count) ? 'is-alert' : ''}>{count}</b>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                    <section className="ak-admin-panel">
+                      <div className="ak-admin-panel-head"><div><h2>Manual X metrics</h2><p>Posts-tab posts only; replies to others excluded.</p></div></div>
+                      <div className="ak-admin-status-list">
+                        <p><span>Site total</span><b>{manualSiteMetrics ? (isFreshManualMetrics(manualSiteMetrics) ? 'Fresh' : 'Stale') : 'Missing'}</b></p>
+                        <p><span>Creator dashboards fresh</span><b>{freshManualMetricsCount} / {verifiedProfiles.length}</b></p>
+                        <p><span>Site views · 7d</span><b>{weeklyManual ? weeklyManual.views7d.toLocaleString() : '—'}</b></p>
+                        <p><span>Site engagement · 7d</span><b>{weeklyManual ? weeklyManual.engagement7d.toLocaleString() : '—'}</b></p>
+                      </div>
+                    </section>
+                    <section className="ak-admin-panel">
+                      <div className="ak-admin-panel-head"><div><h2>Recent activity</h2><p>{can('audit.view') ? 'Latest immutable audit actions.' : 'Audit activity needs audit permission.'}</p></div></div>
+                      <div className="ak-admin-activity-list">
+                        {can('audit.view') && auditLogs.length ? auditLogs.slice(0, 6).map((log) => (
+                          <p key={log.logId}><span>{log.action}</span><small>{log.actorEmail}</small></p>
+                        )) : <p><span>No activity to show</span><small>Real admin actions will appear here.</small></p>}
+                      </div>
+                    </section>
                   </div>
                 </div>
               )}
@@ -1173,14 +1474,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Creator Verification Applications
                   </h1>
-                  {creatorApps.length === 0 ? (
+                  {filteredCreatorApps.length === 0 ? (
                     <EmptyState
                       title="No Verification Applications"
                       description="Creator verification dossiers will appear here when users apply."
                     />
                   ) : (
                     <div className="space-y-4">
-                      {sortedCreatorApps.map((app) => (
+                      {filteredCreatorApps.map((app) => (
                         <div
                           key={app.uid}
                           className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-4"
@@ -1386,6 +1687,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Verified Creators Management
                   </h1>
+                  {can('creators.manage') && (
                   <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
@@ -1398,7 +1700,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06] text-sm">
-                        {[...profiles]
+                        {[...filteredProfiles]
                           .sort(
                             (a, b) =>
                               Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
@@ -1482,7 +1784,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </tbody>
                     </table>
                   </div>
+                  )}
 
+                  {can('site.metrics') && (
                   <section className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                       <div>
@@ -1610,6 +1914,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </div>
                     </form>
                   </section>
+                  )}
+
+                  {can('creators.metrics') && (
 
                   <section className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1777,6 +2084,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </table>
                     </div>
                   </section>
+                  )}
 
                   <ConfirmDialog
                     open={Boolean(suspendTarget)}
@@ -1889,7 +2197,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   </form>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {projects.map((p) => (
+                    {filteredProjects.map((p) => (
                       <div
                         key={p.projectId}
                         className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-2"
@@ -1913,14 +2221,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Project Partnership Applications
                   </h1>
-                  {projectApps.length === 0 ? (
+                  {filteredProjectApps.length === 0 ? (
                     <EmptyState
                       title="No Partnership Inquiries"
                       description="Inquiries submitted via the Partners page will appear here."
                     />
                   ) : (
                     <div className="space-y-4">
-                      {projectApps.map((pa) => (
+                      {filteredProjectApps.map((pa) => (
                         <div
                           key={pa.applicationId}
                           className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-3"
@@ -2240,7 +2548,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06] text-sm">
-                        {sortedCampaigns.map((c) => (
+                        {filteredCampaigns.map((c) => (
                           <tr key={c.campaignId}>
                             <td className="py-3.5 px-4">
                               <p className="font-medium text-white flex items-center gap-1.5">
@@ -2374,7 +2682,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Campaign Applications
                   </h1>
-                  {campaignApps.length === 0 ? (
+                  {filteredCampaignApps.length === 0 ? (
                     <EmptyState
                       title="No Campaign Applications"
                       description="Applications from verified creators will appear here."
@@ -2391,7 +2699,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/[0.06] text-sm">
-                          {campaignApps.map((app) => (
+                          {filteredCampaignApps.map((app) => (
                             <tr key={app.appId}>
                               <td className="py-3.5 px-4">
                                 <p className="font-medium text-white">{app.creatorName}</p>
@@ -2467,7 +2775,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Submission Review & Metric Verification
                   </h1>
-                  {submissions.length === 0 ? (
+                  {filteredSubmissions.length === 0 ? (
                     <EmptyState
                       title="No Submissions Yet"
                       description="Campaign submissions from approved creators will appear here."
@@ -2487,7 +2795,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/[0.06] text-sm">
-                          {submissions.map((sub) => (
+                          {filteredSubmissions.map((sub) => (
                             <tr key={sub.submissionId}>
                               <td className="py-3.5 px-4">
                                 <p className="font-medium text-white">{sub.creatorName}</p>
@@ -2947,7 +3255,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/[0.06] text-sm">
-                        {rewards.map((r) => (
+                        {filteredRewards.map((r) => (
                           <tr key={r.rewardId}>
                             <td className="py-3.5 px-4 font-medium text-white">
                               {r.creatorName}
@@ -3139,12 +3447,166 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                 </div>
               )}
 
+
+              {tab === 'moderators' && isOwnerAdmin && (
+                <div className="space-y-5">
+                  <div>
+                    <h1 className="font-display text-2xl font-bold text-white">Moderators</h1>
+                    <p className="text-sm text-zinc-400 mt-1">
+                      Create a username + password login for a moderator and choose exactly what they can change.
+                      They sign in at <span className="text-zinc-100">/admin</span> with that username and password.
+                      Passwords are stored only by Firebase Auth, never in Firestore.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleSaveModerator} className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-5">
+                    <h2 className="font-display text-lg font-semibold text-white">
+                      {editingModerator ? `Edit @${editingModerator.username}` : 'Create moderator login'}
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <FormField label="Username" required>
+                        <input
+                          value={moderatorForm.username}
+                          onChange={(e) => setModeratorForm({ ...moderatorForm, username: e.target.value.toLowerCase() })}
+                          disabled={Boolean(editingModerator)}
+                          placeholder="e.g. rakib_mod"
+                          className={inputBaseClass}
+                          autoComplete="off"
+                        />
+                      </FormField>
+                      <FormField label="Display name" required>
+                        <input
+                          value={moderatorForm.displayName}
+                          onChange={(e) => setModeratorForm({ ...moderatorForm, displayName: e.target.value })}
+                          placeholder="Moderator name"
+                          className={inputBaseClass}
+                        />
+                      </FormField>
+                      {!editingModerator && (
+                        <FormField label="Password" required>
+                          <input
+                            type="password"
+                            value={moderatorForm.password}
+                            onChange={(e) => setModeratorForm({ ...moderatorForm, password: e.target.value })}
+                            placeholder="At least 8 characters"
+                            className={inputBaseClass}
+                            autoComplete="new-password"
+                          />
+                        </FormField>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {Object.entries(STAFF_PERMISSION_PRESETS).map(([name, permissions]) => (
+                        <button
+                          key={name}
+                          type="button"
+                          className="ak-admin-chip"
+                          onClick={() => setModeratorPermissions(permissions)}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                      <button type="button" className="ak-admin-chip" onClick={() => setModeratorPermissions([])}>Clear</button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {STAFF_PERMISSIONS.map((permission) => {
+                        const ownerOnly = permission === 'moderators.manage';
+                        return (
+                          <label key={permission} className={`ak-admin-permission ${ownerOnly ? 'is-disabled' : ''}`}>
+                            <input
+                              type="checkbox"
+                              checked={!ownerOnly && moderatorPermissions.includes(permission)}
+                              disabled={ownerOnly}
+                              onChange={() => toggleModeratorPermission(permission)}
+                            />
+                            <span>
+                              <strong>{STAFF_PERMISSION_LABELS[permission]}</strong>
+                              <small>{permission}</small>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={moderatorBusy}>
+                        {moderatorBusy ? 'Saving…' : editingModerator ? 'Save moderator' : 'Create moderator'}
+                      </Button>
+                      {editingModerator && (
+                        <Button type="button" variant="ghost" onClick={() => {
+                          setEditingModerator(null);
+                          setModeratorForm({ username: '', displayName: '', password: '' });
+                          setModeratorPermissions(['overview.view']);
+                        }}>Cancel edit</Button>
+                      )}
+                    </div>
+                  </form>
+
+                  {resetModerator && (
+                    <form onSubmit={handleModeratorReset} className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-4">
+                      <h2 className="font-display text-lg font-semibold text-white">Reset password for @{resetModerator.username}</h2>
+                      <FormField label="New password" required>
+                        <input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} className={inputBaseClass} autoComplete="new-password" placeholder="At least 8 characters" />
+                      </FormField>
+                      <div className="flex gap-2">
+                        <Button type="submit" disabled={moderatorBusy}>Reset password</Button>
+                        <Button type="button" variant="ghost" onClick={() => setResetModerator(null)}>Cancel</Button>
+                      </div>
+                    </form>
+                  )}
+
+                  {filteredModerators.length === 0 ? (
+                    <EmptyState title="No moderators yet" description="Create the first moderator login above. They will only see the sections you allow." />
+                  ) : (
+                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead><tr className="border-b border-white/[0.08] text-xs text-zinc-400">
+                          <th className="py-3 px-4 font-medium">Moderator</th>
+                          <th className="py-3 px-4 font-medium">Status</th>
+                          <th className="py-3 px-4 font-medium">Permissions</th>
+                          <th className="py-3 px-4 font-medium text-right">Actions</th>
+                        </tr></thead>
+                        <tbody className="divide-y divide-white/[0.06] text-sm">
+                          {filteredModerators.map((moderator) => (
+                            <tr key={moderator.uid}>
+                              <td className="py-3.5 px-4">
+                                <p className="font-medium text-white">{moderator.displayName}</p>
+                                <p className="text-xs text-zinc-500">@{moderator.username} · logs in at /admin</p>
+                              </td>
+                              <td className="py-3.5 px-4"><StatusLabel status={moderator.active ? 'active' : 'suspended'} /></td>
+                              <td className="py-3.5 px-4 text-xs text-zinc-400">{moderator.permissions.length} permissions</td>
+                              <td className="py-3.5 px-4">
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <Button size="sm" variant="secondary" onClick={() => {
+                                    setEditingModerator(moderator);
+                                    setModeratorForm({ username: moderator.username, displayName: moderator.displayName, password: '' });
+                                    setModeratorPermissions(moderator.permissions);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}>Edit</Button>
+                                  <Button size="sm" variant="ghost" disabled={moderatorBusy} onClick={() => void handleModeratorActive(moderator)}>
+                                    {moderator.active ? 'Disable' : 'Enable'}
+                                  </Button>
+                                  <Button size="sm" variant="ghost" onClick={() => setResetModerator(moderator)}>Reset password</Button>
+                                  <Button size="sm" variant="danger" disabled={moderatorBusy} onClick={() => void handleModeratorDelete(moderator)}>Delete</Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {tab === 'audit' && (
                 <div className="space-y-5">
                   <h1 className="font-display text-2xl font-bold text-white">
                     Immutable Audit Logs
                   </h1>
-                  {auditLogs.length === 0 ? (
+                  {filteredAuditLogs.length === 0 ? (
                     <EmptyState
                       title="No Audit Logs Yet"
                       description="Administrative actions are recorded automatically here."
@@ -3161,7 +3623,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/[0.06] text-xs">
-                          {auditLogs.map((log) => (
+                          {filteredAuditLogs.map((log) => (
                             <tr key={log.logId}>
                               <td className="py-3 px-4 font-mono text-amber-300">
                                 {log.action}
@@ -3185,6 +3647,24 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           )}
         </main>
       </div>
+      {paletteOpen && (
+        <div className="ak-admin-palette-backdrop" onClick={() => setPaletteOpen(false)}>
+          <div className="ak-admin-palette" role="dialog" aria-label="Admin search" onClick={(e) => e.stopPropagation()}>
+            <div className="ak-admin-palette-search">
+              <Search className="w-4 h-4" />
+              <input autoFocus value={paletteQuery} onChange={(e) => setPaletteQuery(e.target.value)} placeholder="Search sections, creators, campaigns, projects…" />
+              <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close search"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="ak-admin-palette-list">
+              {paletteItems.length === 0 ? <p>No matching admin item.</p> : paletteItems.map((item) => (
+                <button key={item.id} type="button" onClick={() => { setTab(item.tab); setPaletteOpen(false); setPaletteQuery(''); }}>
+                  <span>{item.label}</span><small>{item.hint}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

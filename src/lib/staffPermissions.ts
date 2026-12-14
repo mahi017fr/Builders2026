@@ -1,0 +1,89 @@
+export const STAFF_PERMISSIONS = [
+  'overview.view',
+  'creator_apps.review',
+  'creators.manage',
+  'creators.metrics',
+  'site.metrics',
+  'projects.manage',
+  'project_apps.review',
+  'campaigns.manage',
+  'campaign_apps.review',
+  'submissions.review',
+  'analytics.view',
+  'leaderboard.view',
+  'rewards.manage',
+  'notifications.manage',
+  'settings.manage',
+  'audit.view',
+  'moderators.manage',
+] as const;
+
+export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
+
+export const STAFF_PERMISSION_LABELS: Record<StaffPermission, string> = {
+  'overview.view': 'View overview',
+  'creator_apps.review': 'Review creator applications',
+  'creators.manage': 'Manage creators',
+  'creators.metrics': 'Upload creator dashboard metrics',
+  'site.metrics': 'Upload site total metrics',
+  'projects.manage': 'Manage projects',
+  'project_apps.review': 'Review project applications',
+  'campaigns.manage': 'Manage campaigns',
+  'campaign_apps.review': 'Review campaign applications',
+  'submissions.review': 'Review submissions',
+  'analytics.view': 'View analytics',
+  'leaderboard.view': 'View leaderboard',
+  'rewards.manage': 'Manage rewards',
+  'notifications.manage': 'Manage notifications',
+  'settings.manage': 'Manage admin settings',
+  'audit.view': 'View audit logs',
+  'moderators.manage': 'Manage moderators (owner only)',
+};
+
+export const STAFF_PERMISSION_PRESETS: Record<string, StaffPermission[]> = {
+  'Reviewer': [
+    'overview.view',
+    'creator_apps.review',
+    'project_apps.review',
+    'campaign_apps.review',
+    'submissions.review',
+  ],
+  'Creator manager': [
+    'overview.view',
+    'creator_apps.review',
+    'creators.manage',
+    'creators.metrics',
+    'site.metrics',
+    'leaderboard.view',
+  ],
+  'Campaign manager': [
+    'overview.view',
+    'projects.manage',
+    'project_apps.review',
+    'campaigns.manage',
+    'campaign_apps.review',
+    'submissions.review',
+    'analytics.view',
+    'rewards.manage',
+  ],
+  'Read only': ['overview.view', 'analytics.view', 'leaderboard.view', 'audit.view'],
+};
+
+export interface ModeratorProfile {
+  uid: string;
+  username: string;
+  displayName: string;
+  permissions: StaffPermission[];
+  active: boolean;
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
+export function moderatorEmailForUsername(username: string): string {
+  return `${username.trim().toLowerCase().replace(/^@/, '')}@moderator.akatsukilabs.app`;
+}
+
+export function isStaffPermission(value: unknown): value is StaffPermission {
+  return typeof value === 'string' && (STAFF_PERMISSIONS as readonly string[]).includes(value);
+}

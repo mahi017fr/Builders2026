@@ -39,6 +39,12 @@ import {
   UserAccount,
 } from '../types/builders';
 import { isPrivyXUser } from '../lib/privy';
+import {
+  isStaffPermission,
+  STAFF_PERMISSIONS,
+  type ModeratorProfile,
+  type StaffPermission,
+} from '../lib/staffPermissions';
 
 interface AuthContextValue {
   firebaseUser: User | null;
@@ -48,6 +54,12 @@ interface AuthContextValue {
   notifications: NotificationItem[];
   unreadCount: number;
   isAdmin: boolean;
+  isOwnerAdmin: boolean;
+  isStaff: boolean;
+  staffRole: 'owner' | 'admin' | 'moderator' | null;
+  moderatorProfile: ModeratorProfile | null;
+  staffPermissions: StaffPermission[];
+  can: (permission: StaffPermission) => boolean;
   isLoading: boolean;
   signInWithGoogle: () => Promise<User>;
   signInWithX: () => Promise<User>;
@@ -73,12 +85,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     useState<CreatorApplication | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isAdminDoc, setIsAdminDoc] = useState(false);
+  const [moderatorProfile, setModeratorProfile] = useState<ModeratorProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const isBootstrappedAdmin =
     Boolean(firebaseUser?.emailVerified) &&
     firebaseUser?.email === BOOTSTRAPPED_ADMIN_EMAIL;
   const isAdmin = isBootstrappedAdmin || isAdminDoc;
+  const activeModeratorProfile =
+    moderatorProfile?.active && moderatorProfile.uid === firebaseUser?.uid
+      ? moderatorProfile
+      : null;
+  const staffPermissions: StaffPermission[] = isAdmin
+    ? [...STAFF_PERMISSIONS]
+    : (activeModeratorProfile?.permissions || []).filter(isStaffPermission);
+  const isStaff = isAdmin || Boolean(activeModeratorProfile);
+  const staffRole = isBootstrappedAdmin
+    ? 'owner'
+    : isAdminDoc
+      ? 'admin'
+      : activeModeratorProfile
+        ? 'moderator'
+        : null;
+  const can = useCallback(
+    (permission: StaffPermission) => isAdmin || staffPermissions.includes(permission),
+    // staffPermissions is derived from the profile snapshot below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isAdmin, moderatorProfile, firebaseUser?.uid]
+  );
 
   // Creates the `users/{uid}` account doc on first sign-in — and, for X
   // users, keeps their X identity on it automatically: the verified X
@@ -96,6 +130,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // them — but the X OAuth IS their verification, so their account doc
       // must still be created. Only email/password users need the gate.
       if (!user.emailVerified && !isPrivyXUser(user)) return;
+      if (user.email?.endsWith('@moderator.akatsukilabs.app')) {
+        const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+        setIsAdminDoc(adminSnap.exists());
+        return;
+      }
       const userRef = doc(db, 'users', user.uid);
       try {
         const snap = await getDoc(userRef);
@@ -164,12 +203,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let unsubProfile: (() => void) | undefined;
     let unsubApp: (() => void) | undefined;
     let unsubNotifs: (() => void) | undefined;
+    let unsubModerator: (() => void) | undefined;
 
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       unsubUser?.();
       unsubProfile?.();
       unsubApp?.();
       unsubNotifs?.();
+      unsubModerator?.();
+      setModeratorProfile(null);
 
       setFirebaseUser(user);
 
@@ -179,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCreatorApplication(null);
         setNotifications([]);
         setIsAdminDoc(false);
+        setModeratorProfile(null);
         setIsLoading(false);
         return;
       }
@@ -238,6 +281,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')
       );
 
+      unsubModerator = onSnapshot(
+        doc(db, 'moderatorProfiles', user.uid),
+        (snap) =>
+          setModeratorProfile(
+            snap.exists() ? (snap.data() as ModeratorProfile) : null
+          ),
+        () => setModeratorProfile(null)
+      );
+
       setIsLoading(false);
     });
 
@@ -247,6 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubProfile?.();
       unsubApp?.();
       unsubNotifs?.();
+      unsubModerator?.();
     };
   }, [ensureUserDoc]);
 
@@ -326,6 +379,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         notifications,
         unreadCount,
         isAdmin,
+        isOwnerAdmin: isBootstrappedAdmin,
+        isStaff,
+        staffRole,
+        moderatorProfile: activeModeratorProfile,
+        staffPermissions,
+        can,
         isLoading,
         signInWithGoogle,
         signInWithX,
@@ -348,3 +407,5 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+
+

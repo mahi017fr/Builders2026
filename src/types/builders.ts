@@ -1,4 +1,4 @@
-export type UserRole = 'creator' | 'admin';
+export type UserRole = 'creator' | 'admin' | 'moderator';
 export type AccountStatus = 'active' | 'suspended';
 export type CreatorVerificationStatus =
   | 'none'
