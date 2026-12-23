@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-23T00:54:43.162Z",
+  "updatedAt": "2026-12-23T09:24:26.605Z",
   "source": "x-tracked",
   "note": "Free public X sources only. Missing values are null, never zero-filled.",
   "totals": {
     "totalFollowers": 52476,
-    "weeklyViews": 34910,
-    "avgWeeklyEngagement": 491
+    "weeklyViews": 27030,
+    "avgWeeklyEngagement": 312
   },
   "creators": [
     {
@@ -17,7 +17,7 @@
       "views24h": 5898,
       "engagement24h": 401,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2129580933988913152/9CGMmfYx.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
@@ -29,7 +29,7 @@
       "views24h": 381,
       "engagement24h": 79,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2031733979347668992/ULu7pUvt.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
@@ -41,7 +41,7 @@
       "views24h": null,
       "engagement24h": null,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2091462592187543552/9iXHxl4G.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
@@ -53,7 +53,7 @@
       "views24h": null,
       "engagement24h": null,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2091295165332000768/7OXbnw8X.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
@@ -65,19 +65,19 @@
       "views24h": null,
       "engagement24h": null,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2129094981331861504/SgFuMg4Z.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
       "username": "rokon_islam58",
       "displayName": "rokon_islam58",
       "followers": 22291,
-      "views7d": 8472,
-      "engagement7d": 1082,
-      "views24h": null,
-      "engagement24h": null,
+      "views7d": 1401,
+      "engagement7d": 277,
+      "views24h": 1401,
+      "engagement24h": 277,
       "avatarUrl": "https://pbs.twimg.com/profile_images/2025055288928391168/wO7pkqf8.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
@@ -89,19 +89,19 @@
       "views24h": null,
       "engagement24h": null,
       "avatarUrl": "https://abs.twimg.com/sticky/default_profile_images/default_profile.png",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     },
     {
       "username": "hasibulhasanm2",
       "displayName": "hasibulhasanm2",
       "followers": 4892,
-      "views7d": 4224,
-      "engagement7d": 287,
-      "views24h": 1046,
-      "engagement24h": 50,
+      "views7d": 3415,
+      "engagement7d": 200,
+      "views24h": 114,
+      "engagement24h": 13,
       "avatarUrl": "https://pbs.twimg.com/profile_images/1979567307299880964/jtyBPk_O.jpg",
-      "fetchedAt": "2026-12-23T00:54:43.162Z",
+      "fetchedAt": "2026-12-23T09:24:26.605Z",
       "source": "VxTwitter"
     }
   ]
