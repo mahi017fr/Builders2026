@@ -507,13 +507,6 @@ export function HomePage({
       <section className="relative overflow-hidden bg-[#000000] py-16 sm:py-24">
         <div className="max-w-[1920px] mx-auto px-3 sm:px-4 relative">
 
-          {/* Quiet Section Label */}
-          <div className="relative z-10 text-center">
-            <p className="text-xs sm:text-sm font-medium tracking-[0.18em] uppercase text-zinc-400">
-              Featured Creator Programs
-            </p>
-          </div>
-
           {/* Giant Overlapping Section Title */}
           <h2
             className="relative z-0 text-center font-display font-bold bg-gradient-to-b from-white via-zinc-100 to-zinc-300/90 bg-clip-text text-transparent -mb-3 sm:-mb-4 lg:-mb-6 leading-none tracking-[-0.02em]"
