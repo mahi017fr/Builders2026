@@ -13,7 +13,6 @@ import { isPrivyXUser } from '../lib/privy';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
 import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
 import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreatorsSpotlight';
-import { CreatorsMarquee } from '../components/creators/CreatorsMarquee';
 import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
 import { GlowTaglineCta } from '../components/home/GlowFlowSections';
 import { PromoVideoSection } from '../components/home/PromoVideoSection';
@@ -613,14 +612,6 @@ export function HomePage({
         stats={siteStats}
         manualTotals={manualTotals}
         onNavigate={onNavigate}
-      />
-
-      {/* Creators Marquee — two-row scrolling creator cards, in place
-          of the removed Leaderboard Preview. Real approved creators
-          only; the separate /leaderboard page was removed 2026-12-05. */}
-      <CreatorsMarquee
-        creators={creators}
-        onSelectCreator={onSelectCreator}
       />
 
       {/* How AkatsukiLabs Works — connected workflow (two lanes) */}
