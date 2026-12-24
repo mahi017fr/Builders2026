@@ -615,12 +615,10 @@ export function HomePage({
         </div>
       )}
 
-      {/* Verified Creators Spotlight — pinned creators arc + tracked stats */}
+      {/* Verified Creators Spotlight — heading, CTAs and tracked stats (no image gallery) */}
       <VerifiedCreatorsSpotlight
-        creators={creators}
         stats={siteStats}
         manualTotals={manualTotals}
-        onSelectCreator={onSelectCreator}
         onNavigate={onNavigate}
       />
 

@@ -188,12 +188,6 @@ html.light .workflow-dots {
   animation-play-state: paused;
 }
 
-/* Verified Creators spotlight: the conveyor is driven by JS
-   (VerifiedCreatorsSpotlight.tsx positions every card from its current
-   screen position), so there is no CSS marquee animation here. The
-   section itself follows the theme — black in dark mode, white in
-   light mode — via the remap below. */
-
 /* Subtle architectural glitch animations for hero backdrop and AkatsukiLabs logo */
 @keyframes builders-logo-jitter {
   0%, 91%, 100% {
