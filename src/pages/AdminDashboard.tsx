@@ -501,16 +501,27 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     try {
       await signInEmail(email, password);
     } catch (err: any) {
+      // Only genuine credential rejections may say "wrong password".
+      // Service/config errors (auth/internal-error, auth/api-key-not-valid,
+      // auth/app-not-authorized, ...) used to fall through to that same
+      // message, which made a broken sign-in service indistinguishable
+      // from a wrong moderator password. Surface the code instead.
+      const code = String(err?.code || '');
       setAdminLoginError(
-        err?.code === 'auth/operation-not-allowed'
+        code === 'auth/operation-not-allowed'
           ? 'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
-          : err?.code === 'auth/user-disabled'
+          : code === 'auth/user-disabled'
             ? 'This moderator account is disabled. Ask the owner admin to enable it.'
-            : err?.code === 'auth/too-many-requests'
+            : code === 'auth/too-many-requests'
               ? 'Too many failed attempts. Wait a few minutes, then try again.'
-              : err?.code === 'auth/network-request-failed'
+              : code === 'auth/network-request-failed'
                 ? 'Network problem while signing in. Check your connection and try again.'
-                : 'Wrong username/email or password.'
+                : code === 'auth/invalid-credential' ||
+                    code === 'auth/user-not-found' ||
+                    code === 'auth/wrong-password' ||
+                    code === 'auth/invalid-email'
+                  ? 'Wrong username/email or password.'
+                  : `Sign-in failed (${code || 'unknown error'}). Screenshot this message and send it to the owner admin.`
       );
     } finally {
       setAdminLoginBusy(false);
