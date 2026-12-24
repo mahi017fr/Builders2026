@@ -66,7 +66,7 @@ import {
   formatNumberCompact,
   formatRelativeTime,
   profileEditSchema,
-  resolveCreatorXHandle,
+  resolveLeaderboardIdentity,
   submissionSchema,
   walletAddressSchema,
 } from '../lib/validation';
@@ -3370,7 +3370,7 @@ export function CreatorDashboard({
                   </thead>
                   <tbody className="divide-y divide-white/[0.06] text-sm">
                     {leaderboard.slice(0, 15).map((p, i) => {
-                      const xHandle = resolveCreatorXHandle(p, {
+                      const identity = resolveLeaderboardIdentity(p, {
                         creatorDoc: creatorDocsByUid[p.uid],
                         userAccount: p.uid === firebaseUser.uid ? userAccount : undefined,
                         application: p.uid === firebaseUser.uid ? creatorApplication : undefined,
@@ -3384,9 +3384,9 @@ export function CreatorDashboard({
                             #{i + 1}
                           </td>
                           <td className="py-3 px-4 text-white font-medium">
-                            {p.displayName}{' '}
-                            {xHandle && (
-                              <span className="text-xs text-zinc-500">@{xHandle}</span>
+                            {identity.displayName}{' '}
+                            {identity.xHandle && (
+                              <span className="text-xs text-zinc-500">@{identity.xHandle}</span>
                             )}
                           </td>
                           <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">

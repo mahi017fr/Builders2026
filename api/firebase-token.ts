@@ -121,6 +121,49 @@ async function findProfileUidByUsername(
   return parts[parts.length - 1] || null;
 }
 
+// Persist the server-verified X account identity into `creators/{uid}`
+// (publicly readable, never client-writable per firestore.rules).
+// Uses PATCH with updateMask.fieldPaths so existing synced stats
+// (followers, following, postsCount, bio, joinedAt, lastGoodAt, etc.)
+// are preserved intact. Because creators cannot edit `creators/{uid}`
+// from their profile, the leaderboard stays locked to the real X
+// account name & username even if they edit their profile settings.
+async function upsertCreatorXIdentity(
+  accessToken: string,
+  projectId: string,
+  uid: string,
+  identity: { xUsername: string; displayName: string; avatarUrl: string }
+): Promise<void> {
+  const maskPaths = ['xHandle', 'profile.displayName'];
+  const profileFields: Record<string, { stringValue: string }> = {
+    displayName: { stringValue: identity.displayName },
+  };
+  if (identity.avatarUrl) {
+    maskPaths.push('profile.avatarUrl');
+    profileFields.avatarUrl = { stringValue: identity.avatarUrl };
+  }
+  const params = maskPaths
+    .map((p) => `updateMask.fieldPaths=${encodeURIComponent(p)}`)
+    .join('&');
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/creators/${encodeURIComponent(uid)}?${params}`;
+  const res = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      fields: {
+        xHandle: { stringValue: identity.xUsername },
+        profile: { mapValue: { fields: profileFields } },
+      },
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`creators upsert failed: ${res.status}`);
+  }
+}
+
 interface PrivyLinkedAccount {
   type?: string;
   username?: string;
@@ -250,10 +293,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let uid = firebaseUidForDid(did);
     let linkedToExisting = false;
+    const projectId = serviceAccount.project_id || '';
+    let accessToken = '';
     try {
-      const projectId = serviceAccount.project_id || '';
       if (projectId) {
-        const accessToken = await getAccessToken(serviceAccount);
+        accessToken = await getAccessToken(serviceAccount);
         const existingUid = await findProfileUidByUsername(accessToken, projectId, xUsername);
         if (existingUid) {
           uid = existingUid;
@@ -265,6 +309,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // DID-derived UID (the creator gets a fresh account instead of
       // an error, and can be linked manually later).
       console.error('firebase-token profile lookup failed:', e instanceof Error ? e.message : e);
+    }
+
+    // Lock the verified X name, handle, and avatar onto `creators/{uid}`
+    // so public leaderboards always display the X login identity even
+    // if the creator edits their displayName/xUrl in profile settings.
+    if (projectId && accessToken) {
+      try {
+        await upsertCreatorXIdentity(accessToken, projectId, uid, {
+          xUsername,
+          displayName: xDisplayName,
+          avatarUrl: xAvatarUrl,
+        });
+      } catch (e) {
+        console.error('firebase-token creators upsert failed:', e instanceof Error ? e.message : e);
+      }
     }
     const now = Math.floor(Date.now() / 1000);
     const key = await importPKCS8(privateKey, 'RS256');

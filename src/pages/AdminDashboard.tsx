@@ -89,7 +89,7 @@ import {
   formatNumberCompact,
   formatRelativeTime,
   metricEntrySchema,
-  resolveCreatorXHandle,
+  resolveLeaderboardIdentity,
 } from '../lib/validation';
 import {
   getCampaignPosts,
@@ -3104,7 +3104,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           .map((p, i) => {
                             const score = campaignPostScores[p.uid];
                             const growth = fastestGrowing[p.uid];
-                            const xHandle = resolveCreatorXHandle(p, {
+                            const identity = resolveLeaderboardIdentity(p, {
                               creatorDoc: creatorDocsByUid[p.uid],
                               userAccount: users.find((u) => u.uid === p.uid),
                               application: creatorApps.find((a) => a.uid === p.uid),
@@ -3115,7 +3115,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                   #{i + 1}
                                 </td>
                                 <td className="py-3 px-4 text-white font-medium">
-                                  {p.displayName} {xHandle ? `(@${xHandle})` : ''}
+                                  {identity.displayName} {identity.xHandle ? `(@${identity.xHandle})` : ''}
                                 </td>
                                 <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
                                   {score ? formatNumberCompact(score.views) : '—'}

@@ -108,6 +108,52 @@ export function resolveCreatorXHandle(
   );
 }
 
+/**
+ * Resolve the locked X-login identity shown on leaderboards.
+ * Unlike profile cards, leaderboards ignore user-editable profile fields
+ * (`profile.displayName` / `profile.xUrl`) whenever a verified X identity
+ * exists in `creators/{uid}` (server-written on X sign-in and daily X sync),
+ * `userAccount` (owner/admin only), or `profile.username` (immutable).
+ */
+export function resolveLeaderboardIdentity(
+  profile: { displayName?: string; username?: string; avatarUrl?: string },
+  sources?: {
+    creatorDoc?: {
+      xHandle?: string;
+      profile?: { displayName?: string; avatarUrl?: string } | null;
+    } | null;
+    userAccount?: { xUsername?: string; displayName?: string } | null;
+    application?: { xUsername?: string; displayName?: string } | null;
+  }
+): { displayName: string; xHandle: string; avatarUrl: string } {
+  const lockedXName =
+    sources?.creatorDoc?.profile?.displayName?.trim() ||
+    (sources?.userAccount?.xUsername
+      ? sources.userAccount.displayName?.trim()
+      : '') ||
+    (sources?.application?.xUsername
+      ? sources.application.displayName?.trim()
+      : '') ||
+    '';
+
+  const displayName =
+    lockedXName || profile.displayName?.trim() || profile.username || 'Creator';
+
+  const xHandle =
+    normalizeXHandle(sources?.creatorDoc?.xHandle || '') ||
+    normalizeXHandle(sources?.userAccount?.xUsername || '') ||
+    normalizeXHandle(sources?.application?.xUsername || '') ||
+    normalizeXHandle(profile.username || '');
+
+  const syncedAvatar = sources?.creatorDoc?.profile?.avatarUrl?.trim() || '';
+  const avatarUrl =
+    syncedAvatar && !syncedAvatar.includes('googleusercontent.com')
+      ? syncedAvatar
+      : profile.avatarUrl || '';
+
+  return { displayName, xHandle, avatarUrl };
+}
+
 export const creatorApplicationSchema = z.object({
   email: z.string().trim().email('Enter a valid email address').max(254).optional().or(z.literal('')),
   fullName: z.string().trim().min(2, 'Full name is required').max(100),

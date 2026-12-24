@@ -193,6 +193,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
           if (xAvatar) updates.photoURL = xAvatar;
           if (xHandle) updates.xUsername = xHandle;
+          if (xIdentity.displayName && xIdentity.displayName.trim()) {
+            updates.displayName = xIdentity.displayName.trim();
+          }
           await setDoc(userRef, updates, { merge: true });
         }
         // Check optional admin registry document
