@@ -56,7 +56,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
-  moderatorEmailForUsername,
+  adminLoginEmailForIdentifier,
   STAFF_PERMISSION_LABELS,
   STAFF_PERMISSION_PRESETS,
   STAFF_PERMISSIONS,
@@ -491,9 +491,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     }
     // Moderators sign in with a username; the owner/full admin uses email.
     // There is deliberately no client-side account auto-setup path.
-    const email = identifier.includes('@')
-      ? identifier.toLowerCase()
-      : moderatorEmailForUsername(identifier);
+    // adminLoginEmailForIdentifier canonicalises @username, bare
+    // username and the full synthetic moderator email to the exact
+    // address the create endpoint stored; treating "@username" as an
+    // email address was the "wrong password" bug.
+    const email = adminLoginEmailForIdentifier(identifier);
     setAdminLoginError('');
     setAdminLoginBusy(true);
     try {
@@ -504,7 +506,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           ? 'Email/password sign-in is not enabled in Firebase Authentication. Enable it in the Firebase console, then try again.'
           : err?.code === 'auth/user-disabled'
             ? 'This moderator account is disabled. Ask the owner admin to enable it.'
-            : 'Wrong username/email or password.'
+            : err?.code === 'auth/too-many-requests'
+              ? 'Too many failed attempts. Wait a few minutes, then try again.'
+              : err?.code === 'auth/network-request-failed'
+                ? 'Network problem while signing in. Check your connection and try again.'
+                : 'Wrong username/email or password.'
       );
     } finally {
       setAdminLoginBusy(false);

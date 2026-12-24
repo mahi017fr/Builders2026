@@ -80,8 +80,43 @@ export interface ModeratorProfile {
   updatedAt: any;
 }
 
+export const MODERATOR_EMAIL_DOMAIN = 'moderator.akatsukilabs.app';
+
 export function moderatorEmailForUsername(username: string): string {
-  return `${username.trim().toLowerCase().replace(/^@/, '')}@moderator.akatsukilabs.app`;
+  // Accept every shape a moderator might type or be shown: bare
+  // username, @username (the UI displays moderators as @username),
+  // any case, stray spaces, or the full synthetic email. The create
+  // endpoint stores `${username}@moderator.akatsukilabs.app` with the
+  // username trimmed, lowercased and stripped of a leading @, so the
+  // login side must canonicalise to exactly that address.
+  const localPart = username
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/^@+/, '')
+    .split('@')[0];
+  return `${localPart}@${MODERATOR_EMAIL_DOMAIN}`;
+}
+
+/**
+ * Resolve the Admin Sign In identifier to the Firebase Auth email.
+ * Owner/full admin signs in with a real email; a moderator signs in
+ * with a username, which may be typed bare, as @username, or as the
+ * full synthetic moderator email. A leading @ must NOT make the
+ * identifier be treated as an email address — that was the bug that
+ * showed "Wrong username/email or password" for @username logins.
+ */
+export function adminLoginEmailForIdentifier(identifier: string): string {
+  const clean = identifier.trim().toLowerCase().replace(/\s+/g, '');
+  const withoutLeadingAt = clean.replace(/^@+/, '');
+  if (!withoutLeadingAt.includes('@')) {
+    return moderatorEmailForUsername(withoutLeadingAt);
+  }
+  const [localPart, ...domainParts] = withoutLeadingAt.split('@');
+  if (domainParts.join('@') === MODERATOR_EMAIL_DOMAIN) {
+    return moderatorEmailForUsername(localPart);
+  }
+  return withoutLeadingAt;
 }
 
 export function isStaffPermission(value: unknown): value is StaffPermission {

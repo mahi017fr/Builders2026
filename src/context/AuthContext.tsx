@@ -139,8 +139,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // must still be created. Only email/password users need the gate.
       if (!user.emailVerified && !isPrivyXUser(user)) return;
       if (user.email?.endsWith('@moderator.akatsukilabs.app')) {
-        const adminSnap = await getDoc(doc(db, 'admins', user.uid));
-        setIsAdminDoc(adminSnap.exists());
+        // A moderator's staff access comes from moderatorProfiles, not
+        // the admins registry. Never let this lookup throw: it runs
+        // right after a successful password sign-in, and a throw here
+        // was surfaced to the moderator as "wrong password".
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', user.uid));
+          setIsAdminDoc(adminSnap.exists());
+        } catch {
+          setIsAdminDoc(false);
+        }
         return;
       }
       const userRef = doc(db, 'users', user.uid);
@@ -355,7 +363,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     autoSyncBlockedRef.current = false;
     const result = await signInWithEmailAndPassword(auth, email, password);
     if (result.user && result.user.emailVerified) {
-      await ensureUserDoc(result.user);
+      // Auth already succeeded at this point; a Firestore hiccup while
+      // ensuring the account doc must not turn a correct password
+      // into a "wrong username/email or password" error.
+      await ensureUserDoc(result.user).catch(() => undefined);
     }
   };
 
