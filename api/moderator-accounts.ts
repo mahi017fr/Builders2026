@@ -1,18 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
-// Public Firebase web config (same values shipped to the browser).
-// Read at runtime: a static JSON import crashes Node ESM functions
-// without an import attribute.
-const firebaseConfig = (() => {
-  try {
-    return JSON.parse(readFileSync(join(process.cwd(), 'firebase-applet-config.json'), 'utf8'));
-  } catch {
-    return {} as Record<string, string>;
-  }
-})();
+// Public Firebase project id (same value shipped to the browser in
+// firebase-applet-config.json). Kept as a constant: reading that JSON
+// file at runtime depends on Vercel file tracing including it in the
+// function bundle, which is not guaranteed.
+const FALLBACK_PROJECT_ID = 'gen-lang-client-0498826206';
 
 /**
  * POST /api/moderator-accounts
@@ -42,10 +35,38 @@ type ServiceAccount = {
 };
 
 function parseServiceAccount(): ServiceAccount {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT || '';
-  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT is not configured');
-  const parsed = JSON.parse(raw) as ServiceAccount;
+  let raw = (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+  if (!raw) {
+    throw Object.assign(
+      new Error('Moderator service is not configured (missing server credential).'),
+      { status: 503 }
+    );
+  }
+  // Tolerate a value pasted with surrounding quotes or base64-encoded,
+  // the same shapes the creator-stats sync had to survive.
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    raw = raw.slice(1, -1).trim();
+  }
+  let parsed: ServiceAccount;
+  try {
+    parsed = JSON.parse(raw) as ServiceAccount;
+  } catch {
+    try {
+      parsed = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')) as ServiceAccount;
+    } catch {
+      throw Object.assign(
+        new Error('Moderator service credential is not valid JSON. Replace it in Vercel env vars.'),
+        { status: 503 }
+      );
+    }
+  }
   if (parsed.private_key) parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+  if (!parsed.client_email || !parsed.private_key) {
+    throw Object.assign(
+      new Error('Moderator service credential is incomplete. Replace it in Vercel env vars.'),
+      { status: 503 }
+    );
+  }
   return parsed;
 }
 
@@ -70,8 +91,11 @@ async function getAccessToken(sa: ServiceAccount): Promise<string> {
       assertion: jwt,
     }),
   });
-  const data = await res.json();
-  if (!res.ok || !data.access_token) throw new Error('Could not authenticate the server account');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    const detail = data?.error_description || data?.error || `HTTP ${res.status}`;
+    throw Object.assign(new Error(`Could not authenticate the server account: ${detail}`), { status: 502 });
+  }
   return data.access_token as string;
 }
 
@@ -82,11 +106,19 @@ async function verifyOwner(req: VercelRequest, projectId: string) {
   const jwks = createRemoteJWKSet(
     new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
   );
-  const { payload } = await jwtVerify(token, jwks, {
-    issuer: `https://securetoken.google.com/${projectId}`,
-    audience: projectId,
-    algorithms: ['RS256'],
-  });
+  let payload: Record<string, unknown>;
+  try {
+    ({ payload } = await jwtVerify(token, jwks, {
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+      algorithms: ['RS256'],
+    }));
+  } catch {
+    throw Object.assign(
+      new Error('Owner session is invalid or expired. Sign out and sign in again.'),
+      { status: 401 }
+    );
+  }
   if (payload.email !== OWNER_ADMIN_EMAIL || payload.email_verified !== true) {
     throw Object.assign(new Error('Only the owner admin can manage moderators'), { status: 403 });
   }
@@ -131,7 +163,7 @@ class FirestoreRest {
     const res = await fetch(this.url(path), { headers: { Authorization: `Bearer ${this.token}` } });
     if (res.status === 404) return null;
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || 'Firestore read failed');
+    if (!res.ok) throw Object.assign(new Error(`Firestore read failed (${res.status}): ${data?.error?.message || res.statusText}`), { status: 502 });
     return decodeFields(data.fields || {});
   }
   async list(collection: string) {
@@ -139,7 +171,7 @@ class FirestoreRest {
       headers: { Authorization: `Bearer ${this.token}` },
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data?.error?.message || 'Firestore list failed');
+    if (!res.ok) throw Object.assign(new Error(`Firestore list failed (${res.status}): ${data?.error?.message || res.statusText}`), { status: 502 });
     return (data.documents || []).map((d: any) => decodeFields(d.fields || {}));
   }
   async set(path: string, fields: Record<string, unknown>, mustNotExist = false) {
@@ -152,7 +184,7 @@ class FirestoreRest {
       }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error?.message || 'Firestore write failed');
+    if (!res.ok) throw Object.assign(new Error(`Firestore write failed (${res.status}): ${data?.error?.message || res.statusText}`), { status: 502 });
     return data;
   }
   async delete(path: string) {
@@ -160,21 +192,27 @@ class FirestoreRest {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${this.token}` },
     });
-    if (!res.ok && res.status !== 404) throw new Error('Firestore delete failed');
+    if (!res.ok && res.status !== 404) throw Object.assign(new Error(`Firestore delete failed (${res.status})`), { status: 502 });
   }
 }
 
 async function identityRequest(token: string, url: string, body: Record<string, unknown>) {
-  const apiKey = process.env.FIREBASE_WEB_API_KEY || (firebaseConfig as any).apiKey || '';
-  const res = await fetch(`${url}${apiKey ? `?key=${encodeURIComponent(apiKey)}` : ''}`, {
+  // Admin Identity Toolkit calls authenticate with the service-account
+  // OAuth token alone. Do NOT append the web API key: a referrer- or
+  // API-restricted web key makes Google reject the server call (403)
+  // even though the OAuth credential is valid.
+  const res = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const message = data?.error?.message || 'Firebase Auth request failed';
-    throw Object.assign(new Error(message), { status: res.status === 400 ? 400 : 502 });
+    const message =
+      data?.error?.message || data?.error?.errors?.[0]?.message || res.statusText || 'request failed';
+    throw Object.assign(new Error(`Firebase Auth request failed (${res.status}): ${message}`), {
+      status: res.status === 400 ? 400 : 502,
+    });
   }
   return data;
 }
@@ -189,14 +227,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  let actionForLog = 'unknown';
   try {
     const sa = parseServiceAccount();
-    const projectId = sa.project_id || (firebaseConfig as any).projectId;
+    const projectId = sa.project_id || FALLBACK_PROJECT_ID;
     const owner = await verifyOwner(req, projectId);
     const accessToken = await getAccessToken(sa);
     const db = new FirestoreRest(accessToken, projectId);
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const action = String(body.action || 'list');
+    actionForLog = action;
 
     const audit = async (auditAction: string, targetId: string) => {
       const logId = `log_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -254,9 +294,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           creatorStatus: 'none', createdAt: now, updatedAt: now,
         });
       } catch (err) {
-        await identityRequest(accessToken, 'https://identitytoolkit.googleapis.com/v1/accounts:delete', {
-          localId: uid, targetProjectId: projectId,
-        }).catch(() => undefined);
+        await identityRequest(
+          accessToken,
+          `https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:delete`,
+          { localId: uid }
+        ).catch(() => undefined);
         await db.delete(`moderatorUsernames/${username}`).catch(() => undefined);
         await db.delete(`moderatorProfiles/${uid}`).catch(() => undefined);
         await db.delete(`users/${uid}`).catch(() => undefined);
@@ -313,9 +355,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (action === 'delete') {
-      await identityRequest(accessToken, 'https://identitytoolkit.googleapis.com/v1/accounts:delete', {
-        localId: uid, targetProjectId: projectId,
-      });
+      await identityRequest(
+        accessToken,
+        `https://identitytoolkit.googleapis.com/v1/projects/${projectId}/accounts:delete`,
+        { localId: uid }
+      );
       await db.delete(`moderatorProfiles/${uid}`);
       await db.delete(`moderatorUsernames/${profile.username}`);
       await db.delete(`users/${uid}`);
@@ -326,8 +370,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Unknown moderator action.' });
   } catch (err: any) {
     const status = Number(err?.status) || 500;
+    // Log the stage + upstream message only — never the request body,
+    // password, or tokens. Previously this catch swallowed the real
+    // error, so runtime logs were empty and the toast was generic.
+    console.error('[moderator-accounts]', actionForLog, status, err?.message || err);
     return res.status(status).json({
-      error: status >= 500 ? 'Moderator account service failed. Please try again.' : err.message,
+      error: err?.message || 'Moderator account service failed. Please try again.',
     });
   }
 }
