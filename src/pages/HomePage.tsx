@@ -504,12 +504,12 @@ export function HomePage({
 
       {/* Featured Creator Programs — Overlapping Giant Typography & Frosted Liquid Glass Cards */}
       <section className="relative overflow-hidden bg-[#000000] py-16 sm:py-24">
-        <div className="max-w-[1920px] mx-auto px-3 sm:px-4 relative">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
 
           {/* Giant Overlapping Section Title */}
           <h2
-            className="relative z-0 text-center font-display font-bold bg-gradient-to-b from-white via-zinc-100 to-zinc-300/90 bg-clip-text text-transparent -mb-3 sm:-mb-4 lg:-mb-6 leading-none tracking-[-0.02em]"
-            style={{ fontSize: 'clamp(4.25rem, 13.5vw, 10.25rem)' }}
+            className="relative z-0 text-center font-display font-bold bg-gradient-to-b from-white via-zinc-100 to-zinc-300/90 bg-clip-text text-transparent -mb-3 sm:-mb-5 lg:-mb-7 leading-none tracking-[-0.02em]"
+            style={{ fontSize: 'clamp(3.75rem, 12vw, 9.25rem)' }}
           >
             Programs
           </h2>

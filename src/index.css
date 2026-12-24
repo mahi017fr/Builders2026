@@ -724,27 +724,171 @@ html.light .border-emerald-400\/30 {
   color: #ffffff;
 }
 .card-accent-text {
-  color: #ffffff;
+  color: #f4f4f5;
 }
 .card-accent-icon {
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(250, 204, 21, 0.85);
 }
 .card-accent-fill {
-  background-color: #ffffff;
+  background: linear-gradient(90deg, #f59e0b 0%, #fde047 100%);
 }
 html.light .card-logo-tile {
-  background-color: rgba(251, 191, 36, 0.1);
-  border-color: rgba(180, 83, 9, 0.3);
+  background-color: rgba(251, 191, 36, 0.12);
+  border-color: rgba(180, 83, 9, 0.28);
   color: #b45309;
 }
 html.light .card-accent-text {
   color: #b45309;
 }
 html.light .card-accent-icon {
-  color: rgba(180, 83, 9, 0.8);
+  color: #b45309;
 }
 html.light .card-accent-fill {
-  background-color: #f59e0b;
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+}
+
+/* ProgramGlassCard — elevated obsidian glass (dark) / crisp white (light) */
+.program-card {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 16, 22, 0.94) 0%,
+    rgba(8, 8, 12, 0.96) 100%
+  );
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.program-card:hover {
+  box-shadow:
+    0 32px 72px -16px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(250, 204, 21, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.program-card-ring {
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.07) 42%,
+    rgba(255, 255, 255, 0.04) 72%,
+    rgba(250, 204, 21, 0.16) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 250ms ease;
+}
+.program-card-ring-hover {
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(253, 224, 71, 0.45) 0%,
+    rgba(255, 255, 255, 0.18) 38%,
+    rgba(255, 255, 255, 0.08) 70%,
+    rgba(245, 158, 11, 0.35) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.program-card-banner-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 16, 22, 0.42) 0%,
+    rgba(12, 12, 17, 0.82) 58%,
+    rgba(12, 12, 17, 1) 100%
+  );
+}
+.program-card-metric {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.program-card-dates {
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.program-card-divider {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+html.light .program-card {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(250, 250, 252, 0.98) 100%
+  );
+  box-shadow:
+    0 20px 44px -18px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.04);
+}
+html.light .program-card:hover {
+  box-shadow:
+    0 28px 56px -20px rgba(15, 23, 42, 0.2),
+    0 0 0 1px rgba(217, 119, 6, 0.25);
+}
+html.light .program-card-ring {
+  background: linear-gradient(
+    145deg,
+    rgba(0, 0, 0, 0.12) 0%,
+    rgba(0, 0, 0, 0.08) 60%,
+    rgba(217, 119, 6, 0.18) 100%
+  );
+}
+html.light .program-card-ring-hover {
+  background: linear-gradient(
+    145deg,
+    rgba(217, 119, 6, 0.45) 0%,
+    rgba(0, 0, 0, 0.12) 55%,
+    rgba(217, 119, 6, 0.35) 100%
+  );
+}
+html.light .program-card-banner-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.55) 0%,
+    rgba(255, 255, 255, 0.9) 62%,
+    rgba(255, 255, 255, 1) 100%
+  );
+}
+html.light .program-card-metric {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 24, 27, 0.03) 0%,
+    rgba(24, 24, 27, 0.015) 100%
+  );
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+html.light .program-card-dates {
+  background-color: rgba(24, 24, 27, 0.025);
+  border-color: rgba(0, 0, 0, 0.07);
+}
+html.light .program-card-divider {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+html.light .program-card-brief-btn {
+  border-color: rgba(0, 0, 0, 0.12);
+  color: #3f3f46;
+}
+html.light .program-card-brief-btn:hover {
+  background-color: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.22);
+  color: #18181b;
 }
 
 /* Gradients: navbar fade, hero gradient text, empty-state panel */
