@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import {
   User,
   onAuthStateChanged,
@@ -73,6 +73,8 @@ interface AuthContextValue {
   resetPasswordEmail: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUserRecords: () => Promise<void>;
+  registerPrivyLogout: (fn: (() => Promise<void>) | null) => void;
+  autoSyncBlockedRef: React.MutableRefObject<boolean>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -87,6 +89,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAdminDoc, setIsAdminDoc] = useState(false);
   const [moderatorProfile, setModeratorProfile] = useState<ModeratorProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const privyLogoutRef = useRef<(() => Promise<void>) | null>(null);
+  const autoSyncBlockedRef = useRef(false);
+
+  const registerPrivyLogout = useCallback((fn: (() => Promise<void>) | null) => {
+    privyLogoutRef.current = fn;
+  }, []);
 
   const isBootstrappedAdmin =
     Boolean(firebaseUser?.emailVerified) &&
@@ -304,6 +312,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [ensureUserDoc]);
 
   const signInWithGoogle = async (): Promise<User> => {
+    autoSyncBlockedRef.current = false;
     const result = await signInWithPopup(auth, googleProvider);
     if (result.user) {
       await ensureUserDoc(result.user);
@@ -316,6 +325,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // A creator who signs in this way arrives with their X avatar as
   // photoURL, so their profile picture is their X picture instantly.
   const signInWithX = async (): Promise<User> => {
+    autoSyncBlockedRef.current = false;
     const result = await signInWithPopup(auth, twitterProvider);
     if (result.user) {
       await ensureUserDoc(result.user);
@@ -333,6 +343,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     firebaseToken: string,
     xIdentity?: { xUsername?: string; xAvatarUrl?: string; displayName?: string }
   ): Promise<User> => {
+    autoSyncBlockedRef.current = false;
     const result = await signInWithCustomToken(auth, firebaseToken);
     if (result.user) {
       await ensureUserDoc(result.user, xIdentity);
@@ -341,6 +352,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInEmail = async (email: string, password: string) => {
+    autoSyncBlockedRef.current = false;
     const result = await signInWithEmailAndPassword(auth, email, password);
     if (result.user && result.user.emailVerified) {
       await ensureUserDoc(result.user);
@@ -348,6 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUpEmail = async (email: string, password: string, displayName: string) => {
+    autoSyncBlockedRef.current = false;
     const result = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(result.user, { displayName });
     await sendEmailVerification(result.user);
@@ -364,7 +377,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await signOut(auth);
+    // Block PrivySessionSync from re-authenticating while signing out or
+    // if Privy logout fails, and sign out of Privy BEFORE Firebase so
+    // the creator does not get logged right back in.
+    autoSyncBlockedRef.current = true;
+    try {
+      await privyLogoutRef.current?.();
+    } catch {
+      // Keep signing out of Firebase even if Privy logout fails.
+    } finally {
+      await signOut(auth);
+    }
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -395,6 +418,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         resetPasswordEmail,
         logout,
         refreshUserRecords,
+        registerPrivyLogout,
+        autoSyncBlockedRef,
       }}
     >
       {children}

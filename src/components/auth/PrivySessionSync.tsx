@@ -36,27 +36,66 @@ import { updateOwnCreatorProfile } from '../../services/firestoreService';
  * usePrivy, so it must live under <PrivyProvider>).
  */
 export function PrivySessionSync() {
-  const { ready, authenticated, getAccessToken } = usePrivy();
+  const { ready, authenticated, getAccessToken, logout: privyLogout } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
   const { createWallet } = useCreateWallet();
-  const { firebaseUser, creatorProfile, signInWithCustomToken } = useAuth();
+  const {
+    firebaseUser,
+    creatorProfile,
+    signInWithCustomToken,
+    registerPrivyLogout,
+    autoSyncBlockedRef,
+  } = useAuth();
   const syncingRef = useRef(false);
   const walletCreatingRef = useRef(false);
   const walletSyncedRef = useRef(false);
+  const privyLogoutRef = useRef(privyLogout);
+  privyLogoutRef.current = privyLogout;
+  const authenticatedRef = useRef(authenticated);
+  authenticatedRef.current = authenticated;
   // Retries for the wallet-address save below: a failed save used to
   // only reset the ref, but no dependency changed so the effect never
   // re-ran and never retried. Bumping this counter re-runs the effect.
   // Capped at 3 attempts per page load; a fresh load resets it.
   const [walletSyncAttempts, setWalletSyncAttempts] = useState(0);
 
+  // Register Privy logout with AuthContext so signing out clears BOTH
+  // the Privy session and the Firebase session instead of immediately
+  // re-authenticating via the sync effect below.
   useEffect(() => {
-    if (!ready || !authenticated || firebaseUser || syncingRef.current) return;
+    registerPrivyLogout(async () => {
+      if (authenticatedRef.current) {
+        await privyLogoutRef.current();
+      }
+    });
+    return () => registerPrivyLogout(null);
+  }, [registerPrivyLogout]);
+
+  // Once Privy confirms the session is gone, lift the auto-sync block so
+  // a future login bridges normally.
+  useEffect(() => {
+    if (ready && !authenticated) {
+      autoSyncBlockedRef.current = false;
+    }
+  }, [ready, authenticated, autoSyncBlockedRef]);
+
+  useEffect(() => {
+    if (
+      !ready ||
+      !authenticated ||
+      firebaseUser ||
+      syncingRef.current ||
+      autoSyncBlockedRef.current
+    ) {
+      return;
+    }
     syncingRef.current = true;
     (async () => {
       try {
         const privyToken = await getAccessToken();
-        if (!privyToken) return;
+        if (!privyToken || autoSyncBlockedRef.current) return;
         const exchange = await exchangePrivyTokenForFirebase(privyToken);
+        if (autoSyncBlockedRef.current) return;
         // Pass the verified X identity along so the account doc stores
         // the X handle + X avatar automatically (no manual step).
         await signInWithCustomToken(exchange.firebaseToken, {
@@ -71,7 +110,14 @@ export function PrivySessionSync() {
         syncingRef.current = false;
       }
     })();
-  }, [ready, authenticated, firebaseUser, getAccessToken, signInWithCustomToken]);
+  }, [
+    ready,
+    authenticated,
+    firebaseUser,
+    getAccessToken,
+    signInWithCustomToken,
+    autoSyncBlockedRef,
+  ]);
 
   // Create the creator's embedded (EVM) wallet, once, right after the
   // Privy session exists. Skipped when one already exists, and silent on
