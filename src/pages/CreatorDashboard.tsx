@@ -66,6 +66,7 @@ import {
   formatNumberCompact,
   formatRelativeTime,
   profileEditSchema,
+  resolveCreatorXHandle,
   submissionSchema,
   walletAddressSchema,
 } from '../lib/validation';
@@ -74,6 +75,7 @@ import {
   followerSparkline30d,
   getCampaignPosts,
   getCreator,
+  getCreators,
   getCreatorSnapshots,
   getManualCreatorMetric,
   isFreshManualMetrics,
@@ -682,6 +684,7 @@ export function CreatorDashboard({
   // snapshots + the creator's own tracked campaign posts). Missing
   // data shows "—", never an invented number.
   const [myCreator, setMyCreator] = useState<CreatorDoc | null>(null);
+  const [creatorDocsByUid, setCreatorDocsByUid] = useState<Record<string, CreatorDoc>>({});
   const [myManualMetrics, setMyManualMetrics] =
     useState<ManualCreatorMetrics | null>(null);
   const [mySnapshots, setMySnapshots] = useState<CreatorSnapshot[]>([]);
@@ -769,13 +772,17 @@ export function CreatorDashboard({
     if (!firebaseUser?.uid) return;
     let mounted = true;
     (async () => {
-      const [doc, snaps, posts, manualMetrics] = await Promise.all([
+      const [doc, allCreators, snaps, posts, manualMetrics] = await Promise.all([
         getCreator(firebaseUser.uid),
+        getCreators(),
         getCreatorSnapshots(firebaseUser.uid, 32),
         getCampaignPosts({ creatorUid: firebaseUser.uid }),
         getManualCreatorMetric(firebaseUser.uid),
       ]);
       if (!mounted) return;
+      const docsMap: Record<string, CreatorDoc> = {};
+      for (const c of allCreators) docsMap[c.uid] = c;
+      setCreatorDocsByUid(docsMap);
       setMyCreator(doc);
       setMyManualMetrics(manualMetrics);
       setMySnapshots(snaps);
@@ -3362,26 +3369,35 @@ export function CreatorDashboard({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06] text-sm">
-                    {leaderboard.slice(0, 15).map((p, i) => (
-                      <tr
-                        key={p.uid}
-                        className={p.uid === firebaseUser.uid ? 'bg-amber-400/10 dark:bg-white/10' : ''}
-                      >
-                        <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
-                          #{i + 1}
-                        </td>
-                        <td className="py-3 px-4 text-white font-medium">
-                          {p.displayName}{' '}
-                          <span className="text-xs text-zinc-500">@{p.username}</span>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                          {formatNumberCompact(p.verifiedViews)}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-semibold text-amber-400 dark:text-white tabular-nums">
-                          {p.creatorScore.toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
+                    {leaderboard.slice(0, 15).map((p, i) => {
+                      const xHandle = resolveCreatorXHandle(p, {
+                        creatorDoc: creatorDocsByUid[p.uid],
+                        userAccount: p.uid === firebaseUser.uid ? userAccount : undefined,
+                        application: p.uid === firebaseUser.uid ? creatorApplication : undefined,
+                      });
+                      return (
+                        <tr
+                          key={p.uid}
+                          className={p.uid === firebaseUser.uid ? 'bg-amber-400/10 dark:bg-white/10' : ''}
+                        >
+                          <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
+                            #{i + 1}
+                          </td>
+                          <td className="py-3 px-4 text-white font-medium">
+                            {p.displayName}{' '}
+                            {xHandle && (
+                              <span className="text-xs text-zinc-500">@{xHandle}</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
+                            {formatNumberCompact(p.verifiedViews)}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono font-semibold text-amber-400 dark:text-white tabular-nums">
+                            {p.creatorScore.toLocaleString()}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -89,14 +89,17 @@ import {
   formatNumberCompact,
   formatRelativeTime,
   metricEntrySchema,
+  resolveCreatorXHandle,
 } from '../lib/validation';
 import {
   getCampaignPosts,
+  getCreators,
   getFastestGrowing,
   getManualCreatorMetrics,
   getManualSiteMetrics,
   getSiteStats,
   isFreshManualMetrics,
+  type CreatorDoc,
   type FollowerGrowth,
   type ManualCreatorMetrics,
   type ManualSiteMetrics,
@@ -206,6 +209,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   >({});
   const [fastestGrowing, setFastestGrowing] = useState<
     Record<string, FollowerGrowth>
+  >({});
+  const [creatorDocsByUid, setCreatorDocsByUid] = useState<
+    Record<string, CreatorDoc>
   >({});
   const [siteStats, setSiteStats] = useState<SiteStats | null>(null);
   const [manualMetrics, setManualMetrics] = useState<ManualCreatorMetrics[]>([]);
@@ -399,14 +405,18 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     if (!isStaff) return;
     let mounted = true;
     (async () => {
-      const [posts, growing, stats, manual, manualSite] = await Promise.all([
+      const [posts, growing, stats, manual, manualSite, allCreators] = await Promise.all([
         getCampaignPosts(),
         getFastestGrowing(7),
         getSiteStats(),
         getManualCreatorMetrics(),
         getManualSiteMetrics(),
+        getCreators(),
       ]);
       if (!mounted) return;
+      const docsMap: Record<string, CreatorDoc> = {};
+      for (const c of allCreators) docsMap[c.uid] = c;
+      setCreatorDocsByUid(docsMap);
       const scores: Record<string, { views: number; engagement: number; total: number }> = {};
       for (const post of posts) {
         const m = post.metrics;
@@ -3088,13 +3098,18 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           .map((p, i) => {
                             const score = campaignPostScores[p.uid];
                             const growth = fastestGrowing[p.uid];
+                            const xHandle = resolveCreatorXHandle(p, {
+                              creatorDoc: creatorDocsByUid[p.uid],
+                              userAccount: users.find((u) => u.uid === p.uid),
+                              application: creatorApps.find((a) => a.uid === p.uid),
+                            });
                             return (
                               <tr key={p.uid}>
                                 <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
                                   #{i + 1}
                                 </td>
                                 <td className="py-3 px-4 text-white font-medium">
-                                  {p.displayName} (@{p.username})
+                                  {p.displayName} {xHandle ? `(@${xHandle})` : ''}
                                 </td>
                                 <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
                                   {score ? formatNumberCompact(score.views) : '—'}

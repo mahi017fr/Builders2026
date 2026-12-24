@@ -52,6 +52,62 @@ export function normalizeXHandle(raw: string): string {
     .slice(0, 32);
 }
 
+/** Extract an X/Twitter handle only from a genuine x.com or twitter.com URL. */
+export function extractXHandleFromUrl(url: string | undefined | null): string {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host !== 'x.com' &&
+      host !== 'www.x.com' &&
+      host !== 'twitter.com' &&
+      host !== 'www.twitter.com' &&
+      host !== 'mobile.twitter.com'
+    ) {
+      return '';
+    }
+    const segment = parsed.pathname.split('/').filter(Boolean)[0] || '';
+    if (
+      !segment ||
+      ['i', 'intent', 'home', 'search', 'share', 'explore'].includes(
+        segment.toLowerCase()
+      )
+    ) {
+      return '';
+    }
+    return segment
+      .replace(/^@+/, '')
+      .replace(/[^a-zA-Z0-9_]/g, '')
+      .slice(0, 32);
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Resolve a creator's canonical X handle (without @).
+ * Priority: synced creators doc -> verified userAccount.xUsername ->
+ * application.xUsername -> profile.xUrl -> application.xUrl -> profile.username.
+ */
+export function resolveCreatorXHandle(
+  profile: { xUrl?: string; username?: string },
+  sources?: {
+    creatorDoc?: { xHandle?: string } | null;
+    userAccount?: { xUsername?: string } | null;
+    application?: { xUsername?: string; xUrl?: string } | null;
+  }
+): string {
+  return (
+    normalizeXHandle(sources?.creatorDoc?.xHandle || '') ||
+    normalizeXHandle(sources?.userAccount?.xUsername || '') ||
+    normalizeXHandle(sources?.application?.xUsername || '') ||
+    extractXHandleFromUrl(profile.xUrl) ||
+    extractXHandleFromUrl(sources?.application?.xUrl) ||
+    normalizeXHandle(profile.username || '')
+  );
+}
+
 export const creatorApplicationSchema = z.object({
   email: z.string().trim().email('Enter a valid email address').max(254).optional().or(z.literal('')),
   fullName: z.string().trim().min(2, 'Full name is required').max(100),

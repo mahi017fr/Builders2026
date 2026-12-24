@@ -13,6 +13,7 @@ import { SAMPLE_CREATORS } from '../lib/demoData';
 import {
   DEFAULT_PLATFORM_SETTINGS,
   formatNumberCompact,
+  resolveCreatorXHandle,
 } from '../lib/validation';
 import { LoadingRows, ResilientImage } from '../components/ui/Primitives';
 
@@ -179,7 +180,7 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
                           <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         </div>
                         <p className="text-xs text-zinc-500 truncate">
-                          @{creator.username}
+                          @{resolveCreatorXHandle(creator)}
                         </p>
                       </div>
                     </div>
