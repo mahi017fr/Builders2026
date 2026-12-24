@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppRoute, Campaign, CreatorProfile } from './types/builders';
 import { SAMPLE_CAMPAIGNS, SAMPLE_CREATORS } from './lib/demoData';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -84,6 +84,8 @@ function BuildersAppShell() {
     userAccount,
     creatorProfile,
     creatorApplication,
+    isAdmin,
+    isStaff,
   } = useAuth();
   const [dataDone, setDataDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -155,6 +157,46 @@ function BuildersAppShell() {
     window.history.pushState(null, '', pathFor(next, campaign, creator));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Approved creators go straight to their dashboard instead of the home
+  // or public creator-detail pages. Replaces the history entry so pressing
+  // Back never bounces them through a page that redirects again.
+  const redirectToDashboard = useCallback(() => {
+    setRoute('dashboard');
+    setSelectedCampaign(null);
+    setSelectedCreator(null);
+    window.history.replaceState(null, '', '/dashboard');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  // Covers every way an approved creator can arrive on a public page:
+  // admin approval unlocking the live Firestore profile, returning from
+  // the X OAuth redirect (PrivySessionSync silent sign-in), or signing
+  // in again from home/join. Once per sign-in so an approved creator who
+  // deliberately clicks "Home" from the dashboard is free to browse.
+  const redirectedUidRef = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = firebaseUser?.uid;
+    if (!uid) {
+      redirectedUidRef.current = null;
+      return;
+    }
+    if (authLoading || isAdmin || isStaff) return;
+    if (creatorProfile?.verificationStatus !== 'approved') return;
+    if (!(firebaseUser?.emailVerified || isPrivyXUser(firebaseUser))) return;
+    if (redirectedUidRef.current === uid) return;
+    redirectedUidRef.current = uid;
+    if (route === 'dashboard' || route === 'admin') return;
+    redirectToDashboard();
+  }, [
+    authLoading,
+    firebaseUser,
+    creatorProfile?.verificationStatus,
+    isAdmin,
+    isStaff,
+    route,
+    redirectToDashboard,
+  ]);
 
   // After a successful application submit, reuse the same full-screen
   // loader as app boot for 1.5s, then navigate to the waitlist page
@@ -254,6 +296,7 @@ function BuildersAppShell() {
             onNavigate={navigateTo}
             onOpenAuth={openAuth}
             onApplicationSubmitted={handleApplicationSubmitted}
+            onApprovedRedirect={redirectToDashboard}
           />
         )}
 
@@ -300,7 +343,7 @@ function BuildersAppShell() {
         open={authModalOpen}
         initialMode={authMode}
         onClose={() => setAuthModalOpen(false)}
-        onSuccess={() => navigateTo('dashboard')}
+        onSuccess={redirectToDashboard}
         onGoJoin={() => {
           setAuthModalOpen(false);
           navigateTo('join');

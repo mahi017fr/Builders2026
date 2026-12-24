@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { AppRoute } from '../types/builders';
 import { useAuth } from '../context/AuthContext';
@@ -11,12 +11,14 @@ interface JoinCreatorPageProps {
   onNavigate: (route: AppRoute) => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
   onApplicationSubmitted?: () => void;
+  onApprovedRedirect?: () => void;
 }
 
 export function JoinCreatorPage({
   onNavigate,
   onOpenAuth,
   onApplicationSubmitted,
+  onApprovedRedirect,
 }: JoinCreatorPageProps) {
   const {
     firebaseUser,
@@ -28,6 +30,12 @@ export function JoinCreatorPage({
 
   const isApproved = creatorProfile?.verificationStatus === 'approved';
   const isPending = creatorApplication?.status === 'pending';
+
+  // Approved creators never stay on the join page — send them straight
+  // to their dashboard (the button below is just a fallback).
+  useEffect(() => {
+    if (firebaseUser && isApproved) onApprovedRedirect?.();
+  }, [firebaseUser, isApproved, onApprovedRedirect]);
 
   return (
     <div className="min-h-screen bg-[#000000] text-zinc-100 grid grid-cols-1 lg:grid-cols-12">
