@@ -38,17 +38,6 @@ interface HomePageProps {
   onOpenAuth: (mode: 'login' | 'signup') => void;
 }
 
-const HERO_PARTNERS = [
-  'MICA',
-  'BASE',
-  'ALCHEMY',
-  'CREATORWIRE',
-  'ARBITRUM',
-  'OPTIMISM',
-  'CHAINLINK',
-  'SOLANA',
-];
-
 export function HomePage({
   onNavigate,
   onSelectCampaign,
@@ -467,36 +456,24 @@ export function HomePage({
           </svg>
         </div>
 
-        {/* Partnership With — Seamless Right-to-Left Wordmark Marquee inside Dark Horizon */}
+        {/* Partnerships — Upcoming */}
         <div className="relative z-10 bg-black pt-2 pb-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/40 text-center">
-              Partnership with
+              Partnerships
             </p>
-            <div
-              className="mt-5 overflow-hidden w-full"
-              style={{
-                maskImage:
-                  'linear-gradient(to right, transparent, black 12%, black 88%, transparent)',
-                WebkitMaskImage:
-                  'linear-gradient(to right, transparent, black 12%, black 88%, transparent)',
-              }}
-            >
-              <div className="animate-partner-marquee flex w-max items-center">
-                {[
-                  ...HERO_PARTNERS,
-                  ...HERO_PARTNERS,
-                  ...HERO_PARTNERS,
-                  ...HERO_PARTNERS,
-                ].map((partner, idx) => (
-                  <span
-                    key={`${partner}-${idx}`}
-                    className="px-7 sm:px-11 font-display text-base sm:text-lg font-bold tracking-[0.22em] uppercase text-white/40 hover:text-white/70 transition-colors whitespace-nowrap select-none shrink-0"
-                  >
-                    {partner}
-                  </span>
-                ))}
-              </div>
+            <div className="mt-5 flex items-center justify-center gap-4 sm:gap-6">
+              <span
+                aria-hidden="true"
+                className="h-px w-10 sm:w-16 bg-gradient-to-r from-transparent to-white/25"
+              />
+              <span className="pl-[0.35em] font-display text-base sm:text-lg font-bold tracking-[0.35em] uppercase text-white/50 whitespace-nowrap select-none">
+                Upcoming
+              </span>
+              <span
+                aria-hidden="true"
+                className="h-px w-10 sm:w-16 bg-gradient-to-l from-transparent to-white/25"
+              />
             </div>
           </div>
         </div>
