@@ -15,6 +15,8 @@
  * (remaps to dark in light mode), and the eyebrow is amber in light /
  * white in dark via dark: variants.
  */
+import { useRef, useState } from 'react';
+import { Play } from 'lucide-react';
 import type { AppRoute } from '../../types/builders';
 import { Button } from '../ui/Primitives';
 
@@ -23,6 +25,9 @@ interface PromoVideoSectionProps {
 }
 
 export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
   return (
     <section
       id="promo-video"
@@ -47,17 +52,31 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
       <div className="mt-8 sm:mt-10 max-w-4xl mx-auto">
         <div className="relative rounded-2xl bg-[#0D0D11] border border-amber-400/25 overflow-hidden shadow-[0_0_60px_-15px_rgba(245,158,11,0.35)]">
           <video
+            ref={videoRef}
             className="w-full aspect-video object-cover block"
             src="/videos/akatsuki-promo.mp4"
             poster="/videos/akatsuki-promo-poster.jpg"
             controls
-            autoPlay
             muted
             loop
             playsInline
-            preload="auto"
+            preload="metadata"
             aria-label="AkatsukiLabs promo video"
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
           />
+          {!isPlaying && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <button
+                type="button"
+                aria-label="Play video"
+                onClick={() => void videoRef.current?.play()}
+                className="pointer-events-auto flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/40 backdrop-blur-sm transition hover:bg-black/75 hover:ring-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+              >
+                <Play className="ml-1 h-7 w-7 sm:h-9 sm:w-9 fill-current" />
+              </button>
+            </div>
+          )}
           <span className="absolute top-3 right-3 rounded-full bg-black/60 text-white text-xs font-medium px-2.5 py-1 pointer-events-none">
             0:20
           </span>
@@ -69,13 +88,13 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
         <Button size="lg" onClick={() => onNavigate('partnership')}>
           Apply for Partnership
         </Button>
-        <Button
-          size="lg"
-          variant="secondary"
+        <button
+          type="button"
           onClick={() => onNavigate('about')}
+          className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white bg-transparent px-6 text-sm font-semibold text-white transition-colors hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
         >
           Read Methodology
-        </Button>
+        </button>
       </div>
     </section>
   );

@@ -378,7 +378,7 @@ export function HomePage({
             <button
               type="button"
               onClick={() => onNavigate('partnership')}
-              className="rounded-full bg-[#0B0B10]/90 hover:bg-white/[0.06] text-zinc-200 border border-white/[0.14] hover:border-amber-400/40 font-medium text-sm px-6 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="rounded-full bg-[#0B0B10]/90 hover:bg-white/[0.06] text-zinc-200 border border-white/25 hover:border-amber-400/40 font-medium text-sm px-6 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
             >
               Run Campaign
             </button>

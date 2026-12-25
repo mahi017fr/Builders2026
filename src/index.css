@@ -688,6 +688,9 @@ html.light .border-white\/\[0\.18\] {
 html.light .border-white\/20 {
   border-color: rgba(0, 0, 0, 0.28);
 }
+html.light .border-white\/25 {
+  border-color: rgba(0, 0, 0, 0.35);
+}
 html.light .border-\[\#0D0D11\] {
   border-color: #e4e4e7;
 }

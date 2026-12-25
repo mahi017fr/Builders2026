@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BadgeCheck, BarChart3, Coins } from 'lucide-react';
 import type { AppRoute } from '../../types/builders';
 import type { ManualMetricsTotals, SiteStats } from '../../lib/creatorData';
 import { formatNumberCompact, formatRelativeTime } from '../../lib/validation';
@@ -31,6 +31,14 @@ export function VerifiedCreatorsSpotlight({
 }: VerifiedCreatorsSpotlightProps) {
   const updatedLabel = formatUpdatedAt(stats?.updatedAt ?? null);
 
+  // Until there is actual aggregate volume to report, a row of zeroes,
+  // dashes and stale timestamps reads as an abandoned product — show
+  // qualitative platform highlights instead of the metrics row.
+  const hasAggregateVolume =
+    (stats?.totalUsdcPaid ?? 0) > 0 ||
+    (stats?.totalCampaignPostViews ?? 0) > 0 ||
+    (manualTotals?.views7d ?? 0) > 0;
+
   return (
     <section className="creators-spotlight relative overflow-hidden bg-[#020203] py-16 sm:py-20 border-t border-white/[0.06]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -50,7 +58,7 @@ export function VerifiedCreatorsSpotlight({
           <button
             type="button"
             onClick={() => onNavigate('creators')}
-            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 transition-colors"
+            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold text-white hover:border-amber-400/60 hover:text-amber-300 transition-colors"
           >
             Browse creator directory
             <ArrowUpRight className="w-4 h-4" />
@@ -58,7 +66,7 @@ export function VerifiedCreatorsSpotlight({
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-2.5 text-sm font-semibold text-white hover:border-amber-400/60 hover:text-amber-300 transition-colors"
+            className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 transition-colors"
           >
             Join as Creator
             <ArrowRight className="w-4 h-4" />
@@ -70,75 +78,109 @@ export function VerifiedCreatorsSpotlight({
           checked 7-day X totals from Posts-tab posts only (replies to
           other people excluded). Manual totals come from a fresh site
           upload or complete fresh creator metrics; otherwise "—". */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 sm:gap-4 lg:divide-x lg:divide-white/[0.08]">
-          <div className="text-center sm:text-left sm:px-5 first:pl-0">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.verifiedCreators)}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Verified Creators
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+      {hasAggregateVolume ? (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-8 sm:gap-4 lg:divide-x lg:divide-white/[0.08]">
+            <div className="text-center sm:text-left sm:px-5 first:pl-0">
+              <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                {formatStat(stats?.verifiedCreators)}
+              </p>
+              <p className="text-sm font-semibold text-zinc-100 mt-2">
+                Verified Creators
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5">
+              <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                {formatStat(stats?.combinedFollowers)}
+              </p>
+              <p className="text-sm font-semibold text-zinc-100 mt-2">
+                Combined Followers
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5">
+              <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                {formatStat(stats?.totalCampaignPostViews)}
+              </p>
+              <p className="text-sm font-semibold text-zinc-100 mt-2">
+                Campaign Post Views
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5">
+              <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                {formatStat(manualTotals?.views7d)}
+              </p>
+              <p className="text-sm font-semibold text-zinc-100 mt-2">
+                Weekly Views
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">
+                {manualTotals
+                  ? formatUpdatedAt(manualTotals.checkedAt) ?? '—'
+                  : 'Manual check pending'}
+              </p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5">
+              <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                {formatStat(manualTotals?.averageEngagement7d)}
+              </p>
+              <p className="text-sm font-semibold text-zinc-100 mt-2">
+                Avg Weekly Engagement
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">
+                {manualTotals
+                  ? formatUpdatedAt(manualTotals.checkedAt) ?? '—'
+                  : 'Manual check pending'}
+              </p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5 last:pr-0">
+              <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+                {stats ? `${stats.totalUsdcPaid.toLocaleString()} USDC` : '—'}
+              </p>
+              <p className="text-sm font-semibold text-zinc-100 mt-2">
+                Total USDC Paid
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+            </div>
           </div>
-          <div className="text-center sm:text-left sm:px-5">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.combinedFollowers)}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Combined Followers
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
-          </div>
-          <div className="text-center sm:text-left sm:px-5">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(stats?.totalCampaignPostViews)}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Campaign Post Views
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
-          </div>
-          <div className="text-center sm:text-left sm:px-5">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(manualTotals?.views7d)}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Weekly Views
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">
-              {manualTotals
-                ? formatUpdatedAt(manualTotals.checkedAt) ?? '—'
-                : 'Manual check pending'}
-            </p>
-          </div>
-          <div className="text-center sm:text-left sm:px-5">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {formatStat(manualTotals?.averageEngagement7d)}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Avg Weekly Engagement
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">
-              {manualTotals
-                ? formatUpdatedAt(manualTotals.checkedAt) ?? '—'
-                : 'Manual check pending'}
-            </p>
-          </div>
-          <div className="text-center sm:text-left sm:px-5 last:pr-0">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-              {stats ? `${stats.totalUsdcPaid.toLocaleString()} USDC` : '—'}
-            </p>
-            <p className="text-sm font-semibold text-zinc-100 mt-2">
-              Total USDC Paid
-            </p>
-            <p className="text-xs text-zinc-500 mt-1">{updatedLabel ?? '—'}</p>
+          <p className="text-center text-[11px] text-zinc-500 mt-6">
+            Profile data synced daily · 7-day metrics checked manually · never guessed
+          </p>
+        </div>
+      ) : (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-4 lg:divide-x lg:divide-white/[0.08]">
+            <div className="text-center sm:text-left sm:px-5 first:pl-0">
+              <BadgeCheck className="w-6 h-6 text-amber-400 mx-auto sm:mx-0" />
+              <p className="text-sm font-semibold text-zinc-100 mt-3">
+                Manually verified creators
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">
+                Portfolio, audience-authenticity and content review
+              </p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5">
+              <BarChart3 className="w-6 h-6 text-amber-400 mx-auto sm:mx-0" />
+              <p className="text-sm font-semibold text-zinc-100 mt-3">
+                Tracked X performance
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">
+                Creator numbers checked fresh, never guessed
+              </p>
+            </div>
+            <div className="text-center sm:text-left sm:px-5 last:pr-0">
+              <Coins className="w-6 h-6 text-amber-400 mx-auto sm:mx-0" />
+              <p className="text-sm font-semibold text-zinc-100 mt-3">
+                USDC campaign payouts
+              </p>
+              <p className="text-xs text-zinc-500 mt-1">
+                Creators paid in USDC for verified campaign work
+              </p>
+            </div>
           </div>
         </div>
-        <p className="text-center text-[11px] text-zinc-500 mt-6">
-          Profile data synced daily · 7-day metrics checked manually · never guessed
-        </p>
-      </div>
+      )}
     </section>
   );
 }
