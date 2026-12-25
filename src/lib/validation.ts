@@ -174,6 +174,7 @@ export const creatorApplicationSchema = z.object({
     .min(3, 'Summarize your content niche')
     .max(400),
   estimatedFollowers: z.coerce.number().min(0, 'Must be 0 or higher').max(100000000),
+  avgImpressions: z.coerce.number().min(0, 'Must be 0 or higher').max(1000000000).optional(),
   experience: z.string().trim().max(1500).optional().or(z.literal('')),
   portfolioLinks: z
     .array(safeUrlSchema)

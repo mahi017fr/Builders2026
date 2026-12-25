@@ -235,7 +235,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
           'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
-          'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
+          'audienceSummary', 'estimatedFollowers', 'avgImpressions', 'experience', 'portfolioLinks',
           'reason', 'status', 'adminFeedback', 'reviewedBy', 'createdAt', 'updatedAt'
         ])
         && data.uid == uid
@@ -256,6 +256,7 @@ service cloud.firestore {
         && isOptionalString(data, 'portfolioUrl', 300)
         && isValidString(data.audienceSummary, 3, 400)
         && data.estimatedFollowers is number && data.estimatedFollowers >= 0
+        && (!('avgImpressions' in data) || (data.avgImpressions is number && data.avgImpressions >= 0))
         && isOptionalString(data, 'experience', 1500)
         && data.portfolioLinks is list && data.portfolioLinks.size() <= 5
         && (data.portfolioLinks.size() == 0 || (data.portfolioLinks[0] is string && data.portfolioLinks[0].size() <= 500))
@@ -654,7 +655,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
               'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
-              'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
+              'audienceSummary', 'estimatedFollowers', 'avgImpressions', 'experience', 'portfolioLinks',
               'reason', 'status', 'updatedAt'
             ])
           )

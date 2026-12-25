@@ -82,6 +82,7 @@
         "portfolioUrl": { "type": "string", "maxLength": 300 },
         "audienceSummary": { "type": "string", "minLength": 3, "maxLength": 400 },
         "estimatedFollowers": { "type": "number" },
+        "avgImpressions": { "type": "number" },
         "experience": { "type": "string", "maxLength": 1500 },
         "portfolioLinks": { "type": "array" },
         "reason": { "type": "string", "maxLength": 1000 },
