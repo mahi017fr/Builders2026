@@ -465,14 +465,14 @@ export function HomePage({
             <div className="mt-5 flex items-center justify-center gap-4 sm:gap-6">
               <span
                 aria-hidden="true"
-                className="h-px w-10 sm:w-16 bg-gradient-to-r from-transparent to-white/25"
+                className="h-px w-10 sm:w-16 bg-gradient-to-r from-transparent to-zinc-500/50"
               />
-              <span className="pl-[0.35em] font-display text-base sm:text-lg font-bold tracking-[0.35em] uppercase text-white/50 whitespace-nowrap select-none">
+              <span className="pl-[0.35em] font-display text-base sm:text-lg font-bold tracking-[0.35em] uppercase text-white/70 whitespace-nowrap select-none">
                 Upcoming
               </span>
               <span
                 aria-hidden="true"
-                className="h-px w-10 sm:w-16 bg-gradient-to-l from-transparent to-white/25"
+                className="h-px w-10 sm:w-16 bg-gradient-to-l from-transparent to-zinc-500/50"
               />
             </div>
           </div>
