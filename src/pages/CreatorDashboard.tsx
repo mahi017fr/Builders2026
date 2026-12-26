@@ -595,6 +595,7 @@ export function CreatorDashboard({
   // address yet — the Firestore save is async and may still be
   // pending — exactly like MyWalletCard does below.
   const { wallets } = useWallets();
+  const { exportWallet } = useExportWallet();
 
   // Sidebar avatar — fully automatic, never set by hand. Priority:
   //   1. the approved profile's X avatar (already X-swapped on load),
@@ -709,19 +710,23 @@ export function CreatorDashboard({
   const [sendBusy, setSendBusy] = useState(false);
   // Mobile-only: hide the balance amount behind the eye toggle.
   const [balanceHidden, setBalanceHidden] = useState(false);
+  // Three-dot wallet options sheet (recovery phrase reveal + address).
+  const [walletOptionsOpen, setWalletOptionsOpen] = useState(false);
+  const [phraseExportBusy, setPhraseExportBusy] = useState(false);
 
   // Esc closes any open modal / sheet.
   useEffect(() => {
-    if (!receiveOpen && !sendOpen) return;
+    if (!receiveOpen && !sendOpen && !walletOptionsOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setReceiveOpen(false);
         setSendOpen(false);
+        setWalletOptionsOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [receiveOpen, sendOpen]);
+  }, [receiveOpen, sendOpen, walletOptionsOpen]);
 
   const loadDashboardData = async () => {
     // X users (Privy) have no real email, so emailVerified is false for
@@ -1526,6 +1531,29 @@ export function CreatorDashboard({
     }
   };
 
+  // ---- Recovery phrase (three-dot wallet options) ----
+  // The phrase itself is only ever shown inside Privy's secure export
+  // modal (an iframe on a separate domain): it starts hidden there,
+  // the creator clicks to reveal it, and can copy it from that window.
+  // Our app never sees, renders, stores, or logs the phrase.
+  const handleRevealPhrase = async () => {
+    const embedded = findEmbeddedWallet(wallets);
+    if (!embedded) return;
+    setPhraseExportBusy(true);
+    setWalletOptionsOpen(false);
+    try {
+      await exportWallet({ address: embedded.address });
+    } catch {
+      showToast({
+        type: 'error',
+        title: 'Could not open wallet export',
+        description: 'Make sure you are signed in with X and try again.',
+      });
+    } finally {
+      setPhraseExportBusy(false);
+    }
+  };
+
   // ---- Receive (USDC payout wallet) ----
   const openReceive = () => {
     setReceiveInput(walletAddress);
@@ -2168,7 +2196,7 @@ export function CreatorDashboard({
                       </button>
                       <button
                         type="button"
-                        onClick={openReceive}
+                        onClick={() => setWalletOptionsOpen(true)}
                         aria-label="More wallet options"
                         className="w-[50px] h-[50px] rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] flex items-center justify-center shrink-0"
                       >
@@ -3538,6 +3566,85 @@ export function CreatorDashboard({
         onConfirm={handleWithdrawConfirm}
         onCancel={() => setWithdrawTarget(null)}
       />
+
+      {/* Wallet options — opened from the three-dot button on the
+          balance card. The recovery phrase stays hidden here; clicking
+          "Click to reveal" opens Privy's secure export window, where
+          the creator reveals and copies the phrase themselves. */}
+      {walletOptionsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Wallet options"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setWalletOptionsOpen(false);
+          }}
+        >
+          <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
+            <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
+            <p className="cd-label text-[#F5B82E] dark:text-white">Wallet</p>
+            <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
+              Recovery phrase
+            </h3>
+            {findEmbeddedWallet(wallets) ? (
+              <>
+                <div className="mt-4 rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[18px] text-center">
+                  <p aria-hidden="true" className="font-mono text-[15px] tracking-[0.3em] text-[#a5a5a5] select-none">
+                    •••• •••• •••• ••••
+                  </p>
+                  <p className="text-xs text-[#a5a5a5] mt-2">
+                    Your phrase is hidden. Reveal and copy it in the secure
+                    window — AkatsukiLabs never sees it.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleRevealPhrase()}
+                  disabled={phraseExportBusy}
+                  className="mt-[18px] w-full rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[48px] inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-50"
+                >
+                  <Eye className="w-4 h-4" />
+                  {phraseExportBusy ? 'Opening…' : 'Click to reveal'}
+                </button>
+                <p className="flex items-start gap-2 text-xs leading-relaxed text-[#F5B82E] mt-3.5">
+                  <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                  <span>
+                    Keep this safe — anyone with this phrase can access your
+                    wallet. Never share it with anyone, not even AkatsukiLabs
+                    support.
+                  </span>
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-[#a5a5a5] mt-3 leading-relaxed">
+                This payout address was set by you, so its recovery phrase
+                lives in the wallet app where you created it — AkatsukiLabs
+                does not hold it and cannot show it here.
+              </p>
+            )}
+            <div className="mt-[22px] flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => setWalletOptionsOpen(false)}
+                className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setWalletOptionsOpen(false);
+                  openReceive();
+                }}
+                className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px] inline-flex items-center justify-center gap-1.5"
+              >
+                <QrCode className="w-4 h-4" /> Address &amp; QR
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Receive USDC — payout wallet address + REAL QR. Desktop: centred
           modal (420px). Mobile: bottom sheet with a grab handle. */}
