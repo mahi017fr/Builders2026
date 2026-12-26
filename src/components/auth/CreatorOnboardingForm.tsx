@@ -82,7 +82,6 @@ export function CreatorOnboardingForm({
   const [country, setCountry] = useState('');
   const [audienceSummary, setAudienceSummary] = useState('');
   const [estimatedFollowers, setEstimatedFollowers] = useState('');
-  const [avgImpressions, setAvgImpressions] = useState('');
   const [portfolioLinksText, setPortfolioLinksText] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -102,7 +101,6 @@ export function CreatorOnboardingForm({
           country,
           audienceSummary,
           estimatedFollowers,
-          avgImpressions,
           portfolioLinksText,
         })
       );
@@ -125,7 +123,6 @@ export function CreatorOnboardingForm({
       if (d.country) setCountry((prev) => prev || d.country);
       if (d.audienceSummary) setAudienceSummary((prev) => prev || d.audienceSummary);
       if (d.estimatedFollowers) setEstimatedFollowers((prev) => prev || d.estimatedFollowers);
-      if (d.avgImpressions) setAvgImpressions((prev) => prev || d.avgImpressions);
       if (d.portfolioLinksText) setPortfolioLinksText((prev) => prev || d.portfolioLinksText);
       localStorage.removeItem(JOIN_DRAFT_KEY);
     } catch {
@@ -148,12 +145,6 @@ export function CreatorOnboardingForm({
         prev ||
         (creatorApplication.estimatedFollowers !== undefined
           ? String(creatorApplication.estimatedFollowers)
-          : '')
-      );
-      setAvgImpressions((prev) =>
-        prev ||
-        (creatorApplication.avgImpressions !== undefined
-          ? String(creatorApplication.avgImpressions)
           : '')
       );
       setPortfolioLinksText((prev) =>
@@ -258,7 +249,6 @@ export function CreatorOnboardingForm({
       telegram: formattedTelegram,
       audienceSummary: audienceSummary.trim(),
       estimatedFollowers: estimatedFollowers.trim() === '' ? 0 : estimatedFollowers,
-      avgImpressions: avgImpressions.trim() === '' ? 0 : avgImpressions,
       experience: '',
       portfolioLinks,
       reason: '',
@@ -371,7 +361,6 @@ export function CreatorOnboardingForm({
           telegram: parsed.data.telegram || undefined,
           audienceSummary: parsed.data.audienceSummary,
           estimatedFollowers: parsed.data.estimatedFollowers,
-          avgImpressions: parsed.data.avgImpressions,
           portfolioLinks: parsed.data.portfolioLinks,
         },
         isResubmit
@@ -628,25 +617,6 @@ export function CreatorOnboardingForm({
               <p className="text-xs text-rose-400">{errors.estimatedFollowers}</p>
             )}
           </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="creator-avg-impressions" className={cleanLabelClass}>
-            Avg Impression <span className="text-amber-400">*</span>
-          </label>
-          <input
-            id="creator-avg-impressions"
-            type="number"
-            min={0}
-            value={avgImpressions}
-            onChange={(e) => setAvgImpressions(e.target.value)}
-            placeholder="10000"
-            className={`${cleanInputClass} font-mono tabular-nums`}
-            required
-          />
-          {errors.avgImpressions && (
-            <p className="text-xs text-rose-400">{errors.avgImpressions}</p>
-          )}
         </div>
 
         <div className="space-y-1.5">

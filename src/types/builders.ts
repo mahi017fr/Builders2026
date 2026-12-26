@@ -112,7 +112,6 @@ export interface CreatorApplication {
   portfolioUrl?: string;
   audienceSummary: string;
   estimatedFollowers: number;
-  avgImpressions?: number;
   experience?: string;
   portfolioLinks: string[];
   reason?: string;

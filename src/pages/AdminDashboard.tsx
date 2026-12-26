@@ -1527,8 +1527,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               <p className="text-xs text-zinc-400 mt-0.5">
                                 {app.fullName} · {app.country} · Est.{' '}
                                 {app.estimatedFollowers.toLocaleString()} followers
-                                {' · '}Avg impression{' '}
-                                {app.avgImpressions?.toLocaleString() ?? '—'}
                               </p>
                               <p className="text-xs text-zinc-400 mt-1 flex flex-wrap gap-x-3 gap-y-1">
                                 {app.email && <span>Email: {app.email}</span>}
@@ -1611,10 +1609,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                             <p>
                               <span className="text-zinc-500">Followers:</span>{' '}
                               {reviewCreatorTarget.estimatedFollowers.toLocaleString()}
-                            </p>
-                            <p>
-                              <span className="text-zinc-500">Avg Impression:</span>{' '}
-                              {reviewCreatorTarget.avgImpressions?.toLocaleString() ?? '—'}
                             </p>
                           </div>
                           <p>
