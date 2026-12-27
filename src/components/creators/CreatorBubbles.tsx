@@ -167,10 +167,15 @@ export function CreatorBubbles({
 
       for (const n of nodes) {
         // Spring radius (pop-in / shrink-out with a soft overshoot).
-        const stiffness = reduced ? 1 : 0.055;
-        n.rVel += (n.targetR - n.r) * stiffness * dt;
-        n.rVel *= reduced ? 0 : Math.pow(0.78, dt);
-        n.r += n.rVel * dt;
+        // Reduced motion: jump straight to the target size.
+        if (reduced) {
+          n.r = n.targetR;
+          n.rVel = 0;
+        } else {
+          n.rVel += (n.targetR - n.r) * 0.055 * dt;
+          n.rVel *= Math.pow(0.78, dt);
+          n.r += n.rVel * dt;
+        }
         if (n.r < 0) n.r = 0;
         if (n.r < 0.5 && n.targetR === 0) continue;
 
