@@ -32,6 +32,26 @@ import {
   type BubbleCreator,
 } from '../components/creators/CreatorBubbles';
 import { useTheme } from '../context/ThemeContext';
+import { FullPageLoader } from '../components/ui/FullPageLoader';
+
+/** High-resolution X avatar: strip the size suffix ("_normal" etc.). */
+function fullSizeAvatar(url: string | undefined): string {
+  if (!url) return '';
+  return url.replace(/_(normal|bigger|mini|400x400)(\.[a-z]+)(\?.*)?$/i, '$2$3');
+}
+
+/**
+ * A stored picture that is not the creator's real X photo: empty, a
+ * Google photo, or an unavatar.io placeholder (which renders as a
+ * letter). These get refetched server-side by X username.
+ */
+function isPlaceholderAvatar(url: string | undefined): boolean {
+  return (
+    !url ||
+    url.includes('googleusercontent.com') ||
+    url.includes('unavatar.io')
+  );
+}
 
 interface CreatorsPageProps {
   selectedCreator: CreatorProfile | null;
@@ -60,11 +80,24 @@ export function CreatorsPage({
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isSample, setIsSample] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [docsLoaded, setDocsLoaded] = useState(false);
+  // X pictures fetched server-side for creators whose stored picture
+  // is missing/placeholder, keyed by handle.
+  const [resolvedAvatars, setResolvedAvatars] = useState<
+    Record<string, string>
+  >({});
+  const [avatarsSettled, setAvatarsSettled] = useState(false);
+  const [loaderLeaving, setLoaderLeaving] = useState(false);
+  const [loaderGone, setLoaderGone] = useState(false);
 
   const [verifiedSubs, setVerifiedSubs] = useState<Submission[]>([]);
 
   const loadCreators = async (reset = true) => {
-    if (reset) setLoading(true);
+    if (reset) {
+      setLoading(true);
+      setLoadError(false);
+    }
     try {
       const res = await fetchPublicProfiles({
         pageSize: 200,
@@ -81,10 +114,7 @@ export function CreatorsPage({
         setHasMore(res.hasMore);
       }
     } catch {
-      if (reset) {
-        setCreators(SAMPLE_CREATORS);
-        setIsSample(true);
-      }
+      if (reset) setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -126,6 +156,7 @@ export function CreatorsPage({
     let mounted = true;
     getCreators().then((docs) => {
       if (!mounted) return;
+      setDocsLoaded(true);
       const map: Record<string, CreatorDoc> = {};
       for (const d of docs) map[d.xHandle.toLowerCase()] = d;
       setCreatorDocs(map);
@@ -169,6 +200,104 @@ export function CreatorsPage({
 
   const docFor = (c: CreatorProfile): CreatorDoc | undefined =>
     creatorDocs[(c.username || '').toLowerCase()];
+
+  /** The creator's current X picture, high-resolution. */
+  const avatarFor = (c: CreatorProfile): string => {
+    const handle = (c.username || '').trim().replace(/^@/, '').toLowerCase();
+    const docAvatar = docFor(c)?.profile.avatarUrl;
+    if (!isPlaceholderAvatar(docAvatar)) return fullSizeAvatar(docAvatar);
+    if (resolvedAvatars[handle]) return resolvedAvatars[handle];
+    if (!isPlaceholderAvatar(c.avatarUrl)) return fullSizeAvatar(c.avatarUrl);
+    return '';
+  };
+
+  // Fill in missing X pictures server-side by username (same Fx/Vx
+  // mirrors as the sync; CDN-cached). Runs for existing creators with
+  // a missing/placeholder picture and for newly approved creators
+  // whose sync has not stored one yet.
+  useEffect(() => {
+    if (loading || !docsLoaded || isSample) return;
+    const missing = creators.filter((c) => {
+      const handle = (c.username || '').trim().replace(/^@/, '').toLowerCase();
+      return (
+        handle &&
+        isPlaceholderAvatar(docFor(c)?.profile.avatarUrl) &&
+        isPlaceholderAvatar(c.avatarUrl) &&
+        !resolvedAvatars[handle]
+      );
+    });
+    if (missing.length === 0) {
+      setAvatarsSettled(true);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        missing.map(async (c) => {
+          const handle = (c.username || '')
+            .trim()
+            .replace(/^@/, '')
+            .toLowerCase();
+          try {
+            const res = await fetch(
+              `/api/x-avatar?handle=${encodeURIComponent(handle)}`
+            );
+            const data = await res.json().catch(() => null);
+            return [handle, data?.avatarUrl || ''] as const;
+          } catch {
+            return [handle, ''] as const;
+          }
+        })
+      );
+      if (cancelled) return;
+      setResolvedAvatars((prev) => {
+        const next = { ...prev };
+        for (const [handle, url] of entries) if (url) next[handle] = url;
+        return next;
+      });
+      setAvatarsSettled(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, docsLoaded, creators, creatorDocs, isSample]);
+
+  // Hold the Akatsuki loader until data is in and avatar images are
+  // preloaded (5s cap so one slow/broken image never blocks the page),
+  // then fade into the bubbles.
+  const dataReady =
+    !loading && docsLoaded && (isSample || avatarsSettled) && !loadError;
+  useEffect(() => {
+    if (!dataReady || loaderGone) return;
+    let cancelled = false;
+    const urls = creators.map((c) => avatarFor(c)).filter(Boolean);
+    const preload = Promise.all(
+      urls.map(
+        (url) =>
+          new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = url;
+          })
+      )
+    );
+    const timeout = new Promise<void>((resolve) =>
+      window.setTimeout(resolve, 5000)
+    );
+    Promise.race([preload, timeout]).then(() => {
+      if (cancelled) return;
+      setLoaderLeaving(true);
+      window.setTimeout(() => {
+        if (!cancelled) setLoaderGone(true);
+      }, 550);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataReady]);
 
   // 7-day growth uses only the last ~9 days of snapshots: followerGrowth
   // takes the OLDEST snapshot at least `days` old, so the full 32-day
@@ -421,7 +550,7 @@ export function CreatorsPage({
       creator: c,
       followers: followersOf(c),
       verified: docFor(c)?.profile.verified === true,
-      avatarUrl: docFor(c)?.profile.avatarUrl || c.avatarUrl || '',
+      avatarUrl: avatarFor(c),
       match: matches(c),
     }));
   const matchCount = bubbleItems.filter((i) => i.match).length;
@@ -614,8 +743,30 @@ export function CreatorsPage({
     </div>
   );
 
+  if (loadError) {
+    return (
+      <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="font-display text-xl font-bold text-white">
+          Could not load creators
+        </p>
+        <p className="text-sm text-zinc-400 max-w-xs">
+          Something went wrong fetching creator data. Check your
+          connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => void loadCreators(true)}
+          className="mt-1 rounded-full bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#1a1200] hover:opacity-90"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-stretch">
+      {!loaderGone && <FullPageLoader leaving={loaderLeaving} />}
       {/* Desktop filter sidebar */}
       <aside className="hidden lg:block w-[280px] shrink-0 border-r border-white/[0.08] px-6 py-8">
         <div className="sticky top-24">{filterPanel}</div>

@@ -298,17 +298,23 @@ export function CreatorBubbles({
                 : '0 12px 28px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.22)',
             }}
           >
-            {n.item.avatarUrl ? (
+            {/* Letter sits underneath; the X picture covers it. It is
+                only visible when there is truly no picture (or it
+                fails to load). */}
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 font-display text-xl font-bold text-[#1a1200]">
+              {(creator.displayName || '?')[0].toUpperCase()}
+            </span>
+            {n.item.avatarUrl && (
               <img
+                key={n.item.avatarUrl}
                 src={n.item.avatarUrl}
                 alt=""
                 draggable={false}
-                className="h-full w-full rounded-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+                className="absolute inset-0 h-full w-full rounded-full object-cover"
               />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 font-display text-xl font-bold text-[#1a1200]">
-                {(creator.displayName || '?')[0].toUpperCase()}
-              </span>
             )}
             {/* Glossy bubble-gum shine */}
             <span
