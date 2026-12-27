@@ -735,7 +735,13 @@ export async function adminReviewCreatorApplication(params: {
           telegram: application.telegram,
           youtubeUrl: application.youtubeUrl,
           portfolioUrl: application.portfolioUrl,
-          specialty: application.audienceSummary,
+          // Firestore rules cap profile specialty at 120 chars while the
+          // application audience summary can be longer; an over-long value
+          // fails rules validation and the whole approve batch is denied.
+          specialty:
+            application.audienceSummary.length > 120
+              ? `${application.audienceSummary.slice(0, 117).trimEnd()}...`
+              : application.audienceSummary,
           reviewedAudienceSize: application.estimatedFollowers,
           lastReviewedAt: serverTimestamp(),
           creatorScore: 0,
