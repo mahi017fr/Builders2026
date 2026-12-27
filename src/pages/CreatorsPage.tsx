@@ -70,6 +70,9 @@ export function CreatorsPage({
     null
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Bubble click opens this creator card (like the reference box);
+  // "View full profile" inside it goes to the detail page.
+  const [cardCreator, setCardCreator] = useState<CreatorProfile | null>(null);
   const { theme } = useTheme();
   // Profile-level X data from the creators collection, keyed by handle.
   const [creatorDocs, setCreatorDocs] = useState<Record<string, CreatorDoc>>({});
@@ -797,7 +800,7 @@ export function CreatorsPage({
           <CreatorBubbles
             items={bubbleItems}
             theme={theme}
-            onSelect={onSelectCreator}
+            onSelect={setCardCreator}
           />
           {!loading && matchCount === 0 && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
@@ -824,6 +827,110 @@ export function CreatorsPage({
           )}
         </div>
       </section>
+
+      {/* Creator card — opens when a bubble is clicked */}
+      {cardCreator && (() => {
+        const doc = docFor(cardCreator);
+        const prof = doc?.profile;
+        const stats: [string, string][] = [
+          ['Followers', prof?.followers != null ? prof.followers.toLocaleString() : '—'],
+          ['Following', prof?.following != null ? prof.following.toLocaleString() : '—'],
+          ['Total Posts', prof?.postsCount != null ? prof.postsCount.toLocaleString() : '—'],
+          ['Account', prof?.joinedAt ? formatAccountAge(prof.joinedAt) || '—' : '—'],
+        ];
+        const details: [string, string][] = [
+          ['Specialty', cardCreator.specialty || '—'],
+          ['Country', cardCreator.showCountry ? cardCreator.country || '—' : '—'],
+          ['Location', prof?.location || '—'],
+          ['Creator Score', cardCreator.creatorScore != null ? String(cardCreator.creatorScore) : '—'],
+        ];
+        return (
+          <div
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+            onClick={() => setCardCreator(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${cardCreator.displayName} profile card`}
+          >
+            <div
+              className="w-full max-w-sm overflow-hidden rounded-[28px] border border-white/15 bg-[#0D0D11] shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Banner in the site's gold theme */}
+              <div className="relative h-28 bg-[radial-gradient(circle_at_85%_0%,rgba(245,184,46,0.85),rgba(120,72,0,0.55)_45%,#0D0D11_100%)]">
+                <button
+                  type="button"
+                  onClick={() => setCardCreator(null)}
+                  aria-label="Close"
+                  className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="px-6 pb-6">
+                <div className="-mt-10 mb-3 flex items-end justify-between">
+                  {avatarFor(cardCreator) ? (
+                    <img
+                      src={avatarFor(cardCreator)}
+                      alt={cardCreator.displayName}
+                      className="h-20 w-20 rounded-2xl border-4 border-[#0D0D11] object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-[#0D0D11] bg-gradient-to-br from-amber-300 to-amber-600 font-display text-3xl font-bold text-[#1a1200]">
+                      {(cardCreator.displayName || '?')[0].toUpperCase()}
+                    </span>
+                  )}
+                  <a
+                    href={cardCreator.xUrl || `https://x.com/${cardCreator.username}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-1.5 text-sm font-bold text-[#1a1200] hover:opacity-90"
+                  >
+                    Follow on X
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+                <p className="flex items-center gap-1.5 font-display text-xl font-bold text-white">
+                  {cardCreator.displayName}
+                  {prof?.verified && <CheckCircle2 className="h-5 w-5 text-amber-400" />}
+                </p>
+                <p className="text-sm text-zinc-400">@{cardCreator.username}</p>
+                {(prof?.bio || cardCreator.bio) && (
+                  <p className="mt-3 text-sm leading-relaxed text-zinc-300">
+                    {prof?.bio || cardCreator.bio}
+                  </p>
+                )}
+                <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
+                  {stats.map(([label, value]) => (
+                    <div key={label}>
+                      <p className="font-display text-base font-bold text-white">{value}</p>
+                      <p className="text-xs text-zinc-500">{label}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 space-y-1.5 border-t border-white/10 pt-4">
+                  {details.map(([label, value]) => (
+                    <p key={label} className="flex justify-between text-sm">
+                      <span className="text-zinc-500">{label}</span>
+                      <span className="font-medium text-zinc-200">{value}</span>
+                    </p>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCardCreator(null);
+                    onSelectCreator(cardCreator);
+                  }}
+                  className="mt-5 w-full rounded-full bg-amber-400 py-2.5 text-sm font-bold text-[#1a1200] hover:opacity-90"
+                >
+                  View full profile
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Mobile filter drawer */}
       {filtersOpen && (
