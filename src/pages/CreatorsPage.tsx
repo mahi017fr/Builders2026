@@ -842,7 +842,12 @@ export function CreatorsPage({
           ['Specialty', cardCreator.specialty || '—'],
           ['Country', cardCreator.showCountry ? cardCreator.country || '—' : '—'],
           ['Location', prof?.location || '—'],
-          ['Creator Score', cardCreator.creatorScore != null ? String(cardCreator.creatorScore) : '—'],
+          ['Creator Score', cardCreator.creatorScore != null ? `${cardCreator.creatorScore}/100` : '—'],
+          ['Reviewed Audience', cardCreator.reviewedAudienceSize != null ? cardCreator.reviewedAudienceSize.toLocaleString() : '—'],
+          ['Website', prof?.website || '—'],
+          ['Joined X', prof?.joinedAt ? new Date(prof.joinedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : '—'],
+          ['Verified on X', prof?.verified == null ? '—' : prof.verified ? 'Yes' : 'No'],
+          ['Last Updated', doc?.lastGoodAt ? formatRelativeTime(doc.lastGoodAt) || '—' : '—'],
         ];
         return (
           <div
@@ -853,11 +858,11 @@ export function CreatorsPage({
             aria-label={`${cardCreator.displayName} profile card`}
           >
             <div
-              className="w-full max-w-sm overflow-hidden rounded-[28px] border border-white/15 bg-[#0D0D11] shadow-2xl"
+              className="max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[28px] border border-white/15 bg-[#0D0D11] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Banner in the site's gold theme */}
-              <div className="relative h-28 bg-[radial-gradient(circle_at_85%_0%,rgba(245,184,46,0.85),rgba(120,72,0,0.55)_45%,#0D0D11_100%)]">
+              <div className="relative h-24 bg-[radial-gradient(circle_at_85%_0%,rgba(245,184,46,0.85),rgba(120,72,0,0.55)_45%,rgba(13,13,17,0)_100%)]">
                 <button
                   type="button"
                   onClick={() => setCardCreator(null)}
@@ -868,15 +873,15 @@ export function CreatorsPage({
                 </button>
               </div>
               <div className="px-6 pb-6">
-                <div className="-mt-10 mb-3 flex items-end justify-between">
+                <div className="mb-3 mt-4 flex items-end justify-between">
                   {avatarFor(cardCreator) ? (
                     <img
                       src={avatarFor(cardCreator)}
                       alt={cardCreator.displayName}
-                      className="h-20 w-20 rounded-2xl border-4 border-[#0D0D11] object-cover"
+                      className="h-20 w-20 rounded-full object-cover ring-2 ring-amber-400/70 shadow-lg"
                     />
                   ) : (
-                    <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-[#0D0D11] bg-gradient-to-br from-amber-300 to-amber-600 font-display text-3xl font-bold text-[#1a1200]">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 font-display text-3xl font-bold text-[#1a1200] ring-2 ring-amber-400/70 shadow-lg">
                       {(cardCreator.displayName || '?')[0].toUpperCase()}
                     </span>
                   )}
@@ -916,16 +921,6 @@ export function CreatorsPage({
                     </p>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCardCreator(null);
-                    onSelectCreator(cardCreator);
-                  }}
-                  className="mt-5 w-full rounded-full bg-amber-400 py-2.5 text-sm font-bold text-[#1a1200] hover:opacity-90"
-                >
-                  View full profile
-                </button>
               </div>
             </div>
           </div>
