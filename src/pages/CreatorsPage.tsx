@@ -49,26 +49,26 @@ function CreatorChip({
       type="button"
       tabIndex={tabIndex}
       onClick={() => onSelect(creator)}
-      className="shrink-0 mr-4 flex items-center gap-3.5 rounded-2xl bg-[#111115] border border-white/[0.08] px-4 py-3.5 text-left hover:border-amber-400/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="shrink-0 mr-3 sm:mr-4 flex items-center gap-3 sm:gap-3.5 rounded-2xl bg-[#111115] border border-white/[0.08] px-3.5 py-3 sm:px-4 sm:py-3.5 text-left hover:border-amber-400/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
       aria-label={`${creator.displayName} (@${creator.username}) — view profile`}
     >
       <ResilientImage
         src={doc?.profile.avatarUrl || creator.avatarUrl}
         alt={creator.displayName}
-        className="w-14 h-14 rounded-xl object-cover shrink-0"
+        className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0"
         fallbackTitle={creator.displayName[0]}
       />
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5 font-display text-[15px] font-bold text-white whitespace-nowrap">
+        <span className="flex items-center gap-1.5 font-display text-sm sm:text-[15px] font-bold text-white whitespace-nowrap">
           @{creator.username}
           {doc?.profile.verified === true && (
             <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" aria-label="Verified on X" />
           )}
         </span>
-        <span className="block text-[13px] text-zinc-400 whitespace-nowrap tabular-nums mt-0.5">
+        <span className="block text-xs sm:text-[13px] text-zinc-400 whitespace-nowrap tabular-nums mt-0.5">
           {followers != null ? followers.toLocaleString() : '—'} followers
         </span>
-        <span className="block text-[13px] text-zinc-500 whitespace-nowrap tabular-nums">
+        <span className="block text-xs sm:text-[13px] text-zinc-500 whitespace-nowrap tabular-nums">
           {following != null ? following.toLocaleString() : '—'} following
         </span>
       </span>
@@ -492,12 +492,12 @@ export function CreatorsPage({
   const marqueeBottom = byFollowers.filter((_, i) => i % 2 === 1);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
-      <div className="text-center space-y-4">
-        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 sm:space-y-10">
+      <div className="text-center space-y-3 sm:space-y-4">
+        <h1 className="font-display text-[34px] leading-[1.12] sm:text-5xl lg:text-6xl font-bold text-white tracking-tight">
           Verified creators, ready to launch
         </h1>
-        <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+        <p className="text-[15px] sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed px-1 sm:px-0">
           Hand-reviewed by AkatsukiLabs and measured with real X
           engagement data — pick your creators and start your campaign
           without the screening work.
@@ -509,36 +509,36 @@ export function CreatorsPage({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-4 max-w-3xl mx-auto text-center">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-3xl mx-auto text-center">
         <div>
-          <p className="font-display text-3xl sm:text-5xl font-extrabold text-white tabular-nums">
+          <p className="font-display text-[26px] sm:text-5xl font-extrabold text-white tabular-nums">
             {loading ? '—' : `${creators.length}${hasMore ? '+' : ''}`}
           </p>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-zinc-500 mt-2">
+          <p className="text-[10px] leading-snug sm:text-xs font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-500 mt-1.5 sm:mt-2">
             VETTED CREATORS
           </p>
         </div>
         <div>
-          <p className="font-display text-3xl sm:text-5xl font-extrabold text-white tabular-nums">
+          <p className="font-display text-[26px] sm:text-5xl font-extrabold text-white tabular-nums">
             {loading ? '—' : verifiedOnX}
           </p>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-zinc-500 mt-2">
+          <p className="text-[10px] leading-snug sm:text-xs font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-500 mt-1.5 sm:mt-2">
             VERIFIED ON X
           </p>
         </div>
         <div>
-          <p className="font-display text-3xl sm:text-5xl font-extrabold text-white tabular-nums">
+          <p className="font-display text-[26px] sm:text-5xl font-extrabold text-white tabular-nums">
             {loading || combinedFollowers === 0
               ? '—'
               : formatNumberCompact(combinedFollowers)}
           </p>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-zinc-500 mt-2">
+          <p className="text-[10px] leading-snug sm:text-xs font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-500 mt-1.5 sm:mt-2">
             COMBINED FOLLOWERS
           </p>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 max-w-2xl mx-auto">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 max-w-2xl mx-auto">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
@@ -564,7 +564,7 @@ export function CreatorsPage({
       </div>
 
       {!loading && !search.trim() && creators.length > 0 && (
-        <div className="relative left-1/2 w-screen -translate-x-1/2 space-y-4">
+        <div className="relative left-1/2 w-screen -translate-x-1/2 space-y-3 sm:space-y-4">
           <CreatorChipRow
             creators={marqueeTop}
             creatorDocs={creatorDocs}
@@ -591,13 +591,13 @@ export function CreatorsPage({
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {filtered.map((creator) => (
               <button
                 key={creator.uid}
                 type="button"
                 onClick={() => onSelectCreator(creator)}
-                className="text-left rounded-xl bg-[#111115] border border-white/[0.08] p-5 flex flex-col justify-between space-y-5 hover:border-white/20 transition-colors"
+                className="text-left rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between space-y-4 sm:space-y-5 hover:border-white/20 transition-colors"
               >
                 <div className="space-y-3">
                   <div className="flex items-center gap-3.5">
