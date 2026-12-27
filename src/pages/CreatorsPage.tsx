@@ -521,7 +521,9 @@ export function CreatorsPage({
     ...new Set(
       creators
         .map((c) => (c.specialty || '').trim())
-        .filter(Boolean)
+        // Only short specialty labels become category chips — a
+        // bio-length specialty text is not a category.
+        .filter((v) => v && v.length <= 40)
     ),
   ].sort();
 
@@ -840,7 +842,12 @@ export function CreatorsPage({
           ['Account', prof?.joinedAt ? formatAccountAge(prof.joinedAt) || '—' : '—'],
         ];
         const details: [string, string][] = [
-          ['Specialty', cardCreator.specialty || '—'],
+          [
+            'Specialty',
+            cardCreator.specialty && cardCreator.specialty.length <= 40
+              ? cardCreator.specialty
+              : '—',
+          ],
           ['Country', cardCreator.showCountry ? cardCreator.country || '—' : '—'],
         ];
         return (
