@@ -621,8 +621,9 @@ export function CreatorsPage({
         <div className="relative mt-4 h-6">
           <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/10" />
           <div
-            className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-amber-400"
+            className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full"
             style={{
+              backgroundColor: theme === 'dark' ? '#ffffff' : '#f5b82e',
               left: `${(range[0] / maxFollowers) * 100}%`,
               right: `${100 - (range[1] / maxFollowers) * 100}%`,
             }}
@@ -898,11 +899,6 @@ export function CreatorsPage({
                   {prof?.verified && <CheckCircle2 className="h-5 w-5 fill-sky-500 text-white" />}
                 </p>
                 <p className="text-sm text-zinc-400">@{cardCreator.username}</p>
-                {(prof?.bio || cardCreator.bio) && (
-                  <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-                    {prof?.bio || cardCreator.bio}
-                  </p>
-                )}
                 <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
                   {stats.map(([label, value]) => (
                     <div key={label}>

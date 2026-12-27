@@ -1385,7 +1385,7 @@ html.light .cd-dock-shadow {
   width: 20px;
   height: 20px;
   border-radius: 9999px;
-  background: #f5b82e;
+  background: #ffffff;
   border: 3px solid #0d0d11;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
   cursor: pointer;
@@ -1395,14 +1395,16 @@ html.light .cd-dock-shadow {
   width: 14px;
   height: 14px;
   border-radius: 9999px;
-  background: #f5b82e;
+  background: #ffffff;
   border: 3px solid #0d0d11;
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
 html.light .bubble-range::-webkit-slider-thumb {
+  background: #f5b82e;
   border-color: #ffffff;
 }
 html.light .bubble-range::-moz-range-thumb {
+  background: #f5b82e;
   border-color: #ffffff;
 }
