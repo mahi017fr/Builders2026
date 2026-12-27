@@ -737,6 +737,18 @@ html.light .border-white\/20 {
 html.light .border-white\/25 {
   border-color: rgba(0, 0, 0, 0.35);
 }
+html.light .border-white\/15 {
+  border-color: rgba(0, 0, 0, 0.16);
+}
+html.light .bg-white\/10 {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+html.light .bg-white\/15 {
+  background-color: rgba(0, 0, 0, 0.14);
+}
+html.light .bg-white\/20 {
+  background-color: rgba(0, 0, 0, 0.2);
+}
 html.light .border-\[\#0D0D11\] {
   border-color: #e4e4e7;
 }
@@ -1355,3 +1367,42 @@ html.light .cd-dock-shadow {
   .ak-admin-main{padding:16px 12px 36px;}
 }
 @media (max-width:520px){ .ak-admin-kpis{grid-template-columns:1fr 1fr;} .ak-admin-kpi{padding:14px;min-height:112px;} .ak-admin-kpi strong{font-size:24px;} .ak-admin-toolbar select{flex:1;} }
+
+/* Creators page dual-handle follower slider: two range inputs stacked,
+   only the thumbs take pointer events. */
+.bubble-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  height: 24px;
+  margin: 0;
+}
+.bubble-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #f5b82e;
+  border: 3px solid #0d0d11;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.bubble-range::-moz-range-thumb {
+  pointer-events: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #f5b82e;
+  border: 3px solid #0d0d11;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+html.light .bubble-range::-webkit-slider-thumb {
+  border-color: #ffffff;
+}
+html.light .bubble-range::-moz-range-thumb {
+  border-color: #ffffff;
+}

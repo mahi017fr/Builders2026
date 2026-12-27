@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ExternalLink, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { QueryDocumentSnapshot, DocumentData } from 'firebase/firestore';
 import { CreatorProfile, Submission } from '../types/builders';
 import {
@@ -18,105 +26,12 @@ import {
   type CreatorSnapshot,
   type FollowerGrowth,
 } from '../lib/creatorData';
+import { inputBaseClass, ResilientImage } from '../components/ui/Primitives';
 import {
-  Button,
-  EmptyState,
-  inputBaseClass,
-  LoadingRows,
-  ResilientImage,
-} from '../components/ui/Primitives';
-
-/**
- * One creator chip in the scrolling rows: square avatar, @handle, and
- * the real follower / following counts from the tracked X data
- * ("—" when a count is not known yet — never an invented number).
- */
-function CreatorChip({
-  creator,
-  doc,
-  onSelect,
-  tabIndex,
-}: {
-  creator: CreatorProfile;
-  doc?: CreatorDoc;
-  onSelect: (c: CreatorProfile) => void;
-  tabIndex?: number;
-}) {
-  const followers = doc?.profile.followers ?? null;
-  const following = doc?.profile.following ?? null;
-  return (
-    <button
-      type="button"
-      tabIndex={tabIndex}
-      onClick={() => onSelect(creator)}
-      className="shrink-0 mr-3 sm:mr-4 flex items-center gap-3 sm:gap-3.5 rounded-2xl bg-[#111115] border border-white/[0.08] px-3.5 py-3 sm:px-4 sm:py-3.5 text-left hover:border-amber-400/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-      aria-label={`${creator.displayName} (@${creator.username}) — view profile`}
-    >
-      <ResilientImage
-        src={doc?.profile.avatarUrl || creator.avatarUrl}
-        alt={creator.displayName}
-        className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl object-cover shrink-0"
-        fallbackTitle={creator.displayName[0]}
-      />
-      <span className="min-w-0">
-        <span className="flex items-center gap-1.5 font-display text-sm sm:text-[15px] font-bold text-white whitespace-nowrap">
-          @{creator.username}
-          {doc?.profile.verified === true && (
-            <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" aria-label="Verified on X" />
-          )}
-        </span>
-        <span className="block text-xs sm:text-[13px] text-zinc-400 whitespace-nowrap tabular-nums mt-0.5">
-          {followers != null ? followers.toLocaleString() : '—'} followers
-        </span>
-        <span className="block text-xs sm:text-[13px] text-zinc-500 whitespace-nowrap tabular-nums">
-          {following != null ? following.toLocaleString() : '—'} following
-        </span>
-      </span>
-    </button>
-  );
-}
-
-/**
- * One scrolling row of creator chips. The track holds two identical
- * halves and translates by exactly -50% (the .marquee-track classes in
- * index.css), so the loop is seamless; the top row travels one way,
- * the bottom row the other. Pauses on hover.
- */
-function CreatorChipRow({
-  creators,
-  creatorDocs,
-  reverse,
-  onSelect,
-}: {
-  creators: CreatorProfile[];
-  creatorDocs: Record<string, CreatorDoc>;
-  reverse: boolean;
-  onSelect: (c: CreatorProfile) => void;
-}) {
-  if (creators.length === 0) return null;
-  const reps = Math.max(1, Math.ceil(8 / creators.length));
-  const half: CreatorProfile[] = [];
-  for (let i = 0; i < reps; i++) half.push(...creators);
-  const track = [...half, ...half];
-  return (
-    <div className="marquee-row overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_6%,black_94%,transparent)]">
-      <div
-        className={`flex w-max py-1 ${reverse ? 'marquee-track-reverse' : 'marquee-track'}`}
-        style={{ animationDuration: `${Math.max(24, half.length * 5)}s` }}
-      >
-        {track.map((creator, i) => (
-          <CreatorChip
-            key={`${creator.uid}-${i}`}
-            creator={creator}
-            doc={creatorDocs[(creator.username || '').toLowerCase()]}
-            onSelect={onSelect}
-            tabIndex={i >= half.length ? -1 : undefined}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
+  CreatorBubbles,
+  type BubbleCreator,
+} from '../components/creators/CreatorBubbles';
+import { useTheme } from '../context/ThemeContext';
 
 interface CreatorsPageProps {
   selectedCreator: CreatorProfile | null;
@@ -129,7 +44,13 @@ export function CreatorsPage({
 }: CreatorsPageProps) {
   const [creators, setCreators] = useState<CreatorProfile[]>([]);
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<'followers' | 'posts'>('followers');
+  const [categories, setCategories] = useState<string[]>([]);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [followerRange, setFollowerRange] = useState<[number, number] | null>(
+    null
+  );
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { theme } = useTheme();
   // Profile-level X data from the creators collection, keyed by handle.
   const [creatorDocs, setCreatorDocs] = useState<Record<string, CreatorDoc>>({});
   // Selected creator's doc + snapshots (detail view only).
@@ -146,7 +67,7 @@ export function CreatorsPage({
     if (reset) setLoading(true);
     try {
       const res = await fetchPublicProfiles({
-        pageSize: 18,
+        pageSize: 200,
         cursor: reset ? null : lastDoc,
       });
       if (reset && res.items.length === 0) {
@@ -171,7 +92,7 @@ export function CreatorsPage({
 
   useEffect(() => {
     void loadCreators(true);
-  }, [sortBy]);
+  }, []);
 
   // Deep link: on a fresh load of /creators/{username} the app shell
   // cannot resolve a real (non-sample) creator synchronously, so the
@@ -456,215 +377,337 @@ export function CreatorsPage({
     );
   }
 
-  const filtered = creators
-    .filter((c) => {
-      const q = search.trim().toLowerCase();
-      return (
-        !q ||
-        c.displayName.toLowerCase().includes(q) ||
-        c.username.toLowerCase().includes(q) ||
-        (c.specialty || '').toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => {
-      const da = docFor(a);
-      const db = docFor(b);
-      if (sortBy === 'posts') {
-        return (db?.profile.postsCount ?? -1) - (da?.profile.postsCount ?? -1);
-      }
-      return (db?.profile.followers ?? -1) - (da?.profile.followers ?? -1);
-    });
-
-  // Real headline numbers from the loaded creators + tracked X data.
-  const verifiedOnX = creators.filter(
-    (c) => docFor(c)?.profile.verified === true
-  ).length;
-  const combinedFollowers = creators.reduce(
-    (sum, c) => sum + (docFor(c)?.profile.followers ?? 0),
-    0
+  // ---- Filters ----
+  const followersOf = (c: CreatorProfile) =>
+    docFor(c)?.profile.followers ?? null;
+  const maxFollowers = Math.max(
+    1000,
+    ...creators.map((c) => followersOf(c) ?? 0)
   );
-  const byFollowers = [...creators].sort(
-    (a, b) =>
-      (docFor(b)?.profile.followers ?? -1) -
-      (docFor(a)?.profile.followers ?? -1)
-  );
-  const marqueeTop = byFollowers.filter((_, i) => i % 2 === 0);
-  const marqueeBottom = byFollowers.filter((_, i) => i % 2 === 1);
+  const range: [number, number] = followerRange ?? [0, maxFollowers];
+  const allCategories = [
+    ...new Set(
+      creators
+        .map((c) => (c.specialty || '').trim())
+        .filter(Boolean)
+    ),
+  ].sort();
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 sm:space-y-10">
-      <div className="text-center space-y-3 sm:space-y-4">
-        <h1 className="font-display text-[34px] leading-[1.12] sm:text-5xl lg:text-6xl font-bold text-white tracking-tight">
-          Verified creators, ready to launch
+  const matches = (c: CreatorProfile) => {
+    const q = search.trim().toLowerCase();
+    if (
+      q &&
+      !c.displayName.toLowerCase().includes(q) &&
+      !c.username.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    const f = followersOf(c);
+    if (f != null && (f < range[0] || f > range[1])) return false;
+    if (f == null && range[0] > 0) return false;
+    if (
+      categories.length > 0 &&
+      !categories.includes((c.specialty || '').trim())
+    ) {
+      return false;
+    }
+    if (verifiedOnly && docFor(c)?.profile.verified !== true) return false;
+    return true;
+  };
+
+  const bubbleItems: BubbleCreator[] = [...creators]
+    .sort((a, b) => (followersOf(b) ?? -1) - (followersOf(a) ?? -1))
+    .map((c) => ({
+      creator: c,
+      followers: followersOf(c),
+      verified: docFor(c)?.profile.verified === true,
+      avatarUrl: docFor(c)?.profile.avatarUrl || c.avatarUrl || '',
+      match: matches(c),
+    }));
+  const matchCount = bubbleItems.filter((i) => i.match).length;
+  const activeFilterCount =
+    categories.length +
+    (verifiedOnly ? 1 : 0) +
+    (followerRange ? 1 : 0) +
+    (search.trim() ? 1 : 0);
+
+  const resetFilters = () => {
+    setSearch('');
+    setCategories([]);
+    setVerifiedOnly(false);
+    setFollowerRange(null);
+  };
+
+  const setRange = (next: [number, number]) => {
+    const lo = Math.max(0, Math.min(next[0], next[1]));
+    const hi = Math.min(maxFollowers, Math.max(next[0], next[1]));
+    setFollowerRange(lo === 0 && hi === maxFollowers ? null : [lo, hi]);
+  };
+
+  const filterPanel = (
+    <div className="space-y-7">
+      <div>
+        <h1 className="font-display text-2xl font-bold text-white tracking-tight">
+          Verified Creators
         </h1>
-        <p className="text-[15px] sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed px-1 sm:px-0">
-          Hand-reviewed by AkatsukiLabs and measured with real X
-          engagement data — pick your creators and start your campaign
-          without the screening work.
+        <p className="text-sm text-zinc-400 mt-1.5 leading-relaxed">
+          Every bubble is an approved creator, sized by followers. Click
+          one to open their profile.
         </p>
         {isSample && (
-          <p className="text-xs text-amber-400">
-            Sample creator profiles displayed until live profiles are approved in Firestore.
+          <p className="text-xs text-amber-400 mt-2">
+            Sample creator profiles displayed until live profiles are
+            approved in Firestore.
           </p>
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-3xl mx-auto text-center">
-        <div>
-          <p className="font-display text-[26px] sm:text-5xl font-extrabold text-white tabular-nums">
-            {loading ? '—' : `${creators.length}${hasMore ? '+' : ''}`}
-          </p>
-          <p className="text-[10px] leading-snug sm:text-xs font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-500 mt-1.5 sm:mt-2">
-            VETTED CREATORS
-          </p>
-        </div>
-        <div>
-          <p className="font-display text-[26px] sm:text-5xl font-extrabold text-white tabular-nums">
-            {loading ? '—' : verifiedOnX}
-          </p>
-          <p className="text-[10px] leading-snug sm:text-xs font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-500 mt-1.5 sm:mt-2">
-            VERIFIED ON X
-          </p>
-        </div>
-        <div>
-          <p className="font-display text-[26px] sm:text-5xl font-extrabold text-white tabular-nums">
-            {loading || combinedFollowers === 0
-              ? '—'
-              : formatNumberCompact(combinedFollowers)}
-          </p>
-          <p className="text-[10px] leading-snug sm:text-xs font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-zinc-500 mt-1.5 sm:mt-2">
-            COMBINED FOLLOWERS
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 max-w-2xl mx-auto">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
+      <div>
+        <label
+          htmlFor="creator-search"
+          className="text-xs font-semibold tracking-wide text-zinc-300"
+        >
+          Search
+        </label>
+        <div className="relative mt-2">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
+            id="creator-search"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, @handle, or specialty..."
-            aria-label="Search creators"
-            className={`${inputBaseClass} pl-11 rounded-full! w-full`}
+            placeholder="Name or @username"
+            className={`${inputBaseClass} pl-10 rounded-full!`}
           />
         </div>
-        <select
-          value={sortBy}
-          onChange={(e) =>
-            setSortBy(e.target.value as 'followers' | 'posts')
-          }
-          aria-label="Sort creators"
-          className={`${inputBaseClass} rounded-full! sm:w-48`}
-        >
-          <option value="followers">Sort by Followers</option>
-          <option value="posts">Sort by Total Posts</option>
-        </select>
       </div>
 
-      {!loading && !search.trim() && creators.length > 0 && (
-        <div className="relative left-1/2 w-screen -translate-x-1/2 space-y-3 sm:space-y-4">
-          <CreatorChipRow
-            creators={marqueeTop}
-            creatorDocs={creatorDocs}
-            reverse={false}
-            onSelect={onSelectCreator}
+      <div>
+        <p className="text-xs font-semibold tracking-wide text-zinc-300">
+          Follower range
+        </p>
+        <div className="relative mt-4 h-6">
+          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/10" />
+          <div
+            className="absolute top-1/2 h-1 -translate-y-1/2 rounded-full bg-amber-400"
+            style={{
+              left: `${(range[0] / maxFollowers) * 100}%`,
+              right: `${100 - (range[1] / maxFollowers) * 100}%`,
+            }}
           />
-          <CreatorChipRow
-            creators={marqueeBottom.length > 0 ? marqueeBottom : marqueeTop}
-            creatorDocs={creatorDocs}
-            reverse
-            onSelect={onSelectCreator}
+          <input
+            type="range"
+            min={0}
+            max={maxFollowers}
+            step={100}
+            value={range[0]}
+            onChange={(e) => setRange([Number(e.target.value), range[1]])}
+            aria-label="Minimum followers"
+            className="bubble-range absolute inset-0 w-full"
           />
+          <input
+            type="range"
+            min={0}
+            max={maxFollowers}
+            step={100}
+            value={range[1]}
+            onChange={(e) => setRange([range[0], Number(e.target.value)])}
+            aria-label="Maximum followers"
+            className="bubble-range absolute inset-0 w-full"
+          />
+        </div>
+        <div className="mt-2 flex items-center gap-2">
+          <input
+            type="number"
+            min={0}
+            max={maxFollowers}
+            value={range[0]}
+            onChange={(e) => setRange([Number(e.target.value) || 0, range[1]])}
+            aria-label="Minimum followers value"
+            className={`${inputBaseClass} rounded-full! text-center tabular-nums`}
+          />
+          <span className="text-zinc-500 text-sm">–</span>
+          <input
+            type="number"
+            min={0}
+            max={maxFollowers}
+            value={range[1]}
+            onChange={(e) =>
+              setRange([range[0], Number(e.target.value) || 0])
+            }
+            aria-label="Maximum followers value"
+            className={`${inputBaseClass} rounded-full! text-center tabular-nums`}
+          />
+        </div>
+      </div>
+
+      {allCategories.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold tracking-wide text-zinc-300">
+            Category
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {allCategories.map((cat) => {
+              const active = categories.includes(cat);
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setCategories((prev) =>
+                      active
+                        ? prev.filter((x) => x !== cat)
+                        : [...prev, cat]
+                    )
+                  }
+                  className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-amber-400 bg-amber-400 text-[#1a1200]'
+                      : 'border-white/15 text-zinc-300 hover:border-amber-400/60 hover:text-white'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {loading ? (
-        <LoadingRows count={4} />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="No creators found"
-          description="Try a different search query or reset filters."
-          actionLabel="Clear Search"
-          onAction={() => setSearch('')}
-        />
-      ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {filtered.map((creator) => (
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm text-zinc-300">Verified on X</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={verifiedOnly}
+          aria-label="Verified on X only"
+          onClick={() => setVerifiedOnly((v) => !v)}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${
+            verifiedOnly ? 'bg-amber-400' : 'bg-white/15'
+          }`}
+        >
+          <span
+            className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+              verifiedOnly ? 'left-6' : 'left-1'
+            }`}
+          />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
+        <p className="text-sm text-zinc-400 tabular-nums" aria-live="polite">
+          {loading
+            ? 'Loading creators…'
+            : `${matchCount} of ${creators.length} creators`}
+        </p>
+        <button
+          type="button"
+          onClick={resetFilters}
+          disabled={activeFilterCount === 0}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-400 hover:text-amber-300 disabled:opacity-40 disabled:hover:text-amber-400 transition-colors"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Reset filters
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex items-stretch">
+      {/* Desktop filter sidebar */}
+      <aside className="hidden lg:block w-[280px] shrink-0 border-r border-white/[0.08] px-6 py-8">
+        <div className="sticky top-24">{filterPanel}</div>
+      </aside>
+
+      {/* Bubble canvas */}
+      <section className="relative flex-1 min-w-0">
+        <div className="lg:hidden flex items-center justify-between gap-3 px-4 pt-4">
+          <h1 className="font-display text-xl font-bold text-white">
+            Verified Creators
+          </h1>
+          <button
+            type="button"
+            onClick={() => setFiltersOpen(true)}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-white"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            Filters
+            {activeFilterCount > 0 && (
+              <span className="rounded-full bg-amber-400 px-1.5 text-xs font-bold text-[#1a1200]">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="relative h-[calc(100dvh-150px)] lg:h-[calc(100dvh-76px)] min-h-[480px]">
+          <CreatorBubbles
+            items={bubbleItems}
+            theme={theme}
+            onSelect={onSelectCreator}
+          />
+          {!loading && matchCount === 0 && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <p className="font-display text-xl font-bold text-white">
+                No creators match
+              </p>
+              <p className="text-sm text-zinc-400 max-w-xs">
+                Try a different search, or widen the follower range.
+              </p>
               <button
-                key={creator.uid}
                 type="button"
-                onClick={() => onSelectCreator(creator)}
-                className="text-left rounded-xl bg-[#111115] border border-white/[0.08] p-4 sm:p-5 flex flex-col justify-between space-y-4 sm:space-y-5 hover:border-white/20 transition-colors"
+                onClick={resetFilters}
+                className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-5 py-2.5 text-sm font-bold text-[#1a1200] hover:opacity-90"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-full p-0.5 bg-gradient-to-br from-amber-300 to-amber-500 shrink-0">
-                      <ResilientImage
-                        src={creator.avatarUrl}
-                        alt={creator.displayName}
-                        className="w-full h-full rounded-full object-cover border border-[#0D0D11]"
-                        fallbackTitle={creator.displayName[0]}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <h2 className="font-display text-base font-semibold text-white truncate">
-                          {creator.displayName}
-                        </h2>
-                        <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
-                      </div>
-                      <p className="text-xs text-zinc-400 truncate">
-                        @{creator.username}
-                        {creator.specialty ? ` · ${creator.specialty}` : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-sm text-zinc-400 line-clamp-2 leading-relaxed">
-                    {creator.bio}
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.06] grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <p className="text-zinc-500">Followers</p>
-                    <p className="font-mono font-semibold text-amber-400 mt-0.5 tabular-nums">
-                      {docFor(creator)?.profile.followers != null
-                        ? formatNumberCompact(docFor(creator)!.profile.followers as number)
-                        : '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-zinc-500">Following</p>
-                    <p className="font-mono font-semibold text-zinc-200 mt-0.5 tabular-nums">
-                      {docFor(creator)?.profile.following != null
-                        ? formatNumberCompact(docFor(creator)!.profile.following as number)
-                        : '—'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-zinc-500">Posts</p>
-                    <p className="font-mono font-semibold text-zinc-200 mt-0.5 tabular-nums">
-                      {docFor(creator)?.profile.postsCount != null
-                        ? formatNumberCompact(docFor(creator)!.profile.postsCount as number)
-                        : '—'}
-                    </p>
-                  </div>
-                </div>
+                <RotateCcw className="w-4 h-4" />
+                Reset filters
               </button>
-            ))}
-          </div>
-
-          {hasMore && (
-            <div className="flex justify-center pt-4">
-              <Button variant="secondary" onClick={() => void loadCreators(false)}>
-                Load More Creators
-              </Button>
             </div>
           )}
-        </>
+          {loading && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <p className="text-sm text-zinc-400">Loading creators…</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Mobile filter drawer */}
+      {filtersOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex items-end bg-black/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Creator filters"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setFiltersOpen(false);
+          }}
+        >
+          <div className="w-full max-h-[86dvh] overflow-y-auto rounded-t-[26px] border-t border-white/10 bg-[#0D0D11] px-5 pt-3 pb-7">
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-4 h-[5px] w-[42px] rounded-full bg-white/20"
+            />
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              aria-label="Close filters"
+              className="float-right rounded-full border border-white/15 p-2 text-zinc-300"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            {filterPanel}
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="mt-6 w-full rounded-full bg-amber-400 py-3 text-sm font-bold text-[#1a1200]"
+            >
+              Show {matchCount} creators
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
