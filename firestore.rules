@@ -591,7 +591,8 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'xUsername', 'updatedAt'])
           )
         );
-      allow delete: if false;
+      // Admin creator deletion removes the account doc too; never self.
+      allow delete: if isValidId(uid) && hasPermission('creators.manage') && uid != request.auth.uid;
     }
 
     // Public Creator Profiles
@@ -934,14 +935,16 @@ service cloud.firestore {
     match /creators/{uid} {
       allow get: if isValidId(uid);
       allow list: if true;
-      allow create, update, delete: if false;
+      allow create, update: if false;
+      allow delete: if isValidId(uid) && hasPermission('creators.manage');
 
       // Daily profile snapshot: {YYYY-MM-DD} -> followers, following,
       // postsCount, fetchedAt, source.
       match /snapshots/{date} {
         allow get: if isValidId(date);
         allow list: if true;
-        allow create, update, delete: if false;
+        allow create, update: if false;
+        allow delete: if isValidId(date) && hasPermission('creators.manage');
       }
     }
 
@@ -976,13 +979,13 @@ service cloud.firestore {
       allow get: if isValidId(uid);
       allow list: if true;
       allow create, update: if hasPermission('creators.metrics') && isValidManualCreatorMetrics(incoming(), uid);
-      allow delete: if false;
+      allow delete: if isValidId(uid) && hasPermission('creators.manage');
 
       match /history/{date} {
         allow get: if isValidId(date);
         allow list: if true;
         allow create, update: if hasPermission('creators.metrics') && isValidManualCreatorMetrics(incoming(), uid);
-        allow delete: if false;
+        allow delete: if isValidId(date) && hasPermission('creators.manage');
       }
     }
 

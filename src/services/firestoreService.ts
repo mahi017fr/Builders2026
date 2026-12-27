@@ -843,6 +843,54 @@ export async function adminToggleCreatorSuspension(params: {
   }
 }
 
+// Permanently delete a creator and every record tied to them: public
+// profile, application, account doc, tracked X profile + snapshots and
+// manual metrics + history. After this nothing of theirs shows anywhere
+// on the site, and signing in again with any X account starts fresh —
+// no old username or details can come back. Irreversible.
+export async function adminDeleteCreator(params: {
+  profile: CreatorProfile;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const uid = params.profile.uid;
+  if (uid === params.adminUid) {
+    throw new Error('You cannot delete your own account.');
+  }
+  try {
+    const refs = [
+      doc(db, 'profiles', uid),
+      doc(db, 'creatorApplications', uid),
+      doc(db, 'users', uid),
+      doc(db, 'creators', uid),
+      doc(db, 'manualCreatorMetrics', uid),
+    ];
+    for (const sub of [
+      collection(db, 'creators', uid, 'snapshots'),
+      collection(db, 'manualCreatorMetrics', uid, 'history'),
+    ]) {
+      const snap = await getDocs(sub);
+      snap.docs.forEach((d) => refs.push(d.ref));
+    }
+    // Firestore batches cap at 500 writes; chunk to stay safe.
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = writeBatch(db);
+      refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'DELETE_CREATOR',
+      targetCollection: 'profiles',
+      targetId: uid,
+      reason: `Deleted creator @${params.profile.username} and all their data`,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `profiles/${uid}`);
+  }
+}
+
 export async function adminSaveManualCreatorMetrics(params: {
   uid: string;
   xHandle: string;

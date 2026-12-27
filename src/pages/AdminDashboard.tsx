@@ -79,6 +79,7 @@ import {
   adminToggleCampaignPin,
   adminToggleCreatorPin,
   adminToggleCreatorSuspension,
+  adminDeleteCreator,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
 } from '../services/firestoreService';
@@ -250,6 +251,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
 
   const [suspendTarget, setSuspendTarget] = useState<CreatorProfile | null>(null);
   const [suspendReason, setSuspendReason] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<CreatorProfile | null>(null);
 
   const [projForm, setProjForm] = useState({
     name: '',
@@ -1807,6 +1809,15 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                     ? 'Reinstate'
                                     : 'Suspend'}
                                 </Button>
+                                {can('creator_apps.review') && (
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={() => setDeleteTarget(p)}
+                                >
+                                  Delete
+                                </Button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -2147,6 +2158,38 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       await loadAll();
                     }}
                     onCancel={() => setSuspendTarget(null)}
+                  />
+
+                  <ConfirmDialog
+                    open={Boolean(deleteTarget)}
+                    title="Delete Creator Permanently?"
+                    description={`@${deleteTarget?.username} and ALL their data (profile, application, account, tracked X data and metrics) will be permanently deleted and will not show anywhere on the site. This cannot be undone.`}
+                    confirmLabel="Delete forever"
+                    variant="danger"
+                    onConfirm={async () => {
+                      if (!deleteTarget) return;
+                      try {
+                        await adminDeleteCreator({
+                          profile: deleteTarget,
+                          adminUid,
+                          adminEmail,
+                        });
+                        showToast({
+                          type: 'success',
+                          title: 'Creator deleted',
+                          description: `@${deleteTarget.username} and all their data were removed.`,
+                        });
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Delete failed',
+                          description: friendlyFirestoreError(err),
+                        });
+                      }
+                      setDeleteTarget(null);
+                      await loadAll();
+                    }}
+                    onCancel={() => setDeleteTarget(null)}
                   />
                 </div>
               )}
