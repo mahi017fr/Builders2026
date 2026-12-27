@@ -882,11 +882,12 @@ export function CreatorsPage({
                     href={cardCreator.xUrl || `https://x.com/${cardCreator.username}`}
                     target="_blank"
                     rel="noreferrer"
-                    className={`mb-1 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold hover:opacity-90 ${
+                    className="mb-1 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold hover:opacity-90"
+                    style={
                       theme === 'dark'
-                        ? 'bg-white text-black'
-                        : 'bg-zinc-900 text-white'
-                    }`}
+                        ? { backgroundColor: '#ffffff', color: '#000000' }
+                        : { backgroundColor: '#18181b', color: '#ffffff' }
+                    }
                   >
                     Follow on X
                     <ExternalLink className="h-3.5 w-3.5" />
