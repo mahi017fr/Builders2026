@@ -25,8 +25,8 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
   return (
     <footer className="border-t border-amber-400/15 bg-[#050507] overflow-hidden">
       <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-12 lg:pt-16">
-        <div className="grid grid-cols-2 lg:grid-cols-[1.7fr_repeat(4,1fr)] gap-x-6 gap-y-10 lg:gap-x-8 lg:gap-y-12">
-          <div className="col-span-2 lg:col-span-1 pr-0 lg:pr-10">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.7fr_repeat(4,1fr)] gap-y-8 lg:gap-x-8 lg:gap-y-12">
+          <div className="pr-0 lg:pr-10">
             <p className="font-display text-2xl lg:text-[28px] font-extrabold text-white tracking-tight inline-flex items-center gap-2.5">
               <img
                 src={AKATSUKI_CLOUD_SRC}
@@ -42,7 +42,7 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
             </p>
           </div>
 
-          <div>
+          <div className="pb-7 border-b border-white/[0.08] lg:pb-0 lg:border-b-0">
             <p className={headingClass}>Quick link</p>
             <ul className={listClass}>
               <li>
@@ -68,7 +68,7 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
             </ul>
           </div>
 
-          <div>
+          <div className="pb-7 border-b border-white/[0.08] lg:pb-0 lg:border-b-0">
             <p className={headingClass}>Company</p>
             <ul className={listClass}>
               <li>
@@ -89,7 +89,7 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
             </ul>
           </div>
 
-          <div>
+          <div className="pb-7 border-b border-white/[0.08] lg:pb-0 lg:border-b-0">
             <p className={headingClass}>Others</p>
             <ul className={listClass}>
               <li>
@@ -105,17 +105,12 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
             </ul>
           </div>
 
-          <div>
+          <div className="pb-7 border-b border-white/[0.08] lg:pb-0 lg:border-b-0">
             <p className={headingClass}>Social</p>
             <ul className={listClass}>
               <li>
                 <a href="https://x.com" target="_blank" rel="noreferrer" className={linkClass}>
                   X (Twitter)
-                </a>
-              </li>
-              <li>
-                <a href="https://discord.com" target="_blank" rel="noreferrer" className={linkClass}>
-                  Discord
                 </a>
               </li>
               <li>
@@ -127,7 +122,7 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-12 lg:mt-16 pt-6 lg:pt-0 border-t border-white/[0.06] lg:border-t-0 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-2 sm:gap-3 text-center sm:text-left text-[13px] lg:text-sm text-zinc-400">
+        <div className="mt-10 lg:mt-16 pt-6 lg:pt-0 border-t border-white/[0.06] lg:border-t-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3 text-left text-[13px] lg:text-sm text-zinc-400">
           <p>© {new Date().getFullYear()} AkatsukiLabs. All rights reserved.</p>
           <p>Where Web3 Projects Meet Creators</p>
         </div>
