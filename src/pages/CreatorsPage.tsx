@@ -495,12 +495,12 @@ export function CreatorsPage({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
       <div className="text-center space-y-4">
         <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight">
-          Onboard creators, skip the vetting
+          Verified creators, ready to launch
         </h1>
         <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-          Every creator is reviewed by the AkatsukiLabs team and tracked
-          with real X engagement data, ready to plug into your next
-          campaign.
+          Hand-reviewed by AkatsukiLabs and measured with real X
+          engagement data — pick your creators and start your campaign
+          without the screening work.
         </p>
         {isSample && (
           <p className="text-xs text-amber-400">
