@@ -26,6 +26,98 @@ import {
   ResilientImage,
 } from '../components/ui/Primitives';
 
+/**
+ * One creator chip in the scrolling rows: square avatar, @handle, and
+ * the real follower / following counts from the tracked X data
+ * ("—" when a count is not known yet — never an invented number).
+ */
+function CreatorChip({
+  creator,
+  doc,
+  onSelect,
+  tabIndex,
+}: {
+  creator: CreatorProfile;
+  doc?: CreatorDoc;
+  onSelect: (c: CreatorProfile) => void;
+  tabIndex?: number;
+}) {
+  const followers = doc?.profile.followers ?? null;
+  const following = doc?.profile.following ?? null;
+  return (
+    <button
+      type="button"
+      tabIndex={tabIndex}
+      onClick={() => onSelect(creator)}
+      className="shrink-0 mr-4 flex items-center gap-3.5 rounded-2xl bg-[#111115] border border-white/[0.08] px-4 py-3.5 text-left hover:border-amber-400/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      aria-label={`${creator.displayName} (@${creator.username}) — view profile`}
+    >
+      <ResilientImage
+        src={doc?.profile.avatarUrl || creator.avatarUrl}
+        alt={creator.displayName}
+        className="w-14 h-14 rounded-xl object-cover shrink-0"
+        fallbackTitle={creator.displayName[0]}
+      />
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 font-display text-[15px] font-bold text-white whitespace-nowrap">
+          @{creator.username}
+          {doc?.profile.verified === true && (
+            <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" aria-label="Verified on X" />
+          )}
+        </span>
+        <span className="block text-[13px] text-zinc-400 whitespace-nowrap tabular-nums mt-0.5">
+          {followers != null ? followers.toLocaleString() : '—'} followers
+        </span>
+        <span className="block text-[13px] text-zinc-500 whitespace-nowrap tabular-nums">
+          {following != null ? following.toLocaleString() : '—'} following
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * One scrolling row of creator chips. The track holds two identical
+ * halves and translates by exactly -50% (the .marquee-track classes in
+ * index.css), so the loop is seamless; the top row travels one way,
+ * the bottom row the other. Pauses on hover.
+ */
+function CreatorChipRow({
+  creators,
+  creatorDocs,
+  reverse,
+  onSelect,
+}: {
+  creators: CreatorProfile[];
+  creatorDocs: Record<string, CreatorDoc>;
+  reverse: boolean;
+  onSelect: (c: CreatorProfile) => void;
+}) {
+  if (creators.length === 0) return null;
+  const reps = Math.max(1, Math.ceil(8 / creators.length));
+  const half: CreatorProfile[] = [];
+  for (let i = 0; i < reps; i++) half.push(...creators);
+  const track = [...half, ...half];
+  return (
+    <div className="marquee-row overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_6%,black_94%,transparent)]">
+      <div
+        className={`flex w-max py-1 ${reverse ? 'marquee-track-reverse' : 'marquee-track'}`}
+        style={{ animationDuration: `${Math.max(24, half.length * 5)}s` }}
+      >
+        {track.map((creator, i) => (
+          <CreatorChip
+            key={`${creator.uid}-${i}`}
+            creator={creator}
+            doc={creatorDocs[(creator.username || '').toLowerCase()]}
+            onSelect={onSelect}
+            tabIndex={i >= half.length ? -1 : undefined}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface CreatorsPageProps {
   selectedCreator: CreatorProfile | null;
   onSelectCreator: (profile: CreatorProfile | null) => void;
@@ -383,15 +475,32 @@ export function CreatorsPage({
       return (db?.profile.followers ?? -1) - (da?.profile.followers ?? -1);
     });
 
+  // Real headline numbers from the loaded creators + tracked X data.
+  const verifiedOnX = creators.filter(
+    (c) => docFor(c)?.profile.verified === true
+  ).length;
+  const combinedFollowers = creators.reduce(
+    (sum, c) => sum + (docFor(c)?.profile.followers ?? 0),
+    0
+  );
+  const byFollowers = [...creators].sort(
+    (a, b) =>
+      (docFor(b)?.profile.followers ?? -1) -
+      (docFor(a)?.profile.followers ?? -1)
+  );
+  const marqueeTop = byFollowers.filter((_, i) => i % 2 === 0);
+  const marqueeBottom = byFollowers.filter((_, i) => i % 2 === 1);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      <div className="space-y-1.5">
-        <h1 className="font-display text-3xl font-bold text-white tracking-tight">
-          Verified Creators
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-10">
+      <div className="text-center space-y-4">
+        <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-white tracking-tight">
+          Onboard creators, skip the vetting
         </h1>
-        <p className="text-sm text-zinc-400 max-w-2xl">
-          Approved Web3 researchers, educators, and video producers vetted by the AkatsukiLabs
-          review team.
+        <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+          Every creator is reviewed by the AkatsukiLabs team and tracked
+          with real X engagement data, ready to plug into your next
+          campaign.
         </p>
         {isSample && (
           <p className="text-xs text-amber-400">
@@ -400,16 +509,45 @@ export function CreatorsPage({
         )}
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="grid grid-cols-3 gap-4 max-w-3xl mx-auto text-center">
+        <div>
+          <p className="font-display text-3xl sm:text-5xl font-extrabold text-white tabular-nums">
+            {loading ? '—' : `${creators.length}${hasMore ? '+' : ''}`}
+          </p>
+          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-zinc-500 mt-2">
+            VETTED CREATORS
+          </p>
+        </div>
+        <div>
+          <p className="font-display text-3xl sm:text-5xl font-extrabold text-white tabular-nums">
+            {loading ? '—' : verifiedOnX}
+          </p>
+          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-zinc-500 mt-2">
+            VERIFIED ON X
+          </p>
+        </div>
+        <div>
+          <p className="font-display text-3xl sm:text-5xl font-extrabold text-white tabular-nums">
+            {loading || combinedFollowers === 0
+              ? '—'
+              : formatNumberCompact(combinedFollowers)}
+          </p>
+          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.14em] text-zinc-500 mt-2">
+            COMBINED FOLLOWERS
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 max-w-2xl mx-auto">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, @handle, or specialty..."
             aria-label="Search creators"
-            className={`${inputBaseClass} pl-9 sm:w-80`}
+            className={`${inputBaseClass} pl-11 rounded-full! w-full`}
           />
         </div>
         <select
@@ -418,12 +556,29 @@ export function CreatorsPage({
             setSortBy(e.target.value as 'followers' | 'posts')
           }
           aria-label="Sort creators"
-          className={`${inputBaseClass} sm:w-48`}
+          className={`${inputBaseClass} rounded-full! sm:w-48`}
         >
           <option value="followers">Sort by Followers</option>
           <option value="posts">Sort by Total Posts</option>
         </select>
       </div>
+
+      {!loading && !search.trim() && creators.length > 0 && (
+        <div className="relative left-1/2 w-screen -translate-x-1/2 space-y-4">
+          <CreatorChipRow
+            creators={marqueeTop}
+            creatorDocs={creatorDocs}
+            reverse={false}
+            onSelect={onSelectCreator}
+          />
+          <CreatorChipRow
+            creators={marqueeBottom.length > 0 ? marqueeBottom : marqueeTop}
+            creatorDocs={creatorDocs}
+            reverse
+            onSelect={onSelectCreator}
+          />
+        </div>
+      )}
 
       {loading ? (
         <LoadingRows count={4} />
