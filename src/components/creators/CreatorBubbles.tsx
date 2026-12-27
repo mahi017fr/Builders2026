@@ -341,7 +341,7 @@ export function CreatorBubbles({
           <p className="flex items-center justify-center gap-1.5 font-display text-sm font-bold text-white whitespace-nowrap">
             {hoveredItem.creator.displayName}
             {hoveredItem.verified && (
-              <CheckCircle2 className="h-4 w-4 text-amber-400" />
+              <CheckCircle2 className="h-4 w-4 fill-sky-500 text-white" />
             )}
           </p>
           <p className="text-xs text-zinc-400 whitespace-nowrap">

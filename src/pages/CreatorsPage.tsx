@@ -882,7 +882,11 @@ export function CreatorsPage({
                     href={cardCreator.xUrl || `https://x.com/${cardCreator.username}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-1.5 text-sm font-bold text-[#1a1200] hover:opacity-90"
+                    className={`mb-1 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold hover:opacity-90 ${
+                      theme === 'dark'
+                        ? 'bg-white text-black'
+                        : 'bg-zinc-900 text-white'
+                    }`}
                   >
                     Follow on X
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -890,7 +894,7 @@ export function CreatorsPage({
                 </div>
                 <p className="flex items-center gap-1.5 font-display text-xl font-bold text-white">
                   {cardCreator.displayName}
-                  {prof?.verified && <CheckCircle2 className="h-5 w-5 text-amber-400" />}
+                  {prof?.verified && <CheckCircle2 className="h-5 w-5 fill-sky-500 text-white" />}
                 </p>
                 <p className="text-sm text-zinc-400">@{cardCreator.username}</p>
                 {(prof?.bio || cardCreator.bio) && (
