@@ -851,7 +851,7 @@ export function CreatorsPage({
         ];
         return (
           <div
-            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 p-4"
             onClick={() => setCardCreator(null)}
             role="dialog"
             aria-modal="true"
