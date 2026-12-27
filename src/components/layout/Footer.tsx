@@ -9,7 +9,7 @@ interface FooterProps {
 
 /**
  * Site footer — brand + link columns on top, copyright row, then the
- * giant AKATSUKILABS wordmark in the site's gold, fading out at both
+ * giant AKATSUKILABS wordmark in white (gold in light mode), fading
  * edges. Colours use the utilities the light theme already remaps in
  * index.css (bg-[#050507], text-white, text-zinc-*), and the giant
  * word's gradient has its own html.light variant there, so the footer
@@ -17,17 +17,17 @@ interface FooterProps {
  */
 export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
   const linkClass =
-    'hover:text-amber-400 transition-colors text-left';
+    'hover:text-amber-400 transition-colors text-left inline-block py-1 lg:py-0';
   const headingClass =
-    'font-display text-base font-semibold text-white mb-4';
-  const listClass = 'space-y-3 text-[15px] text-zinc-400';
+    'font-display text-[15px] lg:text-base font-semibold text-white mb-3 lg:mb-4';
+  const listClass = 'space-y-1.5 lg:space-y-3 text-sm lg:text-[15px] text-zinc-400';
 
   return (
     <footer className="border-t border-amber-400/15 bg-[#050507] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16">
-        <div className="grid grid-cols-2 lg:grid-cols-[1.7fr_repeat(4,1fr)] gap-x-8 gap-y-12">
+      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 pt-12 lg:pt-16">
+        <div className="grid grid-cols-2 lg:grid-cols-[1.7fr_repeat(4,1fr)] gap-x-6 gap-y-10 lg:gap-x-8 lg:gap-y-12">
           <div className="col-span-2 lg:col-span-1 pr-0 lg:pr-10">
-            <p className="font-display text-[28px] font-extrabold text-white tracking-tight inline-flex items-center gap-2.5">
+            <p className="font-display text-2xl lg:text-[28px] font-extrabold text-white tracking-tight inline-flex items-center gap-2.5">
               <img
                 src={AKATSUKI_CLOUD_SRC}
                 alt=""
@@ -36,7 +36,7 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
               />
               AKATSUKILABS
             </p>
-            <p className="text-[15px] text-zinc-400 max-w-sm leading-relaxed mt-4">
+            <p className="text-sm lg:text-[15px] text-zinc-400 max-w-sm leading-relaxed mt-3 lg:mt-4">
               AkatsukiLabs is where Web3 projects meet verified creators —
               real campaigns, USDC payouts, and measurable growth.
             </p>
@@ -127,7 +127,7 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-16 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-zinc-400">
+        <div className="mt-12 lg:mt-16 pt-6 lg:pt-0 border-t border-white/[0.06] lg:border-t-0 flex flex-col sm:flex-row items-center sm:items-center justify-between gap-2 sm:gap-3 text-center sm:text-left text-[13px] lg:text-sm text-zinc-400">
           <p>© {new Date().getFullYear()} AkatsukiLabs. All rights reserved.</p>
           <p>Where Web3 Projects Meet Creators</p>
         </div>

@@ -49,11 +49,11 @@ html.light .review-giant-word {
   -webkit-text-stroke: 1px rgba(0, 0, 0, 0.13);
 }
 
-/* Footer giant wordmark — the site name in the brand gold, brightest in
-   the middle and fading out at both edges. Light mode uses a deeper
+/* Footer giant wordmark — the site name in white on dark, brightest in
+   the middle and fading out at both edges. Light mode keeps the deeper
    gold so it still reads on the white background. */
 .footer-giant-word {
-  margin-top: 2.5rem;
+  margin-top: 2rem;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: clamp(2.4rem, 10.6vw, 11.5rem);
@@ -64,15 +64,20 @@ html.light .review-giant-word {
   user-select: none;
   background: linear-gradient(
     90deg,
-    rgba(245, 184, 46, 0) 0%,
-    rgba(245, 184, 46, 0.55) 18%,
-    #f5b82e 50%,
-    rgba(245, 184, 46, 0.55) 82%,
-    rgba(245, 184, 46, 0) 100%
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 18%,
+    #ffffff 50%,
+    rgba(255, 255, 255, 0.55) 82%,
+    rgba(255, 255, 255, 0) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+@media (min-width: 1024px) {
+  .footer-giant-word {
+    margin-top: 2.5rem;
+  }
 }
 html.light .footer-giant-word {
   background: linear-gradient(
