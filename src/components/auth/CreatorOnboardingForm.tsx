@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -87,6 +87,23 @@ export function CreatorOnboardingForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+
+  // If the signed-in account changes (sign out, then a different X
+  // account signs in), wipe every field so the previous account's
+  // username/details never carry over to the new account.
+  const lastUidRef = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = firebaseUser?.uid || null;
+    if (lastUidRef.current && uid !== lastUidRef.current) {
+      setFullName(''); setDisplayName(''); setDisplayNameTouched(false);
+      setEmail(''); setUsername(''); setUsernameTouched(false);
+      setTelegram(''); setCountry(''); setAudienceSummary('');
+      setEstimatedFollowers(''); setPortfolioLinksText('');
+      setErrors({}); setSubmitError(null);
+      try { localStorage.removeItem(JOIN_DRAFT_KEY); } catch { /* best-effort */ }
+    }
+    lastUidRef.current = uid;
+  }, [firebaseUser?.uid]);
 
   const saveJoinDraft = () => {
     try {

@@ -37,8 +37,8 @@ export function PrivyXButton({
   compact,
 }: PrivyXButtonProps) {
   const { initOAuth } = useLoginWithOAuth();
-  const { getAccessToken, ready, authenticated } = usePrivy();
-  const { signInWithCustomToken } = useAuth();
+  const { getAccessToken, ready, authenticated, logout: privyLogout } = usePrivy();
+  const { signInWithCustomToken, firebaseUser, autoSyncBlockedRef } = useAuth();
   const { showToast } = useToast();
   const [isBusy, setIsBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,9 +47,17 @@ export function PrivyXButton({
     setErrorMsg(null);
     setIsBusy(true);
     try {
-      // If Privy already knows this creator (returning user), skip the
-      // X redirect and go straight to the Firebase bridge.
-      if (authenticated) {
+      // A leftover Privy session with no Firebase session means the
+      // creator signed out (or was signed out). Never silently reuse
+      // that old X account — end it and run a fresh X OAuth below so
+      // they can pick a different X account and its details come in.
+      if (authenticated && !firebaseUser) {
+        try { await privyLogout(); } catch { /* fresh OAuth still runs */ }
+      }
+      autoSyncBlockedRef.current = false;
+      // If Privy already knows this creator (returning user, already
+      // signed into Firebase), skip the X redirect and bridge directly.
+      if (authenticated && firebaseUser) {
         const privyToken = await getAccessToken();
         if (!privyToken) throw new Error('Could not get a sign-in token from X. Please try again.');
         const exchange = await exchangePrivyTokenForFirebase(privyToken);

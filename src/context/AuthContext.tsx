@@ -232,6 +232,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubModerator?.();
       setModeratorProfile(null);
 
+      // Clear the previous account's records immediately so a different
+      // X account signing in never sees the old username/profile while
+      // the new snapshots load.
+      setUserAccount(null);
+      setCreatorProfile(null);
+      setCreatorApplication(null);
+      setNotifications([]);
       setFirebaseUser(user);
 
       if (!user) {
@@ -395,6 +402,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // if Privy logout fails, and sign out of Privy BEFORE Firebase so
     // the creator does not get logged right back in.
     autoSyncBlockedRef.current = true;
+    // Drop any saved Join draft so the next (possibly different) X
+    // account never inherits the previous account's form details.
+    try { localStorage.removeItem('builders-join-draft-v1'); } catch { /* best-effort */ }
     try {
       await privyLogoutRef.current?.();
     } catch {
