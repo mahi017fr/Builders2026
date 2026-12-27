@@ -226,7 +226,7 @@ export function CreatorBubbles({
         el.style.width = `${d}px`;
         el.style.height = `${d}px`;
         el.style.transform = `translate(${n.x - d / 2}px, ${n.y - d / 2}px)`;
-        el.style.zIndex = hovered ? '20' : String(Math.round(n.r));
+        el.style.zIndex = hovered ? '15' : String(Math.round(n.r / 8));
       }
 
       raf = requestAnimationFrame(tick);
@@ -244,7 +244,7 @@ export function CreatorBubbles({
   return (
     <div
       ref={wrapRef}
-      className="absolute inset-0 overflow-hidden"
+      className="absolute inset-0 isolate overflow-hidden"
       onPointerMove={(e) => {
         const rect = wrapRef.current!.getBoundingClientRect();
         pointerRef.current = {

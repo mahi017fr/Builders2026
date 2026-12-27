@@ -828,7 +828,7 @@ export function CreatorsPage({
       {/* Mobile filter drawer */}
       {filtersOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex items-end bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-[90] lg:hidden flex items-end bg-black/70 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Creator filters"
