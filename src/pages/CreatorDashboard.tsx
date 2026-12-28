@@ -425,12 +425,22 @@ function MyWalletCard({
             </p>
           </div>
 
-          {embedded && (
+          {address && (
             <div className="space-y-3 border-t border-white/[0.06] pt-5">
-              <Button type="button" onClick={handleExport} disabled={exportBusy}>
-                <ShieldAlert className="w-4 h-4" />
-                <span>{exportBusy ? 'Opening…' : 'Show recovery phrase'}</span>
-              </Button>
+              {embedded ? (
+                <Button type="button" onClick={handleExport} disabled={exportBusy}>
+                  <ShieldAlert className="w-4 h-4" />
+                  <span>{exportBusy ? 'Opening…' : 'Show recovery phrase / private key'}</span>
+                </Button>
+              ) : (
+                <>
+                  <p className="text-xs leading-relaxed text-zinc-400">
+                    Your recovery phrase / private key is held by your X wallet.
+                    Connect X first, then the reveal button will appear here.
+                  </p>
+                  <PrivyXButton label="Connect X to reveal recovery phrase" />
+                </>
+              )}
               <p className="flex items-start gap-2 text-xs leading-relaxed text-amber-300 dark:text-white">
                 <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                 <span>
@@ -3558,11 +3568,16 @@ export function CreatorDashboard({
                 </p>
               </>
             ) : (
-              <p className="text-sm text-[#a5a5a5] mt-3 leading-relaxed">
-                This payout address was set by you, so its recovery phrase
-                lives in the wallet app where you created it — AkatsukiLabs
-                does not hold it and cannot show it here.
-              </p>
+              <>
+                <p className="text-sm text-[#a5a5a5] mt-3 leading-relaxed">
+                  Your recovery phrase / private key is held by your X wallet.
+                  Connect X first, then reopen this to reveal it in the secure
+                  window — AkatsukiLabs never sees it.
+                </p>
+                <div className="mt-4">
+                  <PrivyXButton label="Connect X to reveal recovery phrase" />
+                </div>
+              </>
             )}
             <div className="mt-[22px] flex gap-2.5">
               <button
