@@ -8,6 +8,9 @@ export interface BubbleCreator {
   followers: number | null;
   verified: boolean;
   avatarUrl: string;
+  /** X display name + handle (from X, not account-creation input). */
+  displayName: string;
+  handle: string;
   match: boolean;
 }
 
@@ -284,7 +287,7 @@ export function CreatorBubbles({
               hoverUidRef.current = null;
               setHover(null);
             }}
-            aria-label={`${creator.displayName} (@${creator.username})${
+            aria-label={`${n.item.displayName} (@${n.item.handle})${
               n.item.followers != null
                 ? `, ${n.item.followers.toLocaleString()} followers`
                 : ''
@@ -302,7 +305,7 @@ export function CreatorBubbles({
                 only visible when there is truly no picture (or it
                 fails to load). */}
             <span className="absolute inset-0 flex items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-600 font-display text-xl font-bold text-[#1a1200]">
-              {(creator.displayName || '?')[0].toUpperCase()}
+              {(n.item.displayName || '?')[0].toUpperCase()}
             </span>
             {n.item.avatarUrl && (
               <img
@@ -339,13 +342,13 @@ export function CreatorBubbles({
           }}
         >
           <p className="flex items-center justify-center gap-1.5 font-display text-sm font-bold text-white whitespace-nowrap">
-            {hoveredItem.creator.displayName}
+            {hoveredItem.displayName}
             {hoveredItem.verified && (
               <CheckCircle2 className="h-4 w-4 fill-sky-500 text-white" />
             )}
           </p>
           <p className="text-xs text-zinc-400 whitespace-nowrap">
-            @{hoveredItem.creator.username}
+            @{hoveredItem.handle}
             {hoveredItem.followers != null
               ? ` · ${formatNumberCompact(hoveredItem.followers)} followers`
               : ''}

@@ -204,13 +204,22 @@ export function CreatorsPage({
   const docFor = (c: CreatorProfile): CreatorDoc | undefined =>
     creatorDocs[(c.username || '').toLowerCase()];
 
+  /**
+   * X identity, always from X itself — never the name/username typed
+   * at account creation, and unchanged if the user edits those.
+   */
+  const xNameFor = (c: CreatorProfile): string =>
+    docFor(c)?.profile.displayName || c.displayName;
+  const xHandleFor = (c: CreatorProfile): string =>
+    docFor(c)?.xHandle ||
+    (c.username || '').trim().replace(/^@/, '');
+
   /** The creator's current X picture, high-resolution. */
   const avatarFor = (c: CreatorProfile): string => {
     const handle = (c.username || '').trim().replace(/^@/, '').toLowerCase();
     const docAvatar = docFor(c)?.profile.avatarUrl;
     if (!isPlaceholderAvatar(docAvatar)) return fullSizeAvatar(docAvatar);
     if (resolvedAvatars[handle]) return resolvedAvatars[handle];
-    if (!isPlaceholderAvatar(c.avatarUrl)) return fullSizeAvatar(c.avatarUrl);
     return '';
   };
 
@@ -225,7 +234,6 @@ export function CreatorsPage({
       return (
         handle &&
         isPlaceholderAvatar(docFor(c)?.profile.avatarUrl) &&
-        isPlaceholderAvatar(c.avatarUrl) &&
         !resolvedAvatars[handle]
       );
     });
@@ -556,6 +564,8 @@ export function CreatorsPage({
       followers: followersOf(c),
       verified: docFor(c)?.profile.verified === true,
       avatarUrl: avatarFor(c),
+      displayName: xNameFor(c),
+      handle: xHandleFor(c),
       match: matches(c),
     }));
   const matchCount = bubbleItems.filter((i) => i.match).length;
@@ -887,7 +897,7 @@ export function CreatorsPage({
                     </span>
                   )}
                   <a
-                    href={cardCreator.xUrl || `https://x.com/${cardCreator.username}`}
+                    href={`https://x.com/${xHandleFor(cardCreator)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="mb-1 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-bold hover:opacity-90"
@@ -902,10 +912,10 @@ export function CreatorsPage({
                   </a>
                 </div>
                 <p className="flex items-center gap-1.5 font-display text-xl font-bold text-white">
-                  {cardCreator.displayName}
+                  {xNameFor(cardCreator)}
                   {prof?.verified && <CheckCircle2 className="h-5 w-5 fill-sky-500 text-white" />}
                 </p>
-                <p className="text-sm text-zinc-400">@{cardCreator.username}</p>
+                <p className="text-sm text-zinc-400">@{xHandleFor(cardCreator)}</p>
                 <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
                   {stats.map(([label, value]) => (
                     <div key={label}>
