@@ -201,13 +201,16 @@ export function CreatorOnboardingForm({
   const normalizedXHandle = connectedXHandle;
   const resolvedXUrl = normalizedXHandle ? `https://x.com/${normalizedXHandle}` : '';
 
-  // Default the BUILDERS username from the connected X handle (only
-  // until the creator types their own).
+  // Username AND nickname auto-select from the connected X account
+  // and lock — typing a different name/handle is what caused wrong
+  // identities on the creators page (e.g. username "never").
+  const xNickname = (userAccount?.displayName || '').trim();
   useEffect(() => {
-    if (connectedXHandle && !usernameTouched) {
-      setUsername((prev) => prev || connectedXHandle.toLowerCase());
+    if (connectedXHandle) {
+      setUsername(connectedXHandle.toLowerCase());
+      if (xNickname) setDisplayName(xNickname);
     }
-  }, [connectedXHandle, usernameTouched]);
+  }, [connectedXHandle, xNickname]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,10 +233,14 @@ export function CreatorOnboardingForm({
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const effectiveDisplayName = (displayName || fullName).trim();
+    const effectiveDisplayName = (
+      (connectedXHandle && xNickname) ||
+      displayName ||
+      fullName
+    ).trim();
     const effectiveUsername = (
-      username ||
       normalizedXHandle ||
+      username ||
       fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_')
     )
       .trim()
@@ -470,6 +477,7 @@ export function CreatorOnboardingForm({
                   setUsername(e.target.value.toLowerCase());
                 }}
                 placeholder="alex_web3"
+                readOnly={xConnected}
                 className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
                 required
               />
@@ -489,6 +497,7 @@ export function CreatorOnboardingForm({
                 setDisplayNameTouched(true);
                 setDisplayName(e.target.value);
               }}
+              readOnly={xConnected}
               placeholder="Alex Rivera"
               className={cleanInputClass}
               required
