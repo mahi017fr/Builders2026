@@ -22,7 +22,7 @@ try {
   const isOAuthReturn =
     params.has('privy_oauth_code') || params.has('privy_oauth_state');
   const startedHere = localStorage.getItem('akatsuki-oauth-started');
-  if (isOAuthReturn && !startedHere && /android/i.test(navigator.userAgent)) {
+  if (isOAuthReturn && !startedHere && !params.has('akatsuki_transfer') && /android/i.test(navigator.userAgent)) {
     sessionStorage.setItem('akatsuki-oauth-transfer', window.location.href);
     window.history.replaceState(null, '', window.location.pathname);
   } else if (isOAuthReturn && startedHere) {

@@ -325,6 +325,7 @@ function OAuthTransferScreen() {
   let intentUrl = transferUrl;
   try {
     const u = new URL(transferUrl);
+    u.searchParams.set('akatsuki_transfer', '1');
     intentUrl =
       'intent://' + u.host + u.pathname + u.search +
       '#Intent;scheme=https;package=com.android.chrome;end';
