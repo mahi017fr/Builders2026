@@ -99,6 +99,7 @@ import {
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { PrivyXButton } from '../components/auth/PrivyXButton';
 import { UnderReviewGate } from '../components/dashboard/ReviewCountdownGate';
+import { FullPageLoader } from '../components/ui/FullPageLoader';
 import { findEmbeddedWallet, isPrivyXUser, PRIVY_X_ENABLED } from '../lib/privy';
 
 type CreatorTab =
@@ -577,6 +578,7 @@ export function CreatorDashboard({
     resendVerificationEmail,
     refreshUserRecords,
     logout,
+    isLoading: authLoading,
   } = useAuth();
   const { showToast } = useToast();
 
@@ -1079,6 +1081,13 @@ export function CreatorDashboard({
   // with minified React error #310 (this exact bug came back once
   // before when a hook was added after the gates).
   const { sendTransaction } = useSendTransaction();
+
+  // While the account/profile/application records are still loading,
+  // show the site loader — never flash the Join form at a verified
+  // creator whose profile simply has not arrived yet.
+  if (authLoading) {
+    return <FullPageLoader />;
+  }
 
   if (!firebaseUser) {
     return (

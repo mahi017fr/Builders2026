@@ -256,20 +256,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await ensureUserDoc(user);
       }
 
+      // isLoading stays true until the account/profile/application
+      // snapshots have ALL arrived once. Without this, a verified
+      // creator reloading /dashboard briefly saw the Join form (the
+      // profile had not loaded yet, so they looked unapproved).
+      setIsLoading(true);
+      const arrived = { user: false, profile: false, app: false };
+      // Never hang on the loader if a snapshot stalls.
+      setTimeout(() => setIsLoading(false), 8000);
+      const markArrived = (key: 'user' | 'profile' | 'app') => {
+        arrived[key] = true;
+        if (arrived.user && arrived.profile && arrived.app) {
+          setIsLoading(false);
+        }
+      };
+
       unsubUser = onSnapshot(
         doc(db, 'users', user.uid),
         (snap) => {
           setUserAccount(snap.exists() ? (snap.data() as UserAccount) : null);
+          markArrived('user');
         },
-        (err) => handleFirestoreError(err, OperationType.GET, `users/${user.uid}`)
+        (err) => {
+          markArrived('user');
+          handleFirestoreError(err, OperationType.GET, `users/${user.uid}`);
+        }
       );
 
       unsubProfile = onSnapshot(
         doc(db, 'profiles', user.uid),
         (snap) => {
           setCreatorProfile(snap.exists() ? (snap.data() as CreatorProfile) : null);
+          markArrived('profile');
         },
-        (err) => handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`)
+        (err) => {
+          markArrived('profile');
+          handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
+        }
       );
 
       unsubApp = onSnapshot(
@@ -278,13 +301,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setCreatorApplication(
             snap.exists() ? (snap.data() as CreatorApplication) : null
           );
+          markArrived('app');
         },
-        (err) =>
+        (err) => {
+          markArrived('app');
           handleFirestoreError(
             err,
             OperationType.GET,
             `creatorApplications/${user.uid}`
-          )
+          );
+        }
       );
 
       const notifQuery = query(
@@ -315,8 +341,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ),
         () => setModeratorProfile(null)
       );
-
-      setIsLoading(false);
     });
 
     return () => {
