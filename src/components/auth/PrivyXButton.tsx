@@ -47,17 +47,18 @@ export function PrivyXButton({
     setErrorMsg(null);
     setIsBusy(true);
     try {
-      // A leftover Privy session with no Firebase session means the
-      // creator signed out (or was signed out). Never silently reuse
-      // that old X account — end it and run a fresh X OAuth below so
-      // they can pick a different X account and its details come in.
-      if (authenticated && !firebaseUser) {
+      // A leftover Privy session after an intentional sign-out is
+      // marked blocked: end it and run a fresh X OAuth below so they
+      // can pick a different X account. But a session that just came
+      // back from X authorization (not blocked) must bridge straight
+      // into account creation — no second click.
+      if (authenticated && !firebaseUser && autoSyncBlockedRef.current) {
         try { await privyLogout(); } catch { /* fresh OAuth still runs */ }
       }
       autoSyncBlockedRef.current = false;
-      // If Privy already knows this creator (returning user, already
-      // signed into Firebase), skip the X redirect and bridge directly.
-      if (authenticated && firebaseUser) {
+      // If Privy already knows this creator (just authorized on X, or
+      // a returning user), skip the X redirect and bridge directly.
+      if (authenticated) {
         const privyToken = await getAccessToken();
         if (!privyToken) throw new Error('Could not get a sign-in token from X. Please try again.');
         const exchange = await exchangePrivyTokenForFirebase(privyToken);

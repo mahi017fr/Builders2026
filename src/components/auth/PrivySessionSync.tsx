@@ -58,6 +58,9 @@ export function PrivySessionSync() {
   // re-ran and never retried. Bumping this counter re-runs the effect.
   // Capped at 3 attempts per page load; a fresh load resets it.
   const [walletSyncAttempts, setWalletSyncAttempts] = useState(0);
+  // Same for the sign-in bridge: right after X authorization the
+  // token can lag a moment; retry instead of waiting for a 2nd click.
+  const [bridgeAttempts, setBridgeAttempts] = useState(0);
 
   // Register Privy logout with AuthContext so signing out clears BOTH
   // the Privy session and the Firebase session instead of immediately
@@ -104,8 +107,14 @@ export function PrivySessionSync() {
           displayName: exchange.displayName,
         });
       } catch {
-        // Silent: a failed background sync just means the creator signs
-        // in again with the X button. Never show an error for this.
+        // Silent retry (max 5, 1.5s apart): authorization just
+        // completed, so account creation must finish on its own.
+        if (bridgeAttempts < 5) {
+          window.setTimeout(
+            () => setBridgeAttempts((n) => n + 1),
+            1500
+          );
+        }
       } finally {
         syncingRef.current = false;
       }
@@ -117,6 +126,7 @@ export function PrivySessionSync() {
     getAccessToken,
     signInWithCustomToken,
     autoSyncBlockedRef,
+    bridgeAttempts,
   ]);
 
   // Create the creator's embedded (EVM) wallet, once, right after the
