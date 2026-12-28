@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppRoute, Campaign, CreatorProfile } from './types/builders';
 import { SAMPLE_CAMPAIGNS, SAMPLE_CREATORS } from './lib/demoData';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -84,8 +84,6 @@ function BuildersAppShell() {
     userAccount,
     creatorProfile,
     creatorApplication,
-    isAdmin,
-    isStaff,
   } = useAuth();
   const [dataDone, setDataDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -94,8 +92,8 @@ function BuildersAppShell() {
   const [submitLoaderLeaving, setSubmitLoaderLeaving] = useState(false);
   const submitLoaderTimers = useRef<number[]>([]);
   const bootStartedAt = useRef(Date.now());
-  const BOOT_MIN_MS = 350;
-  const BOOT_MAX_MS = 1200;
+  const BOOT_MIN_MS = 2000;
+  const BOOT_MAX_MS = 10000;
 
   // Kick off the real-data fetch once (same core data the home page
   // needs: campaigns + public profiles + tracked creator stats).
@@ -122,13 +120,7 @@ function BuildersAppShell() {
   // (and the animation has had its minimum moment), then fade it out.
   useEffect(() => {
     if (booted || leaving) return;
-    // Never hold the intro for slow auth: cap it, pages that need
-    // auth show their own loader.
-    const elapsed = Date.now() - bootStartedAt.current;
-    if (authLoading && elapsed < BOOT_MAX_MS) {
-      const cap = setTimeout(() => setLeaving(true), BOOT_MAX_MS - elapsed);
-      return () => clearTimeout(cap);
-    }
+    if (authLoading || !dataDone) return;
     const remaining = BOOT_MIN_MS - (Date.now() - bootStartedAt.current);
     const t = setTimeout(() => setLeaving(true), Math.max(0, remaining));
     return () => clearTimeout(t);
@@ -137,7 +129,7 @@ function BuildersAppShell() {
   // Unmount the overlay after the fade finishes.
   useEffect(() => {
     if (!leaving) return;
-    const t = setTimeout(() => setBooted(true), 200);
+    const t = setTimeout(() => setBooted(true), 500);
     return () => clearTimeout(t);
   }, [leaving]);
 
@@ -163,46 +155,6 @@ function BuildersAppShell() {
     window.history.pushState(null, '', pathFor(next, campaign, creator));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  // Approved creators go straight to their dashboard instead of the home
-  // or public creator-detail pages. Replaces the history entry so pressing
-  // Back never bounces them through a page that redirects again.
-  const redirectToDashboard = useCallback(() => {
-    setRoute('dashboard');
-    setSelectedCampaign(null);
-    setSelectedCreator(null);
-    window.history.replaceState(null, '', '/dashboard');
-    window.scrollTo({ top: 0 });
-  }, []);
-
-  // Covers every way an approved creator can arrive on a public page:
-  // admin approval unlocking the live Firestore profile, returning from
-  // the X OAuth redirect (PrivySessionSync silent sign-in), or signing
-  // in again from home/join. Once per sign-in so an approved creator who
-  // deliberately clicks "Home" from the dashboard is free to browse.
-  const redirectedUidRef = useRef<string | null>(null);
-  useEffect(() => {
-    const uid = firebaseUser?.uid;
-    if (!uid) {
-      redirectedUidRef.current = null;
-      return;
-    }
-    if (authLoading || isAdmin || isStaff) return;
-    if (creatorProfile?.verificationStatus !== 'approved') return;
-    if (!(firebaseUser?.emailVerified || isPrivyXUser(firebaseUser))) return;
-    if (redirectedUidRef.current === uid) return;
-    redirectedUidRef.current = uid;
-    if (route === 'dashboard' || route === 'admin') return;
-    redirectToDashboard();
-  }, [
-    authLoading,
-    firebaseUser,
-    creatorProfile?.verificationStatus,
-    isAdmin,
-    isStaff,
-    route,
-    redirectToDashboard,
-  ]);
 
   // After a successful application submit, reuse the same full-screen
   // loader as app boot for 1.5s, then navigate to the waitlist page
@@ -302,7 +254,6 @@ function BuildersAppShell() {
             onNavigate={navigateTo}
             onOpenAuth={openAuth}
             onApplicationSubmitted={handleApplicationSubmitted}
-            onApprovedRedirect={redirectToDashboard}
           />
         )}
 
@@ -349,12 +300,61 @@ function BuildersAppShell() {
         open={authModalOpen}
         initialMode={authMode}
         onClose={() => setAuthModalOpen(false)}
-        onSuccess={redirectToDashboard}
+        onSuccess={() => navigateTo('dashboard')}
         onGoJoin={() => {
           setAuthModalOpen(false);
           navigateTo('join');
         }}
       />
+    </div>
+  );
+}
+
+
+/**
+ * Shown when X/Google authorization returned to a different Android
+ * browser than the one that started login (see main.tsx guard). The
+ * button reopens the exact return URL in Chrome, where the login
+ * state lives, so sign-in completes there instead of looping.
+ */
+function OAuthTransferScreen() {
+  const [transferUrl] = useState<string | null>(() => {
+    try { return sessionStorage.getItem('akatsuki-oauth-transfer'); } catch { return null; }
+  });
+  if (!transferUrl) return null;
+  let intentUrl = transferUrl;
+  try {
+    const u = new URL(transferUrl);
+    intentUrl =
+      'intent://' + u.host + u.pathname + u.search +
+      '#Intent;scheme=https;package=com.android.chrome;end';
+  } catch { /* fall back to plain URL */ }
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black p-6 text-center">
+      <div className="max-w-sm space-y-4">
+        <h2 className="font-display text-2xl font-bold text-white">Almost done</h2>
+        <p className="text-sm leading-relaxed text-zinc-400">
+          You authorized successfully, but this opened in a different
+          browser. Tap below to finish signing in in Chrome, where you
+          started.
+        </p>
+        <a
+          href={intentUrl}
+          className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-[#F5B82E] px-6 text-sm font-bold text-[#1a1200]"
+        >
+          Finish login in Chrome
+        </a>
+        <button
+          type="button"
+          onClick={() => {
+            try { sessionStorage.removeItem('akatsuki-oauth-transfer'); } catch { /* ignore */ }
+            window.location.reload();
+          }}
+          className="text-xs text-zinc-500 underline"
+        >
+          Continue in this browser instead
+        </button>
+      </div>
     </div>
   );
 }
@@ -366,6 +366,7 @@ export default function App() {
         <ThemeProvider>
           <AuthProvider>
             {PRIVY_X_ENABLED && <PrivySessionSync />}
+            <OAuthTransferScreen />
             <BuildersAppShell />
           </AuthProvider>
         </ThemeProvider>
