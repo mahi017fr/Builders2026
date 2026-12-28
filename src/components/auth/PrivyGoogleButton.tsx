@@ -70,14 +70,13 @@ export function PrivyGoogleButton({
       // Already in a Privy session (e.g. X creator securing the
       // account): link Google to the same Privy user.
       if (authenticated && !endedLeftoverSession && !hasGoogle) {
-        { try { localStorage.setItem('akatsuki-oauth-started', '1'); } catch { /* ignore */ } linkGoogle(); };
+        linkGoogle();
         return;
       }
       if (authenticated && !endedLeftoverSession) {
         await bridge();
         return;
       }
-      try { localStorage.setItem('akatsuki-oauth-started', '1'); } catch { /* ignore */ }
       await initOAuth({ provider: 'google' });
       // Popup completion (no redirect): bridge now. After a redirect,
       // PrivySessionSync bridges automatically on return.

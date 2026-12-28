@@ -1192,7 +1192,7 @@ export function CreatorDashboard({
             same account.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <Button onClick={() => { try { localStorage.setItem('akatsuki-oauth-started', '1'); } catch { /* ignore */ } linkTwitter(); }}>Connect X</Button>
+            <Button onClick={() => linkTwitter()}>Connect X</Button>
             <Button variant="secondary" onClick={() => void logout()}>
               Sign Out
             </Button>
@@ -2816,7 +2816,7 @@ export function CreatorDashboard({
                         your recovery phrase without connecting X again. Your
                         X account stays required.
                       </p>
-                      <Button type="button" onClick={() => { try { localStorage.setItem('akatsuki-oauth-started', '1'); } catch { /* ignore */ } linkGoogle(); }}>
+                      <Button type="button" onClick={() => linkGoogle()}>
                         Secure with Google
                       </Button>
                     </>

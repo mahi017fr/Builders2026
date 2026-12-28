@@ -311,55 +311,6 @@ function BuildersAppShell() {
 }
 
 
-/**
- * Shown when X/Google authorization returned to a different Android
- * browser than the one that started login (see main.tsx guard). The
- * button reopens the exact return URL in Chrome, where the login
- * state lives, so sign-in completes there instead of looping.
- */
-function OAuthTransferScreen() {
-  const [transferUrl] = useState<string | null>(() => {
-    try { return sessionStorage.getItem('akatsuki-oauth-transfer'); } catch { return null; }
-  });
-  if (!transferUrl) return null;
-  let intentUrl = transferUrl;
-  try {
-    const u = new URL(transferUrl);
-    u.searchParams.set('akatsuki_transfer', '1');
-    intentUrl =
-      'intent://' + u.host + u.pathname + u.search +
-      '#Intent;scheme=https;package=com.android.chrome;end';
-  } catch { /* fall back to plain URL */ }
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black p-6 text-center">
-      <div className="max-w-sm space-y-4">
-        <h2 className="font-display text-2xl font-bold text-white">Almost done</h2>
-        <p className="text-sm leading-relaxed text-zinc-400">
-          You authorized successfully, but this opened in a different
-          browser. Tap below to finish signing in in Chrome, where you
-          started.
-        </p>
-        <a
-          href={intentUrl}
-          className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-[#F5B82E] px-6 text-sm font-bold text-[#1a1200]"
-        >
-          Finish login in Chrome
-        </a>
-        <button
-          type="button"
-          onClick={() => {
-            try { sessionStorage.removeItem('akatsuki-oauth-transfer'); } catch { /* ignore */ }
-            window.location.reload();
-          }}
-          className="text-xs text-zinc-500 underline"
-        >
-          Continue in this browser instead
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <ErrorBoundary>
@@ -367,7 +318,6 @@ export default function App() {
         <ThemeProvider>
           <AuthProvider>
             {PRIVY_X_ENABLED && <PrivySessionSync />}
-            <OAuthTransferScreen />
             <BuildersAppShell />
           </AuthProvider>
         </ThemeProvider>

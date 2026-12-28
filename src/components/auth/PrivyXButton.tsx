@@ -68,7 +68,7 @@ export function PrivyXButton({
       );
       if (authenticated && !endedLeftoverSession && !hasTwitter) {
         onBeforeRedirect?.();
-        { try { localStorage.setItem('akatsuki-oauth-started', '1'); } catch { /* ignore */ } linkTwitter(); };
+        linkTwitter();
         return;
       }
       // If Privy already knows this creator (just authorized on X, or
@@ -96,7 +96,6 @@ export function PrivyXButton({
       // redirect, <PrivySessionSync> bridges the Privy session into
       // Firebase automatically, so the creator lands signed in.
       onBeforeRedirect?.();
-      try { localStorage.setItem('akatsuki-oauth-started', '1'); } catch { /* ignore */ }
       await initOAuth({ provider: 'twitter' });
       // If the flow completed without a redirect (popup), bridge now.
       const privyToken = await getAccessToken();
