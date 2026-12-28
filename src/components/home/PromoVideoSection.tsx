@@ -15,7 +15,7 @@
  * (remaps to dark in light mode), and the eyebrow is amber in light /
  * white in dark via dark: variants.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { AppRoute } from '../../types/builders';
 import { Button } from '../ui/Primitives';
@@ -26,10 +26,44 @@ interface PromoVideoSectionProps {
 
 export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [videoSrc, setVideoSrc] = useState<string | undefined>(undefined);
+  const [posterSrc, setPosterSrc] = useState<string | undefined>(undefined);
+
+  // The film is embedded as base64 in a lazy chunk (binary uploads
+  // cannot go through our GitHub push path); load it only when the
+  // section nears the viewport so the home page stays fast.
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || videoSrc) return;
+    const load = () => {
+      void import('./promoVideoData').then((m) => {
+        const bytes = Uint8Array.from(atob(m.PROMO_VIDEO_BASE64), (ch) =>
+          ch.charCodeAt(0)
+        );
+        setVideoSrc(
+          URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }))
+        );
+        setPosterSrc(m.PROMO_POSTER);
+      });
+    };
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          load();
+        }
+      },
+      { rootMargin: '600px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [videoSrc]);
 
   return (
     <section
+      ref={sectionRef}
       id="promo-video"
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-white/[0.06]"
     >
@@ -54,8 +88,8 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
           <video
             ref={videoRef}
             className="w-full aspect-video object-cover block"
-            src="/videos/akatsuki-promo.mp4"
-            poster="/videos/akatsuki-promo-poster.jpg"
+            src={videoSrc}
+            poster={posterSrc}
             controls
             muted
             loop
