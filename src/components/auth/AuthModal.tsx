@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { PRIVY_X_ENABLED } from '../../lib/privy';
 import { PrivyXButton } from './PrivyXButton';
+import { PrivyGoogleButton } from './PrivyGoogleButton';
 
 interface AuthModalProps {
   open: boolean;
@@ -11,7 +12,9 @@ interface AuthModalProps {
   onGoJoin?: () => void;
 }
 
-// Sign-in is X-only (per Mahi: no Google / Gmail option, no email form).
+// Sign-in: X is mandatory for creators, Google is optional
+// (Mahi, 2026-12-28). Google-only users must connect X after signing
+// in before the dashboard/Join opens.
 // X sign-in is handled by <PrivyXButton> (Privy manages the X OAuth —
 // no Twitter Developer App needed). It lives in its own component
 // because it calls usePrivy, which needs <PrivyProvider>. The bridge
@@ -61,7 +64,14 @@ export function AuthModal({
         </div>
 
         {PRIVY_X_ENABLED ? (
-          <PrivyXButton onSuccess={onSuccess} onClose={onClose} />
+          <div className="space-y-3">
+            <PrivyXButton onSuccess={onSuccess} onClose={onClose} />
+            <PrivyGoogleButton onSuccess={onSuccess} onClose={onClose} />
+            <p className="text-[11px] leading-relaxed text-zinc-500 text-center">
+              X account is required for creators. Signing in with Google?
+              You will connect your X account right after.
+            </p>
+          </div>
         ) : (
           <p className="text-sm text-zinc-400">
             Sign-in with X is not configured yet. Please try again later.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLoginWithOAuth, usePrivy } from '@privy-io/react-auth';
+import { useLinkAccount, useLoginWithOAuth, usePrivy } from '@privy-io/react-auth';
 import { useAuth } from '../../context/AuthContext';
 import { exchangePrivyTokenForFirebase } from '../../lib/privy';
 import { Button, useToast } from '../ui/Primitives';
@@ -37,7 +37,8 @@ export function PrivyXButton({
   compact,
 }: PrivyXButtonProps) {
   const { initOAuth } = useLoginWithOAuth();
-  const { getAccessToken, ready, authenticated, logout: privyLogout } = usePrivy();
+  const { getAccessToken, ready, authenticated, user: privyUser, logout: privyLogout } = usePrivy();
+  const { linkTwitter } = useLinkAccount();
   const { signInWithCustomToken, firebaseUser, autoSyncBlockedRef } = useAuth();
   const { showToast } = useToast();
   const [isBusy, setIsBusy] = useState(false);
@@ -52,13 +53,27 @@ export function PrivyXButton({
       // can pick a different X account. But a session that just came
       // back from X authorization (not blocked) must bridge straight
       // into account creation — no second click.
+      let endedLeftoverSession = false;
       if (authenticated && !firebaseUser && autoSyncBlockedRef.current) {
         try { await privyLogout(); } catch { /* fresh OAuth still runs */ }
+        endedLeftoverSession = true;
       }
       autoSyncBlockedRef.current = false;
+      // Google-only Privy session (X not linked yet): X is mandatory,
+      // so link X to this same Privy user instead of bridging again.
+      // After the redirect, PrivySessionSync re-exchanges and the
+      // bridge links by X username to any existing profile.
+      const hasTwitter = (privyUser?.linkedAccounts || []).some(
+        (a: any) => a?.type === 'twitter_oauth'
+      );
+      if (authenticated && !endedLeftoverSession && !hasTwitter) {
+        onBeforeRedirect?.();
+        linkTwitter();
+        return;
+      }
       // If Privy already knows this creator (just authorized on X, or
       // a returning user), skip the X redirect and bridge directly.
-      if (authenticated) {
+      if (authenticated && !endedLeftoverSession) {
         const privyToken = await getAccessToken();
         if (!privyToken) throw new Error('Could not get a sign-in token from X. Please try again.');
         const exchange = await exchangePrivyTokenForFirebase(privyToken);
@@ -68,6 +83,9 @@ export function PrivyXButton({
           xUsername: exchange.xUsername,
           xAvatarUrl: exchange.xAvatarUrl,
           displayName: exchange.displayName,
+          needsXLink: exchange.needsXLink,
+          googleLinked: exchange.googleLinked,
+          googleEmail: exchange.googleEmail,
         });
         showToast({ type: 'success', title: 'Signed in to AkatsukiLabs' });
         onSuccess?.();
@@ -89,6 +107,9 @@ export function PrivyXButton({
           xUsername: exchange.xUsername,
           xAvatarUrl: exchange.xAvatarUrl,
           displayName: exchange.displayName,
+          needsXLink: exchange.needsXLink,
+          googleLinked: exchange.googleLinked,
+          googleEmail: exchange.googleEmail,
         });
         showToast({ type: 'success', title: 'Signed in to AkatsukiLabs' });
         onSuccess?.();

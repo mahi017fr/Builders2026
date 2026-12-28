@@ -201,16 +201,13 @@ export function CreatorOnboardingForm({
   const normalizedXHandle = connectedXHandle;
   const resolvedXUrl = normalizedXHandle ? `https://x.com/${normalizedXHandle}` : '';
 
-  // Username AND nickname auto-select from the connected X account
-  // and lock — typing a different name/handle is what caused wrong
-  // identities on the creators page (e.g. username "never").
-  const xNickname = (userAccount?.displayName || '').trim();
+  // Default the BUILDERS username from the connected X handle (only
+  // until the creator types their own).
   useEffect(() => {
-    if (connectedXHandle) {
-      setUsername(connectedXHandle.toLowerCase());
-      if (xNickname) setDisplayName(xNickname);
+    if (connectedXHandle && !usernameTouched) {
+      setUsername((prev) => prev || connectedXHandle.toLowerCase());
     }
-  }, [connectedXHandle, xNickname]);
+  }, [connectedXHandle, usernameTouched]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,14 +230,10 @@ export function CreatorOnboardingForm({
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const effectiveDisplayName = (
-      (connectedXHandle && xNickname) ||
-      displayName ||
-      fullName
-    ).trim();
+    const effectiveDisplayName = (displayName || fullName).trim();
     const effectiveUsername = (
-      normalizedXHandle ||
       username ||
+      normalizedXHandle ||
       fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_')
     )
       .trim()
@@ -264,7 +257,9 @@ export function CreatorOnboardingForm({
       // for display, so this is only the fallback until the first sync.
       avatarUrl: normalizedXHandle
         ? `https://unavatar.io/twitter/${normalizedXHandle}`
-        : firebaseUser?.photoURL || '',
+        : firebaseUser?.email?.endsWith('@x.privy')
+          ? firebaseUser.photoURL || ''
+          : '',
       country: country.trim(),
       bio: '',
       xUsername: normalizedXHandle ? `@${normalizedXHandle}` : '',
@@ -463,6 +458,28 @@ export function CreatorOnboardingForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
+            <label htmlFor="creator-username" className={cleanLabelClass}>
+              Username <span className="text-amber-400">*</span>
+            </label>
+            <div className="flex items-center rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20 px-3.5 transition-colors">
+              <span className="text-sm text-zinc-600 pr-1.5 select-none">@</span>
+              <input
+                id="creator-username"
+                type="text"
+                value={username}
+                onChange={(e) => {
+                  setUsernameTouched(true);
+                  setUsername(e.target.value.toLowerCase());
+                }}
+                placeholder="alex_web3"
+                className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
+                required
+              />
+            </div>
+            {errors.username && <p className="text-xs text-rose-400">{errors.username}</p>}
+          </div>
+
+          <div className="space-y-1.5">
             <label htmlFor="creator-displayName" className={cleanLabelClass}>
               Display Name <span className="text-amber-400">*</span>
             </label>
@@ -474,7 +491,6 @@ export function CreatorOnboardingForm({
                 setDisplayNameTouched(true);
                 setDisplayName(e.target.value);
               }}
-              readOnly={xConnected}
               placeholder="Alex Rivera"
               className={cleanInputClass}
               required
@@ -602,6 +618,24 @@ export function CreatorOnboardingForm({
             )}
           </div>
 
+          <div className="space-y-1.5">
+            <label htmlFor="creator-followers" className={cleanLabelClass}>
+              Followers <span className="text-amber-400">*</span>
+            </label>
+            <input
+              id="creator-followers"
+              type="number"
+              min={0}
+              value={estimatedFollowers}
+              onChange={(e) => setEstimatedFollowers(e.target.value)}
+              placeholder="5000"
+              className={`${cleanInputClass} font-mono tabular-nums`}
+              required
+            />
+            {errors.estimatedFollowers && (
+              <p className="text-xs text-rose-400">{errors.estimatedFollowers}</p>
+            )}
+          </div>
         </div>
 
         <div className="space-y-1.5">

@@ -38,7 +38,7 @@ import {
   NotificationItem,
   UserAccount,
 } from '../types/builders';
-import { isPrivyXUser } from '../lib/privy';
+import { isPrivyXUser, type PrivyLinkState } from '../lib/privy';
 import {
   isStaffPermission,
   STAFF_PERMISSIONS,
@@ -65,8 +65,18 @@ interface AuthContextValue {
   signInWithX: () => Promise<User>;
   signInWithCustomToken: (
     firebaseToken: string,
-    xIdentity?: { xUsername?: string; xAvatarUrl?: string; displayName?: string }
+    xIdentity?: {
+      xUsername?: string;
+      xAvatarUrl?: string;
+      displayName?: string;
+      needsXLink?: boolean;
+      googleLinked?: boolean;
+      googleEmail?: string;
+    }
   ) => Promise<User>;
+  /** Privy link state: X is mandatory, Google optional (2026-12-28). */
+  privyLink: PrivyLinkState;
+  setPrivyLink: (state: PrivyLinkState) => void;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string, displayName: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
@@ -89,6 +99,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isAdminDoc, setIsAdminDoc] = useState(false);
   const [moderatorProfile, setModeratorProfile] = useState<ModeratorProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [privyLink, setPrivyLink] = useState<PrivyLinkState>({
+    needsXLink: false,
+    googleLinked: false,
+    googleEmail: '',
+    xLinked: false,
+  });
   const privyLogoutRef = useRef<(() => Promise<void>) | null>(null);
   const autoSyncBlockedRef = useRef(false);
 
@@ -248,6 +264,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setNotifications([]);
         setIsAdminDoc(false);
         setModeratorProfile(null);
+        setPrivyLink({ needsXLink: false, googleLinked: false, googleEmail: '', xLinked: false });
         setIsLoading(false);
         return;
       }
@@ -383,9 +400,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // along so it is stored on the account doc automatically.
   const signInWithCustomTokenFn = async (
     firebaseToken: string,
-    xIdentity?: { xUsername?: string; xAvatarUrl?: string; displayName?: string }
+    xIdentity?: {
+      xUsername?: string;
+      xAvatarUrl?: string;
+      displayName?: string;
+      needsXLink?: boolean;
+      googleLinked?: boolean;
+      googleEmail?: string;
+    }
   ): Promise<User> => {
     autoSyncBlockedRef.current = false;
+    if (xIdentity) {
+      setPrivyLink({
+        needsXLink: Boolean(xIdentity.needsXLink),
+        googleLinked: Boolean(xIdentity.googleLinked),
+        googleEmail: xIdentity.googleEmail || '',
+        xLinked: Boolean(xIdentity.xUsername),
+      });
+    }
     const result = await signInWithCustomToken(auth, firebaseToken);
     if (result.user) {
       await ensureUserDoc(result.user, xIdentity);
@@ -460,6 +492,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signInWithX,
         signInWithCustomToken: signInWithCustomTokenFn,
+        privyLink,
+        setPrivyLink,
         signInEmail,
         signUpEmail,
         resendVerificationEmail,

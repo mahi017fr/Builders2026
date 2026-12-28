@@ -13,7 +13,7 @@ const root = (
     <PrivyProvider
       appId={PRIVY_APP_ID}
       config={{
-        loginMethods: ['twitter'],
+        loginMethods: ['twitter', 'google'],
         appearance: { theme: 'dark', accentColor: '#f59e0b' },
         embeddedWallets: {
           // Auto-create an EVM wallet for users without one. NOTE: this

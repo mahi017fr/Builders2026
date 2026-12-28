@@ -36,7 +36,7 @@ import { updateOwnCreatorProfile } from '../../services/firestoreService';
  * usePrivy, so it must live under <PrivyProvider>).
  */
 export function PrivySessionSync() {
-  const { ready, authenticated, getAccessToken, logout: privyLogout } = usePrivy();
+  const { ready, authenticated, user: privyUser, getAccessToken, logout: privyLogout } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
   const { createWallet } = useCreateWallet();
   const {
@@ -45,6 +45,7 @@ export function PrivySessionSync() {
     signInWithCustomToken,
     registerPrivyLogout,
     autoSyncBlockedRef,
+    setPrivyLink,
   } = useAuth();
   const syncingRef = useRef(false);
   const walletCreatingRef = useRef(false);
@@ -82,16 +83,24 @@ export function PrivySessionSync() {
     }
   }, [ready, authenticated, autoSyncBlockedRef]);
 
+  // Bridge Privy -> Firebase, and keep the link state fresh.
+  // Runs when there is no Firebase session yet, and again whenever the
+  // linked-account set changes (e.g. Google-only user just linked X,
+  // or an X creator just linked Google): the re-exchange refreshes
+  // needsXLink/googleLinked and, when the bridge now resolves to a
+  // different UID (X username matched an existing profile), switches
+  // the Firebase session to that account. It never switches away from
+  // a non-Privy Firebase session (admin/moderator email login).
+  const linkedSignature = (privyUser?.linkedAccounts || [])
+    .map((a: any) => `${a?.type}:${a?.subject || a?.username || a?.email || ''}`)
+    .sort()
+    .join('|');
+  const bridgedSignatureRef = useRef('');
   useEffect(() => {
-    if (
-      !ready ||
-      !authenticated ||
-      firebaseUser ||
-      syncingRef.current ||
-      autoSyncBlockedRef.current
-    ) {
+    if (!ready || !authenticated || syncingRef.current || autoSyncBlockedRef.current) {
       return;
     }
+    if (firebaseUser && bridgedSignatureRef.current === linkedSignature) return;
     syncingRef.current = true;
     (async () => {
       try {
@@ -99,13 +108,27 @@ export function PrivySessionSync() {
         if (!privyToken || autoSyncBlockedRef.current) return;
         const exchange = await exchangePrivyTokenForFirebase(privyToken);
         if (autoSyncBlockedRef.current) return;
-        // Pass the verified X identity along so the account doc stores
-        // the X handle + X avatar automatically (no manual step).
-        await signInWithCustomToken(exchange.firebaseToken, {
-          xUsername: exchange.xUsername,
-          xAvatarUrl: exchange.xAvatarUrl,
-          displayName: exchange.displayName,
+        bridgedSignatureRef.current = linkedSignature;
+        setPrivyLink({
+          needsXLink: Boolean(exchange.needsXLink),
+          googleLinked: Boolean(exchange.googleLinked),
+          googleEmail: exchange.googleEmail || '',
+          xLinked: Boolean(exchange.xUsername),
         });
+        const isPrivyDerivedSession =
+          !firebaseUser ||
+          firebaseUser.uid.startsWith('did_privy_') ||
+          (firebaseUser.email || '').endsWith('@x.privy');
+        if (!firebaseUser || (exchange.uid !== firebaseUser.uid && isPrivyDerivedSession)) {
+          await signInWithCustomToken(exchange.firebaseToken, {
+            xUsername: exchange.xUsername,
+            xAvatarUrl: exchange.xAvatarUrl,
+            displayName: exchange.displayName,
+            needsXLink: exchange.needsXLink,
+            googleLinked: exchange.googleLinked,
+            googleEmail: exchange.googleEmail,
+          });
+        }
       } catch {
         // Silent retry (max 5, 1.5s apart): authorization just
         // completed, so account creation must finish on its own.
@@ -123,8 +146,10 @@ export function PrivySessionSync() {
     ready,
     authenticated,
     firebaseUser,
+    linkedSignature,
     getAccessToken,
     signInWithCustomToken,
+    setPrivyLink,
     autoSyncBlockedRef,
     bridgeAttempts,
   ]);

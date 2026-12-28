@@ -167,11 +167,19 @@ async function upsertCreatorXIdentity(
 interface PrivyLinkedAccount {
   type?: string;
   username?: string;
+  email?: string;
   name?: string;
   profile_picture_url?: string;
   profilePictureUrl?: string;
   profile_image_url?: string;
   picture?: string;
+}
+
+function pickGoogleAccount(user: any): PrivyLinkedAccount | null {
+  const accounts: PrivyLinkedAccount[] = Array.isArray(user?.linked_accounts)
+    ? user.linked_accounts
+    : [];
+  return accounts.find((a) => a?.type === 'google_oauth') || null;
 }
 
 function pickTwitterAccount(user: any): PrivyLinkedAccount | null {
@@ -251,10 +259,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         twitter?.picture ||
         ''
     );
-    if (!xUsername) {
+    const google = pickGoogleAccount(privyUser);
+    const googleEmail = (google?.email || '').trim().toLowerCase();
+    const googleLinked = Boolean(google && googleEmail);
+    if (!xUsername && !googleLinked) {
       return res
         .status(400)
-        .json({ error: 'This Privy account has no linked X account.' });
+        .json({ error: 'This Privy account has no linked X or Google account.' });
     }
 
     // 3. Mint a Firebase custom token for the stable UID.
@@ -298,7 +309,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       if (projectId) {
         accessToken = await getAccessToken(serviceAccount);
-        const existingUid = await findProfileUidByUsername(accessToken, projectId, xUsername);
+        const existingUid = xUsername ? await findProfileUidByUsername(accessToken, projectId, xUsername) : null;
         if (existingUid) {
           uid = existingUid;
           linkedToExisting = true;
@@ -314,7 +325,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Lock the verified X name, handle, and avatar onto `creators/{uid}`
     // so public leaderboards always display the X login identity even
     // if the creator edits their displayName/xUrl in profile settings.
-    if (projectId && accessToken) {
+    if (projectId && accessToken && xUsername) {
       try {
         await upsertCreatorXIdentity(accessToken, projectId, uid, {
           xUsername,
@@ -327,18 +338,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const now = Math.floor(Date.now() / 1000);
     const key = await importPKCS8(privateKey, 'RS256');
+    const needsXLink = !xUsername;
     const claims: Record<string, unknown> = {
       email_verified: true,
-      name: xDisplayName,
-      picture: xAvatarUrl,
+      // Google-only: Google display name, and NO picture claim — the
+      // creator avatar must only ever come from X, never a Gmail photo.
+      name: needsXLink ? google?.name || 'Creator' : xDisplayName,
       provider: 'privy',
       privyDid: did,
       xUsername,
+      needsXLink,
+      googleLinked,
     };
-    // New X user: synthetic email (no real email exists). Linked user:
-    // omit email so the existing real email is preserved.
+    if (!needsXLink && xAvatarUrl) claims.picture = xAvatarUrl;
+    // Email claim: a linked Google email is real and verified, so use
+    // it. X-only new users keep the synthetic {username}@x.privy.
+    // Linked-to-existing-profile users: omit email so the profile's
+    // existing real email is never overwritten.
     if (!linkedToExisting) {
-      claims.email = `${xUsername}@x.privy`;
+      claims.email = googleLinked ? googleEmail : `${xUsername}@x.privy`;
     }
     const firebaseToken = await new SignJWT({
       uid,
@@ -356,11 +374,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       firebaseToken,
       uid,
       xUsername,
-      xAvatarUrl,
-      displayName: xDisplayName,
+      xAvatarUrl: needsXLink ? '' : xAvatarUrl,
+      displayName: needsXLink ? google?.name || 'Creator' : xDisplayName,
+      needsXLink,
+      googleLinked,
+      googleEmail: googleLinked ? googleEmail : '',
     });
   } catch (err) {
     console.error('firebase-token bridge error:', err instanceof Error ? err.message : err);
-    return res.status(500).json({ error: 'X sign-in failed. Please try again.' });
+    return res.status(500).json({ error: 'Sign-in failed. Please try again.' });
   }
 }

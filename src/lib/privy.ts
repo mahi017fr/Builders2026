@@ -72,9 +72,23 @@ export function findEmbeddedWallet(
 export interface FirebaseTokenExchange {
   firebaseToken: string;
   uid: string;
+  /** Empty for a Google-only Privy user who has not linked X yet. */
   xUsername: string;
   xAvatarUrl: string;
   displayName: string;
+  /** True when the Privy user has Google but no X linked (X is mandatory). */
+  needsXLink?: boolean;
+  /** True when a Google account is linked to this Privy user. */
+  googleLinked?: boolean;
+  googleEmail?: string;
+}
+
+/** Link state of the current Privy user, shared via AuthContext. */
+export interface PrivyLinkState {
+  needsXLink: boolean;
+  googleLinked: boolean;
+  googleEmail: string;
+  xLinked: boolean;
 }
 
 /** Send a verified Privy access token to the bridge and get a Firebase custom token back. */
@@ -91,7 +105,7 @@ export async function exchangePrivyTokenForFirebase(
     throw new Error(
       typeof data?.error === 'string' && data.error
         ? data.error
-        : 'X sign-in failed. Please try again.'
+        : 'Sign-in failed. Please try again.'
     );
   }
   return data as FirebaseTokenExchange;

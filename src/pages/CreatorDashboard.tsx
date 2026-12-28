@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { useExportWallet, useSendTransaction, useWallets } from '@privy-io/react-auth';
+import { useExportWallet, useLinkAccount, useSendTransaction, useWallets } from '@privy-io/react-auth';
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -588,6 +588,7 @@ export function CreatorDashboard({
     resendVerificationEmail,
     refreshUserRecords,
     logout,
+    privyLink,
     isLoading: authLoading,
   } = useAuth();
   const { showToast } = useToast();
@@ -598,6 +599,9 @@ export function CreatorDashboard({
   // pending — exactly like MyWalletCard does below.
   const { wallets } = useWallets();
   const { exportWallet } = useExportWallet();
+  // Account linking (X mandatory, Google optional — 2026-12-28).
+  // Hook stays with the others, before every early return (#310).
+  const { linkGoogle, linkTwitter } = useLinkAccount();
 
   // Sidebar avatar — fully automatic, never set by hand. Priority:
   //   1. the approved profile's X avatar (already X-swapped on load),
@@ -1170,6 +1174,33 @@ export function CreatorDashboard({
   }
 
   const isApprovedCreator = creatorProfile?.verificationStatus === 'approved';
+
+  // Google-only sign-in: X is mandatory for creators, so the
+  // dashboard/Join stay closed until X is connected to this account.
+  if (privyLink.needsXLink && !isApprovedCreator) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20">
+        <div className="rounded-xl bg-[#111115] border border-amber-400/30 p-8 space-y-5 text-center">
+          <h1 className="font-display text-xl font-bold text-white">
+            Connect your X account
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            You signed in with Google
+            {privyLink.googleEmail ? ` (${privyLink.googleEmail})` : ''}. An X
+            account is required for creators — connect X to open your
+            dashboard. After that, either X or Google sign-in reaches this
+            same account.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button onClick={() => linkTwitter()}>Connect X</Button>
+            <Button variant="secondary" onClick={() => void logout()}>
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Strict Approval Gate: show the manual-review screen or onboarding
   // form until approved. AuthContext listens to the application doc in
@@ -2755,6 +2786,44 @@ export function CreatorDashboard({
                   creators only (the dashboard body only renders after
                   approval); the passphrase is revealed only through
                   Privy's secure export modal, never stored or shown here. */}
+              {/* Account security — Google is optional; linking it lets
+                  the creator sign in with Google too and reveal the
+                  recovery phrase without connecting X again. */}
+              {PRIVY_X_ENABLED && (
+                <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4">
+                  <h3 className="font-display text-lg font-semibold text-white">
+                    Account Security
+                  </h3>
+                  {privyLink.googleLinked ? (
+                    <p className="text-sm text-zinc-300">
+                      Google connected
+                      {privyLink.googleEmail ? (
+                        <>
+                          :{' '}
+                          <span className="font-medium text-white">
+                            {privyLink.googleEmail}
+                          </span>
+                        </>
+                      ) : null}
+                      . You can sign in with X or Google — both open this
+                      same account and wallet.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-sm text-zinc-400 leading-relaxed">
+                        Secure your account with Google (optional). After
+                        linking, you can also sign in with Google and reveal
+                        your recovery phrase without connecting X again. Your
+                        X account stays required.
+                      </p>
+                      <Button type="button" onClick={() => linkGoogle()}>
+                        Secure with Google
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+
               {PRIVY_X_ENABLED && (
                 <MyWalletCard
                   profileWalletAddress={walletAddress}
