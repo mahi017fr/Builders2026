@@ -779,9 +779,18 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         <p className="text-sm text-zinc-400">
           You&apos;re signed in as {firebaseUser.email}, which does not have an active staff permission profile. This console is restricted to the owner admin and active moderators.
         </p>
-        <Button variant="secondary" onClick={onBackToSite}>
-          Return to Platform
-        </Button>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button onClick={() => void logout()}>
+            Sign out &amp; use moderator login
+          </Button>
+          <Button variant="secondary" onClick={onBackToSite}>
+            Return to Platform
+          </Button>
+        </div>
+        <p className="text-xs text-zinc-500">
+          Moderator? You are signed in with a creator account. Sign out first,
+          then sign in here with your moderator username and password.
+        </p>
       </div></div>
     );
   }
