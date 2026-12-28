@@ -109,12 +109,12 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
             <p className={headingClass}>Social</p>
             <ul className={listClass}>
               <li>
-                <a href="https://x.com" target="_blank" rel="noreferrer" className={linkClass}>
+                <a href="https://x.com/labsakatsukigg" target="_blank" rel="noreferrer" className={linkClass}>
                   X (Twitter)
                 </a>
               </li>
               <li>
-                <a href="https://t.me" target="_blank" rel="noreferrer" className={linkClass}>
+                <a href="https://t.me/akatsukilabsgg" target="_blank" rel="noreferrer" className={linkClass}>
                   Telegram
                 </a>
               </li>
