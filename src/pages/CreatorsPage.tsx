@@ -958,7 +958,7 @@ export function CreatorsPage({
                 </div>
                 <p className="flex items-center gap-1.5 font-display text-xl font-bold text-white">
                   {xNameFor(cardCreator)}
-                  {prof?.verified && <CheckCircle2 className="h-5 w-5 fill-sky-500 text-white" />}
+                  {(liveStats[xHandleFor(cardCreator).toLowerCase()]?.verified ?? prof?.verified) && <CheckCircle2 className="h-5 w-5 fill-sky-500 text-white" />}
                 </p>
                 <p className="text-sm text-zinc-400">@{xHandleFor(cardCreator)}</p>
                 <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
