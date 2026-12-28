@@ -20,7 +20,6 @@ import {
   QrCode,
   Search,
   ShieldAlert,
-  Trophy,
   UserCheck,
   Users,
   Wallet,
@@ -66,7 +65,6 @@ import {
   formatNumberCompact,
   formatRelativeTime,
   profileEditSchema,
-  resolveLeaderboardIdentity,
   submissionSchema,
   walletAddressSchema,
 } from '../lib/validation';
@@ -112,7 +110,6 @@ type CreatorTab =
   | 'campaigns'
   | 'submissions'
   | 'rewards'
-  | 'leaderboard'
   | 'notifications'
   | 'settings';
 
@@ -124,7 +121,7 @@ type CreatorTab =
  * which content renders, so every existing in-content navigation
  * (setTab('programs'), setTab('submissions'), …) keeps working.
  */
-type DashSection = 'dashboard' | 'campaigns' | 'rewards' | 'profile' | 'leaderboard';
+type DashSection = 'dashboard' | 'campaigns' | 'rewards' | 'profile';
 
 function sectionForTab(t: CreatorTab): DashSection | 'notifications' {
   switch (t) {
@@ -141,8 +138,6 @@ function sectionForTab(t: CreatorTab): DashSection | 'notifications' {
     case 'verification':
     case 'settings':
       return 'profile';
-    case 'leaderboard':
-      return 'leaderboard';
     case 'notifications':
       return 'notifications';
   }
@@ -181,10 +176,6 @@ const TAB_META: Record<CreatorTab, { title: string; subtitle: string }> = {
     title: 'Rewards',
     subtitle: 'Reward allocations, payout statuses & withdrawal requests.',
   },
-  leaderboard: {
-    title: 'Leaderboard',
-    subtitle: 'Where you stand among verified creators.',
-  },
   notifications: {
     title: 'Notifications',
     subtitle: 'Updates on verification, campaigns, submissions & rewards.',
@@ -205,7 +196,6 @@ const SECTION_MENUS: {
   { id: 'campaigns', label: 'Campaigns', icon: Briefcase, defaultTab: 'programs' },
   { id: 'rewards', label: 'Rewards', icon: Award, defaultTab: 'rewards' },
   { id: 'profile', label: 'Profile', icon: UserCheck, defaultTab: 'profile' },
-  { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, defaultTab: 'leaderboard' },
 ];
 
 const CAMPAIGN_SUB_TABS: { id: CreatorTab; label: string }[] = [
@@ -624,7 +614,6 @@ export function CreatorDashboard({
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [activeCampaigns, setActiveCampaigns] = useState<Campaign[]>([]);
-  const [leaderboard, setLeaderboard] = useState<CreatorProfile[]>([]);
 
   // Verification Application Form State
   const [verForm, setVerForm] = useState({
@@ -741,19 +730,17 @@ export function CreatorDashboard({
     }
     setLoadingData(true);
     try {
-      const [apps, subs, rews, camps, leaders, pays] = await Promise.all([
+      const [apps, subs, rews, camps, pays] = await Promise.all([
         fetchCreatorCampaignApplications(firebaseUser.uid),
         fetchCreatorSubmissions(firebaseUser.uid),
         fetchCreatorRewards(firebaseUser.uid),
         fetchPublicCampaigns({ statusFilter: 'active', pageSize: 20 }),
-        fetchPublicProfiles({ pageSize: 25, sortBy: 'creatorScore' }),
         fetchCreatorPayoutRequests(firebaseUser.uid),
       ]);
       setApplications(apps);
       setSubmissions(subs);
       setRewards(rews);
       setActiveCampaigns(camps.items);
-      setLeaderboard(leaders.items);
       setPayouts(pays);
     } catch (err: any) {
       showToast({
@@ -1278,8 +1265,6 @@ export function CreatorDashboard({
 
   const currentSection = sectionForTab(tab);
 
-  const myRankIndex = leaderboard.findIndex((p) => p.uid === firebaseUser.uid);
-  const myRank = myRankIndex >= 0 ? `#${myRankIndex + 1}` : 'Unranked';
 
   // Tracked campaign posts = the creator's own posts in campaignPosts
   // (submitted through the new API route, metrics from the mirror).
@@ -1823,8 +1808,6 @@ export function CreatorDashboard({
                   ? 'Rewards'
                   : currentSection === 'profile'
                   ? 'Profile'
-                  : currentSection === 'leaderboard'
-                  ? 'Leaderboard'
                   : 'Notifications'}
               </p>
               {tab === 'overview' ? (
@@ -3377,57 +3360,6 @@ export function CreatorDashboard({
                     </table>
                   </div>
                 )}
-              </div>
-            </div>
-          )}
-
-          {tab === 'leaderboard' && (
-            <div className="space-y-5">
-              <p className="text-sm text-zinc-400">
-                Current rank: <span className="font-mono text-white">{myRank}</span>
-              </p>
-              <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
-                      <th className="py-3 px-4 font-medium">Rank</th>
-                      <th className="py-3 px-4 font-medium">Creator</th>
-                      <th className="py-3 px-4 font-medium text-right">Views</th>
-                      <th className="py-3 px-4 font-medium text-right">Score</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.06] text-sm">
-                    {leaderboard.slice(0, 15).map((p, i) => {
-                      const identity = resolveLeaderboardIdentity(p, {
-                        creatorDoc: creatorDocsByUid[p.uid],
-                        userAccount: p.uid === firebaseUser.uid ? userAccount : undefined,
-                        application: p.uid === firebaseUser.uid ? creatorApplication : undefined,
-                      });
-                      return (
-                        <tr
-                          key={p.uid}
-                          className={p.uid === firebaseUser.uid ? 'bg-amber-400/10 dark:bg-white/10' : ''}
-                        >
-                          <td className="py-3 px-4 font-mono text-zinc-400 tabular-nums">
-                            #{i + 1}
-                          </td>
-                          <td className="py-3 px-4 text-white font-medium">
-                            {identity.displayName}{' '}
-                            {identity.xHandle && (
-                              <span className="text-xs text-zinc-500">@{identity.xHandle}</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                            {formatNumberCompact(p.verifiedViews)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-semibold text-amber-400 dark:text-white tabular-nums">
-                            {p.creatorScore.toLocaleString()}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
               </div>
             </div>
           )}
