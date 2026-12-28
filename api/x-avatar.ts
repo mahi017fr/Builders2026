@@ -54,24 +54,38 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     `https://api.fxtwitter.com/2/profile/${encodeURIComponent(handle)}`
   );
   const fxAvatar = toFullSizeAvatar(fx?.user?.avatar_url);
-  if (fxAvatar) {
+  if (fxAvatar || typeof fx?.user?.followers === 'number') {
     res.setHeader(
       'Cache-Control',
-      'public, s-maxage=86400, stale-while-revalidate=604800'
+      'public, s-maxage=300, stale-while-revalidate=3600'
     );
-    return res.status(200).json({ handle, avatarUrl: fxAvatar, source: 'fxtwitter' });
+    return res.status(200).json({
+      handle,
+      avatarUrl: fxAvatar,
+      followers: typeof fx?.user?.followers === 'number' ? fx.user.followers : null,
+      following: typeof fx?.user?.following === 'number' ? fx.user.following : null,
+      postsCount: typeof fx?.user?.statuses === 'number' ? fx.user.statuses : null,
+      source: 'fxtwitter',
+    });
   }
 
   const vx = await fetchJson(
     `https://api.vxtwitter.com/${encodeURIComponent(handle)}`
   );
   const vxAvatar = toFullSizeAvatar(vx?.profile_image_url);
-  if (vxAvatar) {
+  if (vxAvatar || typeof vx?.followers_count === 'number') {
     res.setHeader(
       'Cache-Control',
-      'public, s-maxage=86400, stale-while-revalidate=604800'
+      'public, s-maxage=300, stale-while-revalidate=3600'
     );
-    return res.status(200).json({ handle, avatarUrl: vxAvatar, source: 'vxtwitter' });
+    return res.status(200).json({
+      handle,
+      avatarUrl: vxAvatar,
+      followers: typeof vx?.followers_count === 'number' ? vx.followers_count : null,
+      following: typeof vx?.following_count === 'number' ? vx.following_count : null,
+      postsCount: typeof vx?.tweet_count === 'number' ? vx.tweet_count : null,
+      source: 'vxtwitter',
+    });
   }
 
   // Both mirrors failed or the account has no picture: say so plainly

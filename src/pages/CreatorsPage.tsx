@@ -90,6 +90,11 @@ export function CreatorsPage({
   const [resolvedAvatars, setResolvedAvatars] = useState<
     Record<string, string>
   >({});
+  // Live X counts fetched on page load so follower changes show
+  // here without waiting for the daily sync.
+  const [liveStats, setLiveStats] = useState<
+    Record<string, { followers: number | null; following: number | null; postsCount: number | null }>
+  >({});
   const [avatarsSettled, setAvatarsSettled] = useState(false);
   const [loaderLeaving, setLoaderLeaving] = useState(false);
   const [loaderGone, setLoaderGone] = useState(false);
@@ -234,12 +239,8 @@ export function CreatorsPage({
   useEffect(() => {
     if (loading || !docsLoaded || isSample) return;
     const missing = creators.filter((c) => {
-      const handle = (c.username || '').trim().replace(/^@/, '').toLowerCase();
-      return (
-        handle &&
-        isPlaceholderAvatar(docFor(c)?.profile.avatarUrl) &&
-        !resolvedAvatars[handle]
-      );
+      const handle = xHandleFor(c).toLowerCase();
+      return handle && !liveStats[handle];
     });
     if (missing.length === 0) {
       setAvatarsSettled(true);
@@ -249,18 +250,23 @@ export function CreatorsPage({
     (async () => {
       const entries = await Promise.all(
         missing.map(async (c) => {
-          const handle = (c.username || '')
-            .trim()
-            .replace(/^@/, '')
-            .toLowerCase();
+          const handle = xHandleFor(c).toLowerCase();
           try {
             const res = await fetch(
               `/api/x-avatar?handle=${encodeURIComponent(handle)}`
             );
             const data = await res.json().catch(() => null);
-            return [handle, data?.avatarUrl || ''] as const;
+            return [
+              handle,
+              data?.avatarUrl || '',
+              {
+                followers: data?.followers ?? null,
+                following: data?.following ?? null,
+                postsCount: data?.postsCount ?? null,
+              },
+            ] as const;
           } catch {
-            return [handle, ''] as const;
+            return [handle, '', null] as const;
           }
         })
       );
@@ -268,6 +274,13 @@ export function CreatorsPage({
       setResolvedAvatars((prev) => {
         const next = { ...prev };
         for (const [handle, url] of entries) if (url) next[handle] = url;
+        return next;
+      });
+      setLiveStats((prev) => {
+        const next = { ...prev };
+        for (const [handle, , stats] of entries) {
+          if (stats && stats.followers != null) next[handle] = stats;
+        }
         return next;
       });
       setAvatarsSettled(true);
@@ -523,7 +536,9 @@ export function CreatorsPage({
 
   // ---- Filters ----
   const followersOf = (c: CreatorProfile) =>
-    docFor(c)?.profile.followers ?? null;
+    liveStats[xHandleFor(c).toLowerCase()]?.followers ??
+    docFor(c)?.profile.followers ??
+    null;
   const maxFollowers = Math.max(
     1000,
     ...creators.map((c) => followersOf(c) ?? 0)
@@ -850,9 +865,9 @@ export function CreatorsPage({
         const doc = docFor(cardCreator);
         const prof = doc?.profile;
         const stats: [string, string][] = [
-          ['Followers', prof?.followers != null ? prof.followers.toLocaleString() : '—'],
-          ['Following', prof?.following != null ? prof.following.toLocaleString() : '—'],
-          ['Total Posts', prof?.postsCount != null ? prof.postsCount.toLocaleString() : '—'],
+          ['Followers', (liveStats[xHandleFor(cardCreator).toLowerCase()]?.followers ?? prof?.followers) != null ? (liveStats[xHandleFor(cardCreator).toLowerCase()]?.followers ?? prof?.followers)!.toLocaleString() : '—'],
+          ['Following', (liveStats[xHandleFor(cardCreator).toLowerCase()]?.following ?? prof?.following) != null ? (liveStats[xHandleFor(cardCreator).toLowerCase()]?.following ?? prof?.following)!.toLocaleString() : '—'],
+          ['Total Posts', (liveStats[xHandleFor(cardCreator).toLowerCase()]?.postsCount ?? prof?.postsCount) != null ? (liveStats[xHandleFor(cardCreator).toLowerCase()]?.postsCount ?? prof?.postsCount)!.toLocaleString() : '—'],
           ['Account', prof?.joinedAt ? formatAccountAge(prof.joinedAt) || '—' : '—'],
         ];
         const details: [string, string][] = [
