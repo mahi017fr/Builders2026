@@ -93,7 +93,7 @@ export function CreatorsPage({
   // Live X counts fetched on page load so follower changes show
   // here without waiting for the daily sync.
   const [liveStats, setLiveStats] = useState<
-    Record<string, { followers: number | null; following: number | null; postsCount: number | null }>
+    Record<string, { followers: number | null; following: number | null; postsCount: number | null; joinedAt: string | null }>
   >({});
   const [avatarsSettled, setAvatarsSettled] = useState(false);
   const [loaderLeaving, setLoaderLeaving] = useState(false);
@@ -263,6 +263,7 @@ export function CreatorsPage({
                 followers: data?.followers ?? null,
                 following: data?.following ?? null,
                 postsCount: data?.postsCount ?? null,
+                joinedAt: data?.joinedAt ?? null,
               },
             ] as const;
           } catch {
@@ -868,7 +869,24 @@ export function CreatorsPage({
           ['Followers', (liveStats[xHandleFor(cardCreator).toLowerCase()]?.followers ?? prof?.followers) != null ? (liveStats[xHandleFor(cardCreator).toLowerCase()]?.followers ?? prof?.followers)!.toLocaleString() : '—'],
           ['Following', (liveStats[xHandleFor(cardCreator).toLowerCase()]?.following ?? prof?.following) != null ? (liveStats[xHandleFor(cardCreator).toLowerCase()]?.following ?? prof?.following)!.toLocaleString() : '—'],
           ['Total Posts', (liveStats[xHandleFor(cardCreator).toLowerCase()]?.postsCount ?? prof?.postsCount) != null ? (liveStats[xHandleFor(cardCreator).toLowerCase()]?.postsCount ?? prof?.postsCount)!.toLocaleString() : '—'],
-          ['Account', prof?.joinedAt ? formatAccountAge(prof.joinedAt) || '—' : '—'],
+          [
+            'Account',
+            (() => {
+              const joined =
+                liveStats[xHandleFor(cardCreator).toLowerCase()]?.joinedAt ||
+                prof?.joinedAt;
+              if (!joined) return '—';
+              const days = Math.floor(
+                (Date.now() - new Date(joined).getTime()) / 86400000
+              );
+              if (!Number.isFinite(days) || days < 0) return '—';
+              const years = Math.floor(days / 365);
+              const remDays = days % 365;
+              return years > 0
+                ? `${years}y ${remDays}d old`
+                : `${days}d old`;
+            })(),
+          ],
         ];
         const details: [string, string][] = [
           [

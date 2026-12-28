@@ -65,6 +65,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       followers: typeof fx?.user?.followers === 'number' ? fx.user.followers : null,
       following: typeof fx?.user?.following === 'number' ? fx.user.following : null,
       postsCount: typeof fx?.user?.statuses === 'number' ? fx.user.statuses : null,
+      joinedAt: typeof fx?.user?.joined === 'string' ? fx.user.joined : null,
       source: 'fxtwitter',
     });
   }
@@ -84,6 +85,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       followers: typeof vx?.followers_count === 'number' ? vx.followers_count : null,
       following: typeof vx?.following_count === 'number' ? vx.following_count : null,
       postsCount: typeof vx?.tweet_count === 'number' ? vx.tweet_count : null,
+      joinedAt: typeof vx?.created_at === 'string' ? vx.created_at : null,
       source: 'vxtwitter',
     });
   }
