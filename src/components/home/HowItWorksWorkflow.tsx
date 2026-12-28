@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { CreatorProfile } from '../../types/builders';
 import { ResilientImage } from '../ui/Primitives';
+import { PICK_PFPS } from './pickPfps';
 
 /**
  * "How AkatsukiLabs Works" as a compact connected workflow — two lanes
@@ -194,7 +195,6 @@ export function HowItWorksWorkflow({
   const realCreators = creators.filter(
     (c) => c.verificationStatus === 'approved' && !c.uid.startsWith('sample_'),
   );
-  const pickAvatars = realCreators.slice(0, 3);
 
   const creatorSteps: StepDef[] = [
     {
@@ -283,12 +283,12 @@ export function HowItWorksWorkflow({
       desc: 'Choose vetted creators who match your brief and audience.',
       visual: (
         <div className="flex items-center gap-1.5">
-          {pickAvatars.length > 0 ? (
-            pickAvatars.map((c, i) => (
-              <span key={c.uid} className="relative shrink-0">
+          {PICK_PFPS.map(
+            (src, i) => (
+              <span key={src} className="relative shrink-0">
                 <ResilientImage
-                  src={c.avatarUrl}
-                  alt={c.displayName}
+                  src={src}
+                  alt=""
                   className="w-8 h-8 rounded-full object-cover ring-2 ring-white dark:ring-[#17171C]"
                 />
                 {i === 0 && (
@@ -297,16 +297,7 @@ export function HowItWorksWorkflow({
                   </span>
                 )}
               </span>
-            ))
-          ) : (
-            <>
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="w-8 h-8 rounded-full bg-zinc-200 dark:bg-white/10 ring-2 ring-white dark:ring-[#17171C] shrink-0"
-                />
-              ))}
-            </>
+            )
           )}
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500 ml-1">
             verified only
