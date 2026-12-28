@@ -41,7 +41,7 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
           className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight mt-3"
           style={{ textWrap: 'balance' }}
         >
-          AkatsukiLabs in 20 seconds.
+          AkatsukiLabs in 24 seconds.
         </h2>
         <p className="text-sm sm:text-base text-zinc-400 leading-relaxed mt-3">
           From chasing creators one DM at a time to verified creators, live
@@ -78,7 +78,7 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
             </div>
           )}
           <span className="absolute top-3 right-3 rounded-full bg-black/60 text-white text-xs font-medium px-2.5 py-1 pointer-events-none">
-            0:20
+            0:24
           </span>
         </div>
       </div>
