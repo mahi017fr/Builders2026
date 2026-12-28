@@ -1041,7 +1041,7 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
 
 /* ============ Akatsuki "Cloud Aka" loading animation (LogoLoader) ============
    The cloud draws itself in pure SVG/CSS (no raster image).
-   Cycle 3.2s, loops: gold outline draws (pen) -> white swirls
+   Cycle 1.6s, loops: gold outline draws (pen) -> white swirls
    draw -> gold fill sweeps in -> white outline fades in + shine
    sweep -> hold -> fade.
    The outline path is traced from the real cloud image (viewBox
@@ -1049,36 +1049,36 @@ html.light .creators-spotlight .divide-white\/\[0\.08\] > :not([hidden]) ~ :not(
    draws any path. The svg fades at 85-100% so the loop reset is hidden. */
 .logo-loader {
   position: relative;
-  animation: ll-hold 3.2s ease-in-out infinite;
+  animation: ll-hold 1.6s ease-in-out infinite;
 }
 .ll-cloud-svg {
   position: absolute;
   left: 50%; top: 50%;
   transform: translate(-50%, -50%);
   overflow: visible;
-  animation: ll-draw-reset 3.2s ease infinite;
+  animation: ll-draw-reset 1.6s ease infinite;
 }
 .ll-draw-outline {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: ll-draw-outline 3.2s ease infinite;
+  animation: ll-draw-outline 1.6s ease infinite;
 }
 .ll-draw-swirl {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: ll-draw-swirl 3.2s ease infinite;
+  animation: ll-draw-swirl 1.6s ease infinite;
 }
 .ll-draw-fill {
   clip-path: inset(0 100% 0 0);
-  animation: ll-draw-fill 3.2s ease infinite;
+  animation: ll-draw-fill 1.6s ease infinite;
 }
 .ll-draw-outline-white {
   opacity: 0;
-  animation: ll-draw-outline-white 3.2s ease infinite;
+  animation: ll-draw-outline-white 1.6s ease infinite;
 }
 .ll-draw-shine {
   opacity: 0;
-  animation: ll-draw-shine 3.2s ease infinite;
+  animation: ll-draw-shine 1.6s ease infinite;
 }
 @keyframes ll-draw-outline {
   0%        { stroke-dashoffset: 100; opacity: 1; }

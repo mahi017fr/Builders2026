@@ -94,8 +94,8 @@ function BuildersAppShell() {
   const [submitLoaderLeaving, setSubmitLoaderLeaving] = useState(false);
   const submitLoaderTimers = useRef<number[]>([]);
   const bootStartedAt = useRef(Date.now());
-  const BOOT_MIN_MS = 2000;
-  const BOOT_MAX_MS = 10000;
+  const BOOT_MIN_MS = 700;
+  const BOOT_MAX_MS = 4000;
 
   // Kick off the real-data fetch once (same core data the home page
   // needs: campaigns + public profiles + tracked creator stats).
@@ -122,7 +122,7 @@ function BuildersAppShell() {
   // (and the animation has had its minimum moment), then fade it out.
   useEffect(() => {
     if (booted || leaving) return;
-    if (authLoading || !dataDone) return;
+    if (authLoading) return;
     const remaining = BOOT_MIN_MS - (Date.now() - bootStartedAt.current);
     const t = setTimeout(() => setLeaving(true), Math.max(0, remaining));
     return () => clearTimeout(t);
@@ -131,7 +131,7 @@ function BuildersAppShell() {
   // Unmount the overlay after the fade finishes.
   useEffect(() => {
     if (!leaving) return;
-    const t = setTimeout(() => setBooted(true), 500);
+    const t = setTimeout(() => setBooted(true), 300);
     return () => clearTimeout(t);
   }, [leaving]);
 

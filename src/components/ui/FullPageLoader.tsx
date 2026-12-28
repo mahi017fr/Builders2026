@@ -12,7 +12,7 @@ export function FullPageLoader({ leaving = false }: { leaving?: boolean }) {
     <div
       role="status"
       aria-label="Loading AkatsukiLabs"
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-black transition-opacity duration-500 ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 bg-black transition-opacity duration-300 ${
         leaving ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
