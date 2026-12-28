@@ -701,6 +701,12 @@ export async function adminReviewCreatorApplication(params: {
   const profileRef = doc(db, 'profiles', application.uid);
 
   try {
+    // Idempotent: approving an already-approved creator (double
+    // click, two admins) must not send the notification twice.
+    const currentSnap = await getDoc(appRef);
+    if (currentSnap.exists() && currentSnap.data()?.status === decision) {
+      return;
+    }
     const batch = writeBatch(db);
     batch.update(
       appRef,

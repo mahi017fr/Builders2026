@@ -247,6 +247,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   // Modals / Inline Forms
   const [reviewCreatorTarget, setReviewCreatorTarget] =
     useState<CreatorApplication | null>(null);
+  const [creatorDecisionBusy, setCreatorDecisionBusy] = useState(false);
   const [reviewCreatorFeedback, setReviewCreatorFeedback] = useState('');
 
   const [suspendTarget, setSuspendTarget] = useState<CreatorProfile | null>(null);
@@ -818,6 +819,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     app: CreatorApplication,
     decision: 'approved' | 'rejected' | 'revision_requested'
   ) => {
+    if (creatorDecisionBusy) return;
+    setCreatorDecisionBusy(true);
     try {
       await adminReviewCreatorApplication({
         application: app,
@@ -832,6 +835,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       await loadAll();
     } catch (err: any) {
       showToast({ type: 'error', title: 'Action failed', description: friendlyFirestoreError(err) });
+    } finally {
+      setCreatorDecisionBusy(false);
     }
   };
 
