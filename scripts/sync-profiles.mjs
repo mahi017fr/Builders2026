@@ -20,17 +20,34 @@
 import { listDocs } from "./lib/firestore-admin.mjs";
 import { syncOneCreator, readPrevCreator, randomDelay } from "./lib/creator-sync.mjs";
 
+const cleanHandle = (v) =>
+  typeof v === "string" ? v.trim().replace(/^@/, "").toLowerCase() : "";
+
 async function fetchVerifiedCreators() {
-  const profiles = await listDocs("profiles");
+  const [profiles, users, applications] = await Promise.all([
+    listDocs("profiles"),
+    listDocs("users").catch(() => []),
+    listDocs("creatorApplications").catch(() => []),
+  ]);
+  const userById = new Map(users.map((u) => [u.id, u]));
+  const appByUid = new Map(
+    applications.filter((a) => a.uid).map((a) => [a.uid, a])
+  );
   return profiles
-    .filter(
-      (p) =>
-        p.verificationStatus === "approved" &&
-        p.isPublic === true &&
-        typeof p.username === "string" &&
-        p.username
-    )
-    .map((p) => ({ uid: p.id, handle: p.username.toLowerCase() }));
+    .filter((p) => p.verificationStatus === "approved" && p.isPublic === true)
+    .map((p) => {
+      // The real X handle is auto-selected from the verified X
+      // sign-in (users.xUsername) or the application — the typed
+      // username is only a last resort, since it can be wrong
+      // (e.g. ASHIK typed "never", so nothing synced for him).
+      const handle =
+        cleanHandle(userById.get(p.id)?.xUsername) ||
+        cleanHandle(appByUid.get(p.id)?.xUsername) ||
+        cleanHandle(p.xUsername) ||
+        cleanHandle(p.username);
+      return { uid: p.id, handle };
+    })
+    .filter((c) => c.handle);
 }
 
 async function main() {

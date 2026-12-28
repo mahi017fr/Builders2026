@@ -161,7 +161,10 @@ export function CreatorsPage({
       if (!mounted) return;
       setDocsLoaded(true);
       const map: Record<string, CreatorDoc> = {};
-      for (const d of docs) map[d.xHandle.toLowerCase()] = d;
+      for (const d of docs) {
+        map[d.xHandle.toLowerCase()] = d;
+        if (d.uid) map[`uid:${d.uid}`] = d;
+      }
       setCreatorDocs(map);
     });
     return () => {
@@ -202,6 +205,7 @@ export function CreatorsPage({
   }, [selectedCreator]);
 
   const docFor = (c: CreatorProfile): CreatorDoc | undefined =>
+    creatorDocs[`uid:${c.uid}`] ||
     creatorDocs[(c.username || '').toLowerCase()];
 
   /**
