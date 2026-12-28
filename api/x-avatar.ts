@@ -66,6 +66,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       following: typeof fx?.user?.following === 'number' ? fx.user.following : null,
       postsCount: typeof fx?.user?.statuses === 'number' ? fx.user.statuses : null,
       joinedAt: typeof fx?.user?.joined === 'string' ? fx.user.joined : null,
+      verified:
+        typeof fx?.user?.verification?.verified === 'boolean'
+          ? fx.user.verification.verified
+          : null,
       source: 'fxtwitter',
     });
   }
@@ -86,6 +90,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       following: typeof vx?.following_count === 'number' ? vx.following_count : null,
       postsCount: typeof vx?.tweet_count === 'number' ? vx.tweet_count : null,
       joinedAt: typeof vx?.created_at === 'string' ? vx.created_at : null,
+      // Vx has no verified field; carry Fx's answer when it gave one.
+      verified:
+        typeof fx?.user?.verification?.verified === 'boolean'
+          ? fx.user.verification.verified
+          : null,
       source: 'vxtwitter',
     });
   }

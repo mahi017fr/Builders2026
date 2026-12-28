@@ -93,7 +93,7 @@ export function CreatorsPage({
   // Live X counts fetched on page load so follower changes show
   // here without waiting for the daily sync.
   const [liveStats, setLiveStats] = useState<
-    Record<string, { followers: number | null; following: number | null; postsCount: number | null; joinedAt: string | null }>
+    Record<string, { followers: number | null; following: number | null; postsCount: number | null; joinedAt: string | null; verified: boolean | null }>
   >({});
   const [avatarsSettled, setAvatarsSettled] = useState(false);
   const [loaderLeaving, setLoaderLeaving] = useState(false);
@@ -264,6 +264,7 @@ export function CreatorsPage({
                 following: data?.following ?? null,
                 postsCount: data?.postsCount ?? null,
                 joinedAt: data?.joinedAt ?? null,
+                verified: typeof data?.verified === 'boolean' ? data.verified : null,
               },
             ] as const;
           } catch {
@@ -573,7 +574,12 @@ export function CreatorsPage({
     ) {
       return false;
     }
-    if (verifiedOnly && docFor(c)?.profile.verified !== true) return false;
+    if (
+      verifiedOnly &&
+      (liveStats[xHandleFor(c).toLowerCase()]?.verified ??
+        docFor(c)?.profile.verified) !== true
+    )
+      return false;
     return true;
   };
 
@@ -582,7 +588,9 @@ export function CreatorsPage({
     .map((c) => ({
       creator: c,
       followers: followersOf(c),
-      verified: docFor(c)?.profile.verified === true,
+      verified:
+        liveStats[xHandleFor(c).toLowerCase()]?.verified ??
+        docFor(c)?.profile.verified === true,
       avatarUrl: avatarFor(c),
       displayName: xNameFor(c),
       handle: xHandleFor(c),
