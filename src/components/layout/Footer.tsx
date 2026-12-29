@@ -118,6 +118,11 @@ export function Footer({ onNavigate, onOpenAuth }: FooterProps) {
                   Telegram
                 </a>
               </li>
+              <li>
+                <a href="https://discord.gg/GZ5a47dUq" target="_blank" rel="noreferrer" className={linkClass}>
+                  Discord
+                </a>
+              </li>
             </ul>
           </div>
         </div>
