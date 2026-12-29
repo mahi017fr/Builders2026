@@ -134,13 +134,26 @@ export function GlowTaglineCta({
       {/* Planet horizon */}
       <svg aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 w-[160%] max-w-none -translate-x-1/2 sm:w-[120%]" viewBox="0 0 1200 260" preserveAspectRatio="none">
         <defs>
-          <linearGradient id="cta-rim" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#B8BCC6" stopOpacity="0" />
-            <stop offset="22%" stopColor="#B8BCC6" />
-            <stop offset="50%" stopColor="#F4F4F5" />
-            <stop offset="78%" stopColor="#B8BCC6" />
-            <stop offset="100%" stopColor="#B8BCC6" stopOpacity="0" />
+          <linearGradient id="cta-rim" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0" />
+            <stop offset="18%" stopColor="#D97706" stopOpacity="0.65" />
+            <stop offset="50%" stopColor="#FEF08A" stopOpacity="1" />
+            <stop offset="82%" stopColor="#D97706" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
           </linearGradient>
+          <linearGradient id="cta-aura" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0" />
+            <stop offset="22%" stopColor="#F59E0B" stopOpacity="0.45" />
+            <stop offset="50%" stopColor="#FACC15" stopOpacity="0.9" />
+            <stop offset="78%" stopColor="#F59E0B" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+          </linearGradient>
+          <filter id="ctaArcGlowSm" x="-10%" y="-80%" width="120%" height="260%">
+            <feGaussianBlur stdDeviation="5" />
+          </filter>
+          <filter id="ctaArcGlowLg" x="-10%" y="-120%" width="120%" height="340%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
           <radialGradient id="cta-planet" cx="50%" cy="0%" r="90%">
             <stop offset="0%" stopColor="rgba(232,211,160,0.14)" />
             <stop offset="45%" stopColor="rgba(184,188,198,0.05)" />
@@ -148,9 +161,10 @@ export function GlowTaglineCta({
           </radialGradient>
         </defs>
         <path d="M-40,262 L-40,210 Q600,-60 1240,210 L1240,262 Z" fill="url(#cta-planet)" />
-        <path className="cta-horizon-glow" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="rgba(232,211,160,0.35)" strokeWidth="10" strokeLinecap="round" />
-        <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-rim)" strokeWidth="1.6" />
-        <path className="cta-horizon-travel" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="#F4F4F5" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="90 1150" />
+        <path className="cta-horizon-glow" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-aura)" strokeWidth="18" filter="url(#ctaArcGlowLg)" opacity="0.55" />
+        <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-aura)" strokeWidth="6" filter="url(#ctaArcGlowSm)" opacity="0.85" />
+        <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-rim)" strokeWidth="2.2" />
+        <path className="cta-horizon-travel" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="#FDE68A" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="90 1150" />
       </svg>
     </section>
   );

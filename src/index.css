@@ -1562,3 +1562,5 @@ html.light .cta-flowing {
 @media (prefers-reduced-motion: reduce) {
   .cta-star, .cta-horizon-glow, .cta-horizon-travel, .cta-flowing, .cta-primary::after { animation: none !important; }
 }
+.cta-horizon-glow { filter: none; }
+.cta-horizon-travel { filter: drop-shadow(0 0 7px rgba(250,204,21,0.95)); }
