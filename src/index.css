@@ -1506,3 +1506,31 @@ html.light .flow3d-center {
   background-clip: text;
   animation-duration: 3.8s;
 }
+
+/* Tagline section animation: continuous and clearly visible on
+   both sides (hero glitch is mostly idle, which looked empty here). */
+@keyframes flow-box-pulse {
+  0%, 100% { opacity: 0.55; transform: translate3d(0, 0, 0); }
+  50% { opacity: 1; transform: translate3d(0, -6px, 0); }
+}
+@keyframes flow-streak-move {
+  0% { opacity: 0.25; transform: translate3d(-24px, 0, 0); }
+  50% { opacity: 1; transform: translate3d(24px, 0, 0); }
+  100% { opacity: 0.25; transform: translate3d(-24px, 0, 0); }
+}
+@keyframes flow-vline-move {
+  0% { opacity: 0.3; transform: translate3d(0, -18px, 0); }
+  50% { opacity: 1; transform: translate3d(0, 18px, 0); }
+  100% { opacity: 0.3; transform: translate3d(0, -18px, 0); }
+}
+.flow-anim .hero-box-glitch {
+  animation: flow-box-pulse 3.6s ease-in-out infinite;
+}
+.flow-anim .animate-bg-streak-a,
+.flow-anim .animate-bg-streak-b {
+  animation: flow-streak-move 4.2s ease-in-out infinite;
+}
+.flow-anim .animate-line-v-glitch {
+  animation: flow-vline-move 4.6s ease-in-out infinite;
+}
+.flow-anim .hero-text-shine { animation-duration: 3.2s; }
