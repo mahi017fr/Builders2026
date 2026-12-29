@@ -150,15 +150,11 @@ function StepCard({ step }: { step: StepDef }) {
         {step.num}
       </span>
       <span className="wf-dot" aria-hidden="true" />
-      <div className="flex items-start gap-3">
-        <span className="wf-icon-tile">{step.icon}</span>
-        <div>
-          <h4 className="font-display text-[15px] font-semibold text-white leading-snug">
-            {step.title}
-          </h4>
-          <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{step.desc}</p>
-        </div>
-      </div>
+      <span className="absolute top-4 right-4 text-zinc-400">{step.icon}</span>
+      <h4 className="font-display text-[15px] font-semibold text-white leading-snug pr-8">
+        {step.title}
+      </h4>
+      <p className="text-xs text-zinc-400 mt-1 leading-relaxed pr-6">{step.desc}</p>
       <div className="mt-auto pt-3">
         <div className="rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/[0.06] px-2.5 py-2">
           {step.visual}
@@ -172,8 +168,8 @@ function StepCard({ step }: { step: StepDef }) {
 
 function StepConnector() {
   return (
-    <div className="wf-connector" aria-hidden="true">
-      <span className="wf-connector-dot" />
+    <div className="shrink-0 w-7 h-7 self-center hidden lg:flex items-center justify-center" aria-hidden="true">
+      <ArrowRight className="w-4 h-4 text-zinc-500" />
     </div>
   );
 }
@@ -211,7 +207,7 @@ export function HowItWorksWorkflow({
       num: '01',
       title: 'Connect X & Get Verified',
       desc: 'Link your X account — our team reviews your creator profile manually.',
-      icon: <XMark className="w-6 h-6" />,
+      icon: <XMark className="w-5 h-5" />,
       visual: (
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
@@ -230,7 +226,7 @@ export function HowItWorksWorkflow({
       num: '02',
       title: 'Join a Campaign',
       desc: 'Apply to live reward pools that fit your niche and audience.',
-      icon: <Megaphone className="w-6 h-6" />,
+      icon: <Megaphone className="w-5 h-5" />,
       visual: (
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
@@ -246,7 +242,7 @@ export function HowItWorksWorkflow({
       num: '03',
       title: 'Post & Track Live',
       desc: 'Publish on X and watch views and engagement update live.',
-      icon: <BarChart3 className="w-6 h-6" />,
+      icon: <BarChart3 className="w-5 h-5" />,
       visual: (
         <div>
           <div className="flex items-center justify-between mb-1.5">
@@ -266,7 +262,7 @@ export function HowItWorksWorkflow({
       num: '04',
       title: 'Get Paid in USDC',
       desc: 'Approved deliverables pay out in USDC, instantly.',
-      icon: <Wallet className="w-6 h-6" />,
+      icon: <Wallet className="w-5 h-5" />,
       visual: <PayoutVisual />,
     },
   ];
@@ -276,7 +272,7 @@ export function HowItWorksWorkflow({
       num: '01',
       title: 'Apply & Set Brief',
       desc: 'Share your goals and reward pool — we shape the brief.',
-      icon: <FileText className="w-6 h-6" />,
+      icon: <FileText className="w-5 h-5" />,
       visual: (
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
@@ -296,7 +292,7 @@ export function HowItWorksWorkflow({
       num: '02',
       title: 'Pick Verified Creators',
       desc: 'Choose vetted creators who match your brief and audience.',
-      icon: <Users className="w-6 h-6" />,
+      icon: <Users className="w-5 h-5" />,
       visual: (
         <div className="flex items-center gap-1.5">
           {PICK_PFPS.map(
@@ -325,14 +321,14 @@ export function HowItWorksWorkflow({
       num: '03',
       title: 'Track Performance Live',
       desc: 'Views, engagement, and submissions update live.',
-      icon: <TrendingUp className="w-6 h-6" />,
+      icon: <TrendingUp className="w-5 h-5" />,
       visual: <InsightsVisual />,
     },
     {
       num: '04',
       title: 'Pay Instantly on Approval',
       desc: 'Approve a deliverable — the creator is paid in USDC.',
-      icon: <Wallet className="w-6 h-6" />,
+      icon: <Wallet className="w-5 h-5" />,
       visual: <PayoutVisual />,
     },
   ];
@@ -348,6 +344,7 @@ export function HowItWorksWorkflow({
         <p className="text-sm sm:text-base text-zinc-400">
           Structured execution for Web3 protocol teams and verified independent creators.
         </p>
+        <span className="block mx-auto h-px w-16 bg-white/25" aria-hidden="true" />
       </div>
 
       <div className="relative space-y-10">

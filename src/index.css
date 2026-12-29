@@ -1652,3 +1652,19 @@ html.light .wf-btn { background: #18181b; color: #fafafa; border-color: rgba(0,0
   .wf-icon-tile { width: 44px; height: 44px; border-radius: 13px; }
   .wf-lane-icon { width: 48px; height: 48px; border-radius: 15px; transform: none; }
 }
+
+/* Workflow cards: flat dark, professional (reference layout). */
+.wf-card {
+  background: #0a0a0c;
+  border: 1px solid rgba(255,255,255,0.09);
+  box-shadow: none;
+}
+.wf-dot { display: none; }
+.wf-lane-icon {
+  width: 40px; height: 40px; border-radius: 12px; transform: none;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: none;
+}
+html.light .wf-card { background: #ffffff; border-color: rgba(0,0,0,0.09); box-shadow: 0 6px 20px rgba(0,0,0,0.05); }
+html.light .wf-lane-icon { background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.09); color: #18181b; }
