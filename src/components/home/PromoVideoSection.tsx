@@ -44,7 +44,7 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
         </p>
       </div>
 
-      <div className="mt-8 sm:mt-10 max-w-4xl mx-auto">
+      <div className="mt-8 sm:mt-10 max-w-2xl mx-auto">
         <div className="relative rounded-2xl bg-[#0D0D11] border border-amber-400/25 overflow-hidden shadow-[0_0_60px_-15px_rgba(245,158,11,0.35)]">
           <video
             className="w-full aspect-video object-cover block"
