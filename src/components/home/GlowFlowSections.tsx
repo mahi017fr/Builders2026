@@ -103,14 +103,14 @@ export function GlowTaglineCta({
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-zinc-900 shadow-[0_0_24px_rgba(250,204,21,0.35)] transition-colors hover:bg-amber-300"
+            className="rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-zinc-900 shadow-[0_0_24px_rgba(250,204,21,0.35)] transition-colors hover:bg-amber-300 dark:bg-white dark:text-zinc-900 dark:shadow-[0_0_24px_rgba(255,255,255,0.35)] dark:hover:bg-zinc-200"
           >
             Join as Creator
           </button>
           <button
             type="button"
             onClick={() => onNavigate('partnership')}
-            className="rounded-full border-2 border-amber-400 px-6 py-3 text-sm font-semibold text-amber-600 transition-colors hover:bg-amber-400/10 dark:text-amber-400"
+            className="rounded-full border-2 border-amber-400 px-6 py-3 text-sm font-semibold text-amber-600 transition-colors hover:bg-amber-400/10 dark:border-white dark:text-white dark:hover:bg-white/10"
           >
             Run Campaign
           </button>
