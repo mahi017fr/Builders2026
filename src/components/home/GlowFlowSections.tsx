@@ -68,15 +68,22 @@ export function GlowTaglineCta({
             light; the centre cloud is the golden main logo in both
             modes. Icons are sized up so they read clearly without
             a tile around them (cloud biggest). */}
-        <div className="flex items-center justify-center gap-6 sm:gap-8">
-          <Users className="h-9 w-9 sm:h-10 sm:w-10 text-amber-400 dark:text-white" />
-          <img
-            src={AKATSUKI_CLOUD_SRC}
-            alt="Akatsuki cloud"
-            className="h-20 w-20 sm:h-24 sm:w-24 object-contain"
-            style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.30))' }}
-          />
-          <TrendingUp className="h-9 w-9 sm:h-10 sm:w-10 text-amber-400 dark:text-white" />
+        {/* 3D glowing icon tiles (Nexora-style, site gold): centre
+            cloud tile lit up, side tiles dimmer and tilted away. */}
+        <div className="flow3d-row" aria-hidden="true">
+          <span className="flow3d-tile flow3d-side flow3d-left">
+            <Users className="h-8 w-8 sm:h-10 sm:w-10" />
+          </span>
+          <span className="flow3d-tile flow3d-center">
+            <img
+              src={AKATSUKI_CLOUD_SRC}
+              alt=""
+              className="h-14 w-14 sm:h-20 sm:w-20 object-contain"
+            />
+          </span>
+          <span className="flow3d-tile flow3d-side flow3d-right">
+            <TrendingUp className="h-8 w-8 sm:h-10 sm:w-10" />
+          </span>
         </div>
 
         <h2
