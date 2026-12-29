@@ -147,7 +147,7 @@ type StepDef = {
 function StepCard({ step }: { step: StepDef }) {
   return (
     <div className="wf-card relative flex-1 rounded-3xl p-5 pt-6 flex flex-col">
-      <span className="absolute -top-3 left-4 w-8 h-8 rounded-full bg-white text-zinc-900 text-xs font-bold flex items-center justify-center shadow-md">
+      <span className="absolute -top-3 left-4 w-8 h-8 rounded-full text-zinc-900 text-xs font-bold flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
         {step.num}
       </span>
       <span className="wf-dot" aria-hidden="true" />
@@ -218,7 +218,7 @@ export function HowItWorksWorkflow({
           <span className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
             <XMark className="w-4 h-4" />
           </span>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 dark:bg-white text-zinc-900">
+          <span className="wf-btn">
             Connect X
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
@@ -237,7 +237,7 @@ export function HowItWorksWorkflow({
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
             Reward pool · USDC
           </span>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 dark:bg-white text-zinc-900">
+          <span className="wf-btn">
             Join
           </span>
         </div>

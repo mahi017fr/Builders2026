@@ -1631,3 +1631,13 @@ html.light .wf-icon-tile, html.light .wf-lane-icon {
   border-color: rgba(180,83,9,0.2);
   box-shadow: 0 12px 24px rgba(180,83,9,0.16);
 }
+
+/* Flat professional pill buttons in workflow cards — no glow. */
+.wf-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 16px; border-radius: 999px;
+  background: #18181b; color: #fafafa;
+  border: 1px solid rgba(255,255,255,0.16);
+  font-size: 12px; font-weight: 600; box-shadow: none;
+}
+html.light .wf-btn { background: #18181b; color: #fafafa; border-color: rgba(0,0,0,0.2); }
