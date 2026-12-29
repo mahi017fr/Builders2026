@@ -55,7 +55,7 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
             muted
             loop
             playsInline
-            preload="auto"
+            preload="none"
             aria-label="AkatsukiLabs promo video"
           />
           <span className="absolute top-3 right-3 rounded-full bg-black/60 text-white text-xs font-medium px-2.5 py-1 pointer-events-none">

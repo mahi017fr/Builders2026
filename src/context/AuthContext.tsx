@@ -300,10 +300,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       );
 
-      unsubProfile = onSnapshot(
+      // Public profile + owner-only private fields (telegram/discord/
+      // walletAddress in profilePrivate) merged into one object so the
+      // dashboard keeps reading creatorProfile.walletAddress etc.
+      let publicProfile: CreatorProfile | null = null;
+      let privateFields: Record<string, unknown> = {};
+      const publishProfile = () =>
+        setCreatorProfile(
+          publicProfile ? { ...publicProfile, ...privateFields } : null
+        );
+      const unsubPrivate = onSnapshot(
+        doc(db, 'profilePrivate', user.uid),
+        (snap) => {
+          privateFields = snap.exists() ? snap.data() : {};
+          publishProfile();
+        },
+        () => {
+          privateFields = {};
+          publishProfile();
+        }
+      );
+      unsubProfile = () => unsubPrivate();
+      const unsubPublicProfile = onSnapshot(
         doc(db, 'profiles', user.uid),
         (snap) => {
-          setCreatorProfile(snap.exists() ? (snap.data() as CreatorProfile) : null);
+          publicProfile = snap.exists() ? (snap.data() as CreatorProfile) : null;
+          publishProfile();
           markArrived('profile');
         },
         (err) => {
@@ -311,6 +333,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
         }
       );
+      const unsubBothProfiles = unsubProfile;
+      unsubProfile = () => {
+        unsubBothProfiles();
+        unsubPublicProfile();
+      };
 
       unsubApp = onSnapshot(
         doc(db, 'creatorApplications', user.uid),

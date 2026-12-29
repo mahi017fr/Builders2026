@@ -297,13 +297,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 2. The caller's connected X handle, read server-side from their
     //    own profile/user docs. Never trust a browser-sent handle.
     const accessToken = await getAccessToken(serviceAccount);
-    const [profileFields, userFields, creatorFields, campaignFields] =
+    const [profileFields, userFields, creatorFields, campaignFields, campaignAppFields] =
       await Promise.all([
         readDoc(accessToken, projectId, `profiles/${uid}`),
         readDoc(accessToken, projectId, `users/${uid}`),
         readDoc(accessToken, projectId, `creators/${uid}`),
         readDoc(accessToken, projectId, `campaigns/${encodeURIComponent(campaignId)}`),
+        // Doc ID format verified in firestoreService.applyToCampaign:
+        // `${campaignId}_${creatorUid}`, status pending -> approved.
+        readDoc(accessToken, projectId, `campaignApplications/${encodeURIComponent(`${campaignId}_${uid}`)}`),
       ]);
+    if (!campaignAppFields || stringField(campaignAppFields, 'status') !== 'approved') {
+      return res.status(403).json({
+        error: 'You must be approved for this campaign before submitting a post.',
+      });
+    }
     // Only approved creators may submit, and only to a live campaign.
     if (!profileFields || stringField(profileFields, 'verificationStatus') !== 'approved') {
       return res.status(403).json({ error: 'Only approved creators can submit campaign posts.' });

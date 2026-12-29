@@ -7,7 +7,6 @@ import {
   fetchPublicCampaigns,
   fetchPublicProfiles,
 } from '../services/firestoreService';
-import { SAMPLE_CREATORS } from '../lib/demoData';
 import { useAuth } from '../context/AuthContext';
 import { isPrivyXUser } from '../lib/privy';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
@@ -97,15 +96,15 @@ export function HomePage({
         // Programs section is blank (no boxes) — never sample data.
         if (campRes.items.length === 0 && profRes.items.length === 0) {
           setCampaigns([]);
-          setCreators(SAMPLE_CREATORS);
+          setCreators([]);
         } else {
           setCampaigns(campRes.items);
-          setCreators(profRes.items.length > 0 ? profRes.items : SAMPLE_CREATORS);
+          setCreators(profRes.items);
         }
       } catch {
         if (!mounted) return;
         setCampaigns([]);
-        setCreators(SAMPLE_CREATORS);
+        setCreators([]);
       }
     }
     void load();

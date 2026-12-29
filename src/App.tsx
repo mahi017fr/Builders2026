@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AppRoute, Campaign, CreatorProfile } from './types/builders';
-import { SAMPLE_CAMPAIGNS, SAMPLE_CREATORS } from './lib/demoData';
+import { SAMPLE_CAMPAIGNS } from './lib/demoData';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -43,8 +43,7 @@ function parseRoute(pathname: string): ParsedRoute {
   }
   if (first === 'creators') {
     if (!second) return noSelection('creators');
-    const creator = SAMPLE_CREATORS.find((c) => c.uid === second || c.username === second) ?? null;
-    return creator ? { route: 'creator-detail', campaign: null, creator } : noSelection('creators');
+    return noSelection('creators');
   }
   const simple: AppRoute[] = ['join', 'partnership', 'about', 'terms', 'privacy', 'dashboard', 'admin'];
   if (simple.includes(first as AppRoute)) return noSelection(first as AppRoute);

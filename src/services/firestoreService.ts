@@ -17,7 +17,7 @@ import {
   QueryDocumentSnapshot,
   DocumentData,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { applyCreatorAvatars } from '../lib/xAvatar';
 import {
   AdminLog,
@@ -352,15 +352,28 @@ export async function updateOwnCreatorProfile(
   if (payload.xUrl !== undefined) allowed.xUrl = payload.xUrl;
   if (payload.isPublic !== undefined) allowed.isPublic = payload.isPublic;
   if (payload.avatarUrl) allowed.avatarUrl = payload.avatarUrl;
-  if (payload.discord) allowed.discord = payload.discord;
-  if (payload.telegram) allowed.telegram = payload.telegram;
   if (payload.youtubeUrl) allowed.youtubeUrl = payload.youtubeUrl;
   if (payload.portfolioUrl) allowed.portfolioUrl = payload.portfolioUrl;
   if (payload.specialty) allowed.specialty = payload.specialty;
-  if (payload.walletAddress) allowed.walletAddress = payload.walletAddress;
+  // Private fields (telegram/discord/walletAddress) live in the
+  // owner/admin-only profilePrivate collection, never in the public
+  // profiles doc.
+  const privateFields: Record<string, unknown> = {};
+  if (payload.discord) privateFields.discord = payload.discord;
+  if (payload.telegram) privateFields.telegram = payload.telegram;
+  if (payload.walletAddress) privateFields.walletAddress = payload.walletAddress;
 
   try {
-    await updateDoc(doc(db, 'profiles', uid), allowed);
+    if (Object.keys(privateFields).length > 0) {
+      await setDoc(
+        doc(db, 'profilePrivate', uid),
+        { uid, ...privateFields, updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+    }
+    if (Object.keys(allowed).length > 1) {
+      await updateDoc(doc(db, 'profiles', uid), allowed);
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `profiles/${uid}`);
   }
@@ -551,34 +564,32 @@ export async function createPayoutRequest(params: {
   walletAddress: string;
 }): Promise<string> {
   const amount = Math.floor(Number(params.amount));
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Enter a withdrawal amount greater than 0 USDC.');
+  if (!Number.isFinite(amount) || amount < 10) {
+    throw new Error('Minimum withdrawal is 10 USDC.');
   }
   const walletAddress = (params.walletAddress || '').trim();
   if (walletAddress.length < 20 || walletAddress.length > 100) {
     throw new Error('Add your USDC payout wallet address first.');
   }
-  const payoutId = makeId('payout');
-  const ref = doc(db, 'payoutRequests', payoutId);
-  try {
-    await setDoc(
-      ref,
-      cleanOptional({
-        payoutId,
-        creatorUid: params.creatorUid,
-        creatorName: params.creatorName,
-        amount,
-        currency: 'USDC',
-        walletAddress,
-        status: 'pending',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      })
-    );
-    return payoutId;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, 'payoutRequests');
+  // Created server-side only: the API verifies the Firebase token,
+  // the 10 USDC minimum, and the available balance (approved rewards
+  // minus paid minus pending requests). Direct client creates are
+  // blocked in firestore.rules.
+  const idToken = await auth.currentUser?.getIdToken();
+  if (!idToken) throw new Error('Sign in again to request a payout.');
+  const res = await fetch('/api/create-payout-request', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ amount, walletAddress }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'Could not create the payout request. Try again.');
   }
+  return data.payoutId as string;
 }
 
 /** A creator's own payout (withdrawal) requests, newest first. */
@@ -701,12 +712,6 @@ export async function adminReviewCreatorApplication(params: {
   const profileRef = doc(db, 'profiles', application.uid);
 
   try {
-    // Idempotent: approving an already-approved creator (double
-    // click, two admins) must not send the notification twice.
-    const currentSnap = await getDoc(appRef);
-    if (currentSnap.exists() && currentSnap.data()?.status === decision) {
-      return;
-    }
     const batch = writeBatch(db);
     batch.update(
       appRef,
@@ -737,8 +742,6 @@ export async function adminReviewCreatorApplication(params: {
               ? application.bio.trim()
               : `Verified Web3 creator covering ${application.audienceSummary}.`,
           xUrl: application.xUrl,
-          discord: application.discord,
-          telegram: application.telegram,
           youtubeUrl: application.youtubeUrl,
           portfolioUrl: application.portfolioUrl,
           // Firestore rules cap profile specialty at 120 chars while the
@@ -760,6 +763,17 @@ export async function adminReviewCreatorApplication(params: {
           verificationStatus: 'approved',
           updatedAt: serverTimestamp(),
         })
+      );
+      // Contact handles go to the owner/admin-only private doc.
+      batch.set(
+        doc(db, 'profilePrivate', application.uid),
+        cleanOptional({
+          uid: application.uid,
+          discord: application.discord,
+          telegram: application.telegram,
+          updatedAt: serverTimestamp(),
+        }),
+        { merge: true }
       );
     } else {
       // Rejected / revision requested: hide the profile from the public
@@ -866,6 +880,7 @@ export async function adminDeleteCreator(params: {
   try {
     const refs = [
       doc(db, 'profiles', uid),
+      doc(db, 'profilePrivate', uid),
       doc(db, 'creatorApplications', uid),
       doc(db, 'users', uid),
       doc(db, 'creators', uid),

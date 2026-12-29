@@ -205,8 +205,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'username', 'displayName', 'avatarUrl', 'country', 'showCountry',
-          'bio', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
-          'specialty', 'walletAddress', 'reviewedAudienceSize', 'lastReviewedAt',
+          'bio', 'xUrl', 'youtubeUrl', 'portfolioUrl',
+          'specialty', 'reviewedAudienceSize', 'lastReviewedAt',
           'creatorScore', 'weeklyScore', 'monthlyScore', 'verifiedViews',
           'verifiedEngagement', 'completedCampaigns', 'pinned', 'isPublic', 'verificationStatus', 'updatedAt'
         ])
@@ -220,12 +220,9 @@ service cloud.firestore {
         && data.showCountry is bool
         && isValidString(data.bio, 10, 1000)
         && isValidString(data.xUrl, 8, 300)
-        && isOptionalString(data, 'discord', 80)
-        && isOptionalString(data, 'telegram', 80)
         && isOptionalString(data, 'youtubeUrl', 300)
         && isOptionalString(data, 'portfolioUrl', 300)
         && isOptionalString(data, 'specialty', 120)
-        && isOptionalString(data, 'walletAddress', 100)
         && (!('reviewedAudienceSize' in data) || (data.reviewedAudienceSize is number && data.reviewedAudienceSize >= 0))
         && (!('lastReviewedAt' in data) || data.lastReviewedAt is timestamp)
         && data.creatorScore is number && data.creatorScore >= 0
@@ -264,8 +261,6 @@ service cloud.firestore {
         && isOptionalString(data, 'bio', 1000)
         && isOptionalString(data, 'xUsername', 80)
         && isValidString(data.xUrl, 8, 300)
-        && isOptionalString(data, 'discord', 80)
-        && isOptionalString(data, 'telegram', 80)
         && isOptionalString(data, 'youtubeUrl', 300)
         && isOptionalString(data, 'portfolioUrl', 300)
         && isValidString(data.audienceSummary, 3, 400)
@@ -638,11 +633,28 @@ service cloud.firestore {
             && existing().verificationStatus == 'approved'
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'avatarUrl', 'country', 'showCountry', 'bio',
-              'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
-              'specialty', 'walletAddress', 'isPublic', 'updatedAt'
+              'xUrl', 'youtubeUrl', 'portfolioUrl',
+              'specialty', 'isPublic', 'updatedAt'
             ])
           )
         );
+      allow delete: if isValidId(uid) && hasPermission('creators.manage');
+    }
+
+    // Private creator fields (telegram/discord/walletAddress) — owner
+    // or staff only, never public. Moved out of profiles 2026-12-30.
+    match /profilePrivate/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid)
+        || hasAnyPermission(['overview.view','creator_apps.review','creators.manage','rewards.manage']));
+      allow list: if hasAnyPermission(['overview.view','creator_apps.review','creators.manage','rewards.manage']);
+      allow create, update: if isValidId(uid) && isEmailVerified()
+        && (isOwner(uid) || hasAnyPermission(['creator_apps.review','creators.manage']))
+        && incoming().keys().hasOnly(['uid','telegram','discord','walletAddress','updatedAt'])
+        && incoming().uid == uid
+        && isOptionalString(incoming(), 'telegram', 80)
+        && isOptionalString(incoming(), 'discord', 80)
+        && isOptionalString(incoming(), 'walletAddress', 100)
+        && incoming().updatedAt == request.time;
       allow delete: if isValidId(uid) && hasPermission('creators.manage');
     }
 
@@ -875,21 +887,14 @@ service cloud.firestore {
         && (isFullAdmin() || existing().status != 'paid');
     }
 
-    // Payout (withdrawal) Requests — creator asks to withdraw USDC rewards.
-    // A creator can create their own pending request and read their own;
-    // only an admin can change the status / pay it out.
+    // Payout (withdrawal) Requests — created ONLY by the server API
+    // (api/create-payout-request.ts, service account) which enforces
+    // the 10 USDC minimum and available balance. Clients can read
+    // their own; only staff can change status / pay out.
     match /payoutRequests/{payoutId} {
       allow get: if isValidId(payoutId) && (isOwner(existing().creatorUid) || hasPermission('rewards.manage'));
       allow list: if hasPermission('rewards.manage') || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
-      allow create: if isValidId(payoutId)
-        && isEmailVerified()
-        && isOwner(incoming().creatorUid)
-        && isValidPayoutRequest(incoming(), payoutId)
-        && incoming().status == 'pending'
-        && !('txReference' in incoming())
-        && !('adminFeedback' in incoming())
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+      allow create: if false;
       allow update: if isValidId(payoutId)
         && hasPermission('rewards.manage')
         && isValidPayoutRequest(incoming(), payoutId)

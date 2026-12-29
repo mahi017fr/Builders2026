@@ -9,13 +9,10 @@ import {
   fetchPlatformSettings,
   fetchPublicProfiles,
 } from '../services/firestoreService';
-import { SAMPLE_CREATORS } from '../lib/demoData';
 import {
   DEFAULT_PLATFORM_SETTINGS,
   formatNumberCompact,
-  resolveLeaderboardIdentity,
 } from '../lib/validation';
-import { getCreators, type CreatorDoc } from '../lib/creatorData';
 import { LoadingRows, ResilientImage } from '../components/ui/Primitives';
 
 interface LeaderboardPageProps {
@@ -25,7 +22,6 @@ interface LeaderboardPageProps {
 export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
   const [period, setPeriod] = useState<LeaderboardPeriod>('all_time');
   const [profiles, setProfiles] = useState<CreatorProfile[]>([]);
-  const [creatorDocsByUid, setCreatorDocsByUid] = useState<Record<string, CreatorDoc>>({});
   const [settings, setSettings] = useState<PlatformSettings>({
     ...DEFAULT_PLATFORM_SETTINGS,
     updatedBy: 'default',
@@ -45,32 +41,23 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
           ? 'monthlyScore'
           : 'creatorScore';
       try {
-        const [profRes, cfg, creatorDocs] = await Promise.all([
+        const [profRes, cfg] = await Promise.all([
           fetchPublicProfiles({ pageSize: 50, sortBy: sortField }),
           fetchPlatformSettings(),
-          getCreators(),
         ]);
         if (!mounted) return;
-        const docsMap: Record<string, CreatorDoc> = {};
-        for (const docItem of creatorDocs) {
-          docsMap[docItem.uid] = docItem;
-        }
-        setCreatorDocsByUid(docsMap);
         setSettings(cfg);
         if (profRes.items.length === 0) {
-          const sortedSample = [...SAMPLE_CREATORS].sort(
-            (a, b) => (b[sortField] ?? 0) - (a[sortField] ?? 0)
-          );
-          setProfiles(sortedSample);
-          setIsSample(true);
+          setProfiles([]);
+          setIsSample(false);
         } else {
           setProfiles(profRes.items);
           setIsSample(false);
         }
       } catch {
         if (!mounted) return;
-        setProfiles(SAMPLE_CREATORS);
-        setIsSample(true);
+        setProfiles([]);
+        setIsSample(false);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -163,11 +150,7 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06] text-sm">
-              {profiles.map((creator, idx) => {
-                const identity = resolveLeaderboardIdentity(creator, {
-                  creatorDoc: creatorDocsByUid[creator.uid],
-                });
-                return (
+              {profiles.map((creator, idx) => (
                 <tr
                   key={creator.uid}
                   onClick={() => onSelectCreator(creator)}
@@ -179,20 +162,20 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
                   <td className="py-4 px-5">
                     <div className="flex items-center gap-3">
                       <ResilientImage
-                        src={identity.avatarUrl}
-                        alt={identity.displayName}
+                        src={creator.avatarUrl}
+                        alt={creator.displayName}
                         className="w-9 h-9 rounded-full object-cover shrink-0 ring-1 ring-amber-400/50"
-                        fallbackTitle={identity.displayName[0]}
+                        fallbackTitle={creator.displayName[0]}
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-medium text-white truncate">
-                            {identity.displayName}
+                            {creator.displayName}
                           </span>
                           <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         </div>
                         <p className="text-xs text-zinc-500 truncate">
-                          @{identity.xHandle}
+                          @{creator.username}
                         </p>
                       </div>
                     </div>
@@ -210,8 +193,7 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
                     {getPeriodScore(creator).toLocaleString()}
                   </td>
                 </tr>
-                );
-              })}
+              ))}
             </tbody>
           </table>
         </div>
