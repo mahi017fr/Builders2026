@@ -1,5 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
+import {
+  checkCampaignEligibility,
+  decodeFields,
+  loadEligibilitySubject,
+} from './_lib/campaign';
 
 /**
  * POST /api/submit-campaign-post
@@ -318,6 +323,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (!campaignFields || stringField(campaignFields, 'status') !== 'active') {
       return res.status(400).json({ error: 'This campaign is not active.' });
+    }
+    // Eligibility is re-checked at submission time (audience +
+    // country/niche/min-followers rules), not only at apply time:
+    // rules or the selected list may have changed since approval.
+    // Followers come from the server-synced creators/{uid} doc.
+    const subject = await loadEligibilitySubject(
+      { accessToken, projectId },
+      uid,
+    );
+    const eligibility = await checkCampaignEligibility(
+      { accessToken, projectId },
+      uid,
+      campaignId,
+      decodeFields(campaignFields),
+      subject,
+    );
+    if (!eligibility.eligible) {
+      return res.status(403).json({
+        error: eligibility.reason
+          ? `Not eligible: ${eligibility.reason}.`
+          : 'You are not eligible for this campaign.',
+        reason: eligibility.reason,
+      });
     }
     // The connected handle comes from the server-written creators doc
     // first (set from a verified X login, never client-editable); the

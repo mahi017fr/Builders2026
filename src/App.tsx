@@ -5,7 +5,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AppRoute, Campaign, CreatorProfile } from './types/builders';
-import { SAMPLE_CAMPAIGNS } from './lib/demoData';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -15,7 +14,7 @@ import { Footer } from './components/layout/Footer';
 import { AuthModal } from './components/auth/AuthModal';
 import { PrivySessionSync } from './components/auth/PrivySessionSync';
 import { isPrivyXUser, PRIVY_X_ENABLED } from './lib/privy';
-import { fetchPublicCampaigns, fetchPublicProfiles } from './services/firestoreService';
+import { fetchCompletedCampaigns, fetchPublicProfiles } from './services/firestoreService';
 import { getSiteStats } from './lib/creatorData';
 import { FullPageLoader } from './components/ui/FullPageLoader';
 import { HomePage } from './pages/HomePage';
@@ -37,9 +36,10 @@ function parseRoute(pathname: string): ParsedRoute {
   if (segments.length === 0) return noSelection('home');
   const [first, second] = segments;
   if (first === 'programs') {
+    // Deep links resolve against completed campaigns only (fetched in
+    // the shell below); non-completed campaigns are never public.
     if (!second) return noSelection('programs');
-    const campaign = SAMPLE_CAMPAIGNS.find((c) => c.campaignId === second) ?? null;
-    return campaign ? { route: 'program-detail', campaign, creator: null } : noSelection('programs');
+    return { route: 'program-detail', campaign: null, creator: null };
   }
   if (first === 'creators') {
     if (!second) return noSelection('creators');
@@ -68,6 +68,22 @@ function BuildersAppShell() {
   const [initial] = useState(() => parseRoute(window.location.pathname));
   const [route, setRoute] = useState<AppRoute>(initial.route);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(initial.campaign);
+  // /programs/{id} deep link: resolve only against completed
+  // campaigns (public). Anything else stays unselected and the
+  // Programs page shows its empty state.
+  useEffect(() => {
+    const segments = window.location.pathname.split('/').filter(Boolean);
+    if (segments[0] !== 'programs' || !segments[1]) return;
+    let cancelled = false;
+    fetchCompletedCampaigns().then((items) => {
+      if (cancelled) return;
+      const found = items.find((c) => c.campaignId === segments[1]);
+      if (found) setSelectedCampaign(found);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [selectedCreator, setSelectedCreator] = useState<CreatorProfile | null>(initial.creator);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
@@ -103,7 +119,7 @@ function BuildersAppShell() {
       if (!cancelled) setDataDone(true);
     }, BOOT_MAX_MS);
     void Promise.allSettled([
-      fetchPublicCampaigns({ pageSize: 6 }),
+      fetchCompletedCampaigns(),
       fetchPublicProfiles({ pageSize: 12, sortBy: 'creatorScore' }),
       getSiteStats(),
     ]).then(() => {

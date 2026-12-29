@@ -65,6 +65,7 @@ import {
 } from '../lib/staffPermissions';
 import {
   adminDeleteCampaign,
+  adminFetchCampaignAudience,
   adminFetchCollection,
   adminReviewCampaignApplication,
   adminReviewCreatorApplication,
@@ -79,10 +80,17 @@ import {
   adminToggleCampaignPin,
   adminToggleCreatorPin,
   adminToggleCreatorSuspension,
+  adminUpdateCreatorCountryNiche,
   adminDeleteCreator,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
 } from '../services/firestoreService';
+import {
+  COMMON_COUNTRIES,
+  CREATOR_NICHES,
+  evaluateEligibility,
+  type CampaignAudienceType,
+} from '../lib/campaignEligibility';
 import {
   campaignSchema,
   DEFAULT_PLATFORM_SETTINGS,
@@ -247,7 +255,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   // Modals / Inline Forms
   const [reviewCreatorTarget, setReviewCreatorTarget] =
     useState<CreatorApplication | null>(null);
-  const [creatorDecisionBusy, setCreatorDecisionBusy] = useState(false);
   const [reviewCreatorFeedback, setReviewCreatorFeedback] = useState('');
 
   const [suspendTarget, setSuspendTarget] = useState<CreatorProfile | null>(null);
@@ -286,6 +293,18 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [campBusy, setCampBusy] = useState(false);
   const [deleteCampTarget, setDeleteCampTarget] = useState<Campaign | null>(null);
   const [pinBusyId, setPinBusyId] = useState<string | null>(null);
+  // Campaign audience + eligibility rules (2026-12-30 rebuild).
+  const [campAudienceType, setCampAudienceType] =
+    useState<CampaignAudienceType>('all');
+  const [campSelectedIds, setCampSelectedIds] = useState<string[]>([]);
+  const [campCreatorSearch, setCampCreatorSearch] = useState('');
+  const [campCreatorNicheFilter, setCampCreatorNicheFilter] = useState('all');
+  const [campCreatorCountryFilter, setCampCreatorCountryFilter] = useState('all');
+  const [campRuleCountries, setCampRuleCountries] = useState<string[]>([]);
+  const [campRuleCountryInput, setCampRuleCountryInput] = useState('');
+  const [campRuleNiches, setCampRuleNiches] = useState<string[]>([]);
+  const [campMinFollowers, setCampMinFollowers] = useState('');
+  const [campSendNotification, setCampSendNotification] = useState(false);
 
   const [reviewSubTarget, setReviewSubTarget] = useState<Submission | null>(null);
   const [subDecision, setSubDecision] = useState<SubmissionStatus>('approved');
@@ -349,7 +368,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       ] = await Promise.all([
         fetchIf<UserAccount>(can('overview.view') || can('creator_apps.review') || can('creators.manage'), 'users'),
         fetchIf<CreatorApplication>(can('creator_apps.review') || can('overview.view'), 'creatorApplications'),
-        fetchIf<CreatorProfile>(can('overview.view') || can('creator_apps.review') || can('creators.manage') || can('creators.metrics') || can('site.metrics') || can('leaderboard.view') || can('rewards.manage'), 'profiles'),
+        fetchIf<CreatorProfile>(can('overview.view') || can('creator_apps.review') || can('creators.manage') || can('creators.metrics') || can('site.metrics') || can('leaderboard.view') || can('rewards.manage') || can('campaigns.manage'), 'profiles'),
         fetchIf<Project>(can('projects.manage') || can('campaigns.manage') || can('overview.view'), 'projects'),
         fetchIf<ProjectApplication>(can('project_apps.review') || can('overview.view'), 'projectApplications'),
         fetchIf<Campaign>(can('campaigns.manage') || can('campaign_apps.review') || can('submissions.review') || can('rewards.manage') || can('analytics.view') || can('overview.view'), 'campaigns'),
@@ -819,8 +838,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     app: CreatorApplication,
     decision: 'approved' | 'rejected' | 'revision_requested'
   ) => {
-    if (creatorDecisionBusy) return;
-    setCreatorDecisionBusy(true);
     try {
       await adminReviewCreatorApplication({
         application: app,
@@ -835,8 +852,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       await loadAll();
     } catch (err: any) {
       showToast({ type: 'error', title: 'Action failed', description: friendlyFirestoreError(err) });
-    } finally {
-      setCreatorDecisionBusy(false);
     }
   };
 
@@ -871,6 +886,39 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     } finally {
       setProjBusy(false);
     }
+  };
+
+  // Eligible-creator preview for the campaign form: approved creators
+  // who are selected (when audience=selected) AND meet the rules.
+  // Followers come from the server-synced creators docs, matching the
+  // server-side enforcement in api/apply-campaign.ts.
+  const campEligibilityRules = {
+    countries: campRuleCountries,
+    niches: campRuleNiches,
+    minFollowers: Math.max(0, parseInt(campMinFollowers, 10) || 0),
+  };
+  const campEligibleCreators = profiles.filter(
+    (prof) =>
+      prof.verificationStatus === 'approved' &&
+      evaluateEligibility(campAudienceType, campEligibilityRules, {
+        approved: true,
+        country: prof.country,
+        niche: prof.niche,
+        followers: creatorDocsByUid[prof.uid]?.profile.followers ?? null,
+        selected: campSelectedIds.includes(prof.uid),
+      }).eligible
+  );
+  const resetCampAudience = () => {
+    setCampAudienceType('all');
+    setCampSelectedIds([]);
+    setCampCreatorSearch('');
+    setCampCreatorNicheFilter('all');
+    setCampCreatorCountryFilter('all');
+    setCampRuleCountries([]);
+    setCampRuleCountryInput('');
+    setCampRuleNiches([]);
+    setCampMinFollowers('');
+    setCampSendNotification(false);
   };
 
   const handleCampaignSave = async (e: React.FormEvent) => {
@@ -913,7 +961,12 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           startDate: parsed.data.startDate,
           endDate: parsed.data.endDate,
           applicationDeadline: parsed.data.applicationDeadline,
+          audienceType: campAudienceType,
+          eligibilityRules: campEligibilityRules,
+          sendNotification: campSendNotification,
         },
+        selectedCreatorIds: campSelectedIds,
+        notifyCreatorIds: campEligibleCreators.map((c) => c.uid),
         adminUid,
         adminEmail,
       });
@@ -922,6 +975,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         title: editingCamp ? 'Campaign updated' : 'Campaign created',
       });
       setEditingCamp(null);
+      resetCampAudience();
       setCampForm({
         projectId: projects[0]?.projectId || '',
         projectLogoUrl: '',
@@ -1778,7 +1832,65 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 : '—'}
                             </td>
                             <td className="py-3.5 px-4 text-right">
-                              <div className="inline-flex gap-2">
+                              <div className="inline-flex flex-wrap justify-end gap-2">
+                                {/* Staff-only country/niche (eligibility inputs;
+                                    creators cannot edit these after approval) */}
+                                <input
+                                  type="text"
+                                  list="camp-country-list"
+                                  defaultValue={p.country || ''}
+                                  placeholder="Country"
+                                  aria-label={`Country for @${p.username}`}
+                                  className="w-28 rounded-md bg-[#0A0A0D] border border-white/[0.12] px-2 py-1.5 text-xs text-zinc-200"
+                                  onBlur={async (e) => {
+                                    const v = e.target.value.trim();
+                                    if (v === (p.country || '')) return;
+                                    try {
+                                      await adminUpdateCreatorCountryNiche({
+                                        uid: p.uid,
+                                        country: v,
+                                        adminUid,
+                                        adminEmail,
+                                      });
+                                      showToast({ type: 'success', title: 'Country updated' });
+                                      await loadAll();
+                                    } catch (err: any) {
+                                      showToast({
+                                        type: 'error',
+                                        title: 'Country update failed',
+                                        description: friendlyFirestoreError(err),
+                                      });
+                                    }
+                                  }}
+                                />
+                                <select
+                                  value={p.niche || ''}
+                                  aria-label={`Niche for @${p.username}`}
+                                  className="rounded-md bg-[#0A0A0D] border border-white/[0.12] px-2 py-1.5 text-xs text-zinc-200"
+                                  onChange={async (e) => {
+                                    try {
+                                      await adminUpdateCreatorCountryNiche({
+                                        uid: p.uid,
+                                        niche: e.target.value,
+                                        adminUid,
+                                        adminEmail,
+                                      });
+                                      showToast({ type: 'success', title: 'Niche updated' });
+                                      await loadAll();
+                                    } catch (err: any) {
+                                      showToast({
+                                        type: 'error',
+                                        title: 'Niche update failed',
+                                        description: friendlyFirestoreError(err),
+                                      });
+                                    }
+                                  }}
+                                >
+                                  <option value="">No niche</option>
+                                  {CREATOR_NICHES.map((n) => (
+                                    <option key={n} value={n}>{n}</option>
+                                  ))}
+                                </select>
                                 <Button
                                   size="sm"
                                   variant={p.pinned ? 'primary' : 'ghost'}
@@ -2412,7 +2524,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                           type="button"
                           size="sm"
                           variant="ghost"
-                          onClick={() => setEditingCamp(null)}
+                          onClick={() => { setEditingCamp(null); resetCampAudience(); }}
                         >
                           Cancel Edit
                         </Button>
@@ -2465,9 +2577,10 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         />
                       </FormField>
                       <div className="grid grid-cols-3 gap-2">
-                        <FormField label="Reward Pool" required>
+                        <FormField label="Reward Pool" required hint={!isAdmin ? 'Full admins only' : undefined}>
                           <input
                             type="number"
+                            disabled={!isAdmin}
                             value={campForm.rewardPool}
                             onChange={(e) =>
                               setCampForm({ ...campForm, rewardPool: e.target.value })
@@ -2478,6 +2591,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Currency" required>
                           <input
                             type="text"
+                            disabled={!isAdmin}
                             value={campForm.currency}
                             onChange={(e) =>
                               setCampForm({ ...campForm, currency: e.target.value })
@@ -2488,6 +2602,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Max Slots" required>
                           <input
                             type="number"
+                            disabled={!isAdmin}
                             value={campForm.maxSlots}
                             onChange={(e) =>
                               setCampForm({ ...campForm, maxSlots: e.target.value })
@@ -2612,6 +2727,232 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         />
                       </FormField>
                     </div>
+
+                    {/* Audience + eligibility rules */}
+                    <div className="rounded-xl border border-white/[0.08] p-4 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="font-display text-sm font-semibold text-white">
+                          Audience &amp; Eligibility
+                        </h3>
+                        <p className="text-xs text-zinc-400">
+                          Eligible creators:{' '}
+                          <span className="font-mono font-semibold text-white tabular-nums">
+                            {campEligibleCreators.length}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField label="Audience">
+                          <select
+                            value={campAudienceType}
+                            onChange={(e) =>
+                              setCampAudienceType(e.target.value as CampaignAudienceType)
+                            }
+                            className={inputBaseClass}
+                          >
+                            <option value="all">All approved creators</option>
+                            <option value="selected">Selected creators</option>
+                          </select>
+                        </FormField>
+                        <FormField label="Minimum X Followers" hint="From server-synced X data. Empty = no minimum.">
+                          <input
+                            type="number"
+                            min={0}
+                            value={campMinFollowers}
+                            onChange={(e) => setCampMinFollowers(e.target.value)}
+                            placeholder="e.g. 5000"
+                            className={inputBaseClass}
+                          />
+                        </FormField>
+                      </div>
+
+                      {campAudienceType === 'selected' && (
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <input
+                              type="search"
+                              value={campCreatorSearch}
+                              onChange={(e) => setCampCreatorSearch(e.target.value)}
+                              placeholder="Search name or @handle..."
+                              aria-label="Search creators"
+                              className={inputBaseClass}
+                            />
+                            <select
+                              value={campCreatorNicheFilter}
+                              onChange={(e) => setCampCreatorNicheFilter(e.target.value)}
+                              aria-label="Filter by niche"
+                              className={inputBaseClass}
+                            >
+                              <option value="all">All niches</option>
+                              {CREATOR_NICHES.map((n) => (
+                                <option key={n} value={n}>{n}</option>
+                              ))}
+                            </select>
+                            <select
+                              value={campCreatorCountryFilter}
+                              onChange={(e) => setCampCreatorCountryFilter(e.target.value)}
+                              aria-label="Filter by country"
+                              className={inputBaseClass}
+                            >
+                              <option value="all">All countries</option>
+                              {[...new Set(profiles.map((pr) => pr.country).filter(Boolean))].sort().map((c) => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="max-h-56 overflow-y-auto rounded-lg border border-white/[0.08] divide-y divide-white/[0.06]">
+                            {profiles
+                              .filter((prof) => prof.verificationStatus === 'approved')
+                              .filter((prof) => {
+                                const q = campCreatorSearch.trim().toLowerCase();
+                                const matchesSearch =
+                                  !q ||
+                                  prof.displayName.toLowerCase().includes(q) ||
+                                  prof.username.toLowerCase().includes(q);
+                                const matchesNiche =
+                                  campCreatorNicheFilter === 'all' ||
+                                  prof.niche === campCreatorNicheFilter;
+                                const matchesCountry =
+                                  campCreatorCountryFilter === 'all' ||
+                                  prof.country === campCreatorCountryFilter;
+                                return matchesSearch && matchesNiche && matchesCountry;
+                              })
+                              .map((prof) => {
+                                const checked = campSelectedIds.includes(prof.uid);
+                                const followers =
+                                  creatorDocsByUid[prof.uid]?.profile.followers;
+                                return (
+                                  <label
+                                    key={prof.uid}
+                                    className="flex items-center gap-3 px-3 py-2 text-sm text-zinc-300 cursor-pointer hover:bg-white/[0.03]"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) =>
+                                        setCampSelectedIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, prof.uid]
+                                            : prev.filter((id) => id !== prof.uid)
+                                        )
+                                      }
+                                      className="rounded border-white/20 bg-[#0A0A0D] text-amber-400"
+                                    />
+                                    <span className="flex-1 min-w-0 truncate">
+                                      {prof.displayName}{' '}
+                                      <span className="text-zinc-500">@{prof.username}</span>
+                                    </span>
+                                    <span className="text-xs text-zinc-500 shrink-0">
+                                      {prof.niche || 'No niche'} · {prof.country || '—'} ·{' '}
+                                      {followers === null || followers === undefined
+                                        ? '—'
+                                        : followers.toLocaleString()}{' '}
+                                      followers
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                          </div>
+                          <p className="text-xs text-zinc-500">
+                            {campSelectedIds.length} selected. The selected list is
+                            private — creators never see who else was selected.
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField label="Allowed Countries" hint="Empty = any country.">
+                          <div className="space-y-2">
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                list="camp-country-list"
+                                value={campRuleCountryInput}
+                                onChange={(e) => setCampRuleCountryInput(e.target.value)}
+                                placeholder="Add country..."
+                                className={inputBaseClass}
+                              />
+                              <datalist id="camp-country-list">
+                                {COMMON_COUNTRIES.map((c) => (
+                                  <option key={c} value={c} />
+                                ))}
+                              </datalist>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  const v = campRuleCountryInput.trim();
+                                  if (v && !campRuleCountries.includes(v)) {
+                                    setCampRuleCountries([...campRuleCountries, v]);
+                                  }
+                                  setCampRuleCountryInput('');
+                                }}
+                              >
+                                Add
+                              </Button>
+                            </div>
+                            {campRuleCountries.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {campRuleCountries.map((c) => (
+                                  <button
+                                    key={c}
+                                    type="button"
+                                    onClick={() =>
+                                      setCampRuleCountries(campRuleCountries.filter((x) => x !== c))
+                                    }
+                                    className="rounded-full border border-white/[0.14] px-2.5 py-1 text-xs text-zinc-200 hover:bg-white/[0.06]"
+                                    title="Remove"
+                                  >
+                                    {c} ×
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </FormField>
+                        <FormField label="Allowed Niches" hint="Empty = any niche.">
+                          <div className="flex flex-wrap gap-1.5">
+                            {CREATOR_NICHES.map((n) => {
+                              const active = campRuleNiches.includes(n);
+                              return (
+                                <button
+                                  key={n}
+                                  type="button"
+                                  onClick={() =>
+                                    setCampRuleNiches(
+                                      active
+                                        ? campRuleNiches.filter((x) => x !== n)
+                                        : [...campRuleNiches, n]
+                                    )
+                                  }
+                                  className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                                    active
+                                      ? 'bg-white text-zinc-950 border-white font-semibold'
+                                      : 'border-white/[0.14] text-zinc-300 hover:bg-white/[0.06]'
+                                  }`}
+                                >
+                                  {n}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </FormField>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-sm text-zinc-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={campSendNotification}
+                          onChange={(e) => setCampSendNotification(e.target.checked)}
+                          className="rounded border-white/20 bg-[#0A0A0D] text-amber-400"
+                        />
+                        <span>
+                          Send notification to eligible creators when saved as
+                          active/upcoming ({campEligibleCreators.length} creators)
+                        </span>
+                      </label>
+                    </div>
                     <div className="flex justify-end">
                       <Button type="submit" disabled={campBusy}>
                         {campBusy
@@ -2692,8 +3033,22 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 <Button
                                   size="sm"
                                   variant="secondary"
-                                  onClick={() => {
+                                  onClick={async () => {
                                     setEditingCamp(c);
+                                    setCampAudienceType(c.audienceType || 'all');
+                                    setCampRuleCountries(c.eligibilityRules?.countries || []);
+                                    setCampRuleNiches(c.eligibilityRules?.niches || []);
+                                    setCampMinFollowers(
+                                      c.eligibilityRules?.minFollowers
+                                        ? String(c.eligibilityRules.minFollowers)
+                                        : ''
+                                    );
+                                    setCampSendNotification(Boolean(c.sendNotification));
+                                    setCampSelectedIds(
+                                      c.audienceType === 'selected'
+                                        ? await adminFetchCampaignAudience(c.campaignId).catch(() => [])
+                                        : []
+                                    );
                                     setCampForm({
                                       projectId: c.projectId,
                                       projectLogoUrl: c.projectLogoUrl || '',

@@ -1,3 +1,11 @@
+import type {
+  CampaignAudienceType,
+  CampaignEligibilityRules,
+  CompletedCampaignResults,
+} from '../lib/campaignEligibility';
+
+export type { CampaignAudienceType, CampaignEligibilityRules, CompletedCampaignResults };
+
 export type UserRole = 'creator' | 'admin' | 'moderator';
 export type AccountStatus = 'active' | 'suspended';
 export type CreatorVerificationStatus =
@@ -71,6 +79,8 @@ export interface CreatorProfile {
   displayName: string;
   avatarUrl?: string;
   country?: string;
+  /** Staff-set creator niche (one of CREATOR_NICHES). Not creator-editable. */
+  niche?: string;
   showCountry: boolean;
   bio: string;
   xUrl: string;
@@ -103,6 +113,7 @@ export interface CreatorApplication {
   username: string;
   avatarUrl?: string;
   country: string;
+  niche?: string;
   bio?: string;
   xUsername?: string;
   xUrl: string;
@@ -181,6 +192,13 @@ export interface Campaign {
   filledSlots: number;
   status: CampaignStatus;
   pinned?: boolean;
+  /** 'all' approved creators or only staff-'selected' creators.
+   *  Missing (legacy campaigns) = 'all'. The selected list itself is
+   *  private: campaignAudience/{campaignId}, staff-only. */
+  audienceType?: CampaignAudienceType;
+  eligibilityRules?: CampaignEligibilityRules;
+  /** Staff toggle: notify eligible creators when saved active/upcoming. */
+  sendNotification?: boolean;
   startDate: string;
   endDate: string;
   applicationDeadline: string;
@@ -317,4 +335,9 @@ export interface PlatformSettings {
   allowResubmission: boolean;
   updatedBy: string;
   updatedAt: any;
+}
+
+/** A completed campaign plus its real, server-computed results. */
+export interface CompletedCampaign extends Campaign {
+  results: CompletedCampaignResults;
 }

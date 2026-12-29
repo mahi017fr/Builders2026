@@ -47,11 +47,12 @@ import { useAuth } from '../context/AuthContext';
 import {
   applyToCampaign,
   createCampaignSubmission,
+  fetchCampaignEligibility,
   fetchCreatorCampaignApplications,
+  fetchCreatorCampaigns,
   fetchCreatorPayoutRequests,
   fetchCreatorRewards,
   fetchCreatorSubmissions,
-  fetchPublicCampaigns,
   fetchPublicProfiles,
   markNotificationRead,
   resubmitCampaignSubmission,
@@ -85,6 +86,7 @@ import {
   type ManualCreatorMetrics,
 } from '../lib/creatorData';
 import { unavatarUrl } from '../lib/xAvatar';
+import type { CampaignEligibilityResult } from '../lib/campaignEligibility';
 import {
   Button,
   ConfirmDialog,
@@ -630,6 +632,11 @@ export function CreatorDashboard({
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
   const [activeCampaigns, setActiveCampaigns] = useState<Campaign[]>([]);
+  // Server-computed eligibility per campaign (selected list stays
+  // private; the API returns only {eligible, reason} for this creator).
+  const [campaignEligibility, setCampaignEligibility] = useState<
+    Record<string, CampaignEligibilityResult>
+  >({});
 
   // Verification Application Form State
   const [verForm, setVerForm] = useState({
@@ -750,13 +757,17 @@ export function CreatorDashboard({
         fetchCreatorCampaignApplications(firebaseUser.uid),
         fetchCreatorSubmissions(firebaseUser.uid),
         fetchCreatorRewards(firebaseUser.uid),
-        fetchPublicCampaigns({ statusFilter: 'active', pageSize: 20 }),
+        fetchCreatorCampaigns(),
         fetchCreatorPayoutRequests(firebaseUser.uid),
       ]);
       setApplications(apps);
       setSubmissions(subs);
       setRewards(rews);
-      setActiveCampaigns(camps.items);
+      setActiveCampaigns(camps);
+      // Eligibility for Apply / Not eligible states (server-side).
+      fetchCampaignEligibility(camps.map((c) => c.campaignId))
+        .then(setCampaignEligibility)
+        .catch(() => setCampaignEligibility({}));
       setPayouts(pays);
     } catch (err: any) {
       showToast({
@@ -1472,7 +1483,10 @@ export function CreatorDashboard({
     }
     setProfBusy(true);
     try {
-      await updateOwnCreatorProfile(firebaseUser.uid, parsed.data);
+      // Country/niche are staff-controlled eligibility inputs and are
+      // never sent from the creator profile edit.
+      const { country: _country, ...profilePatch } = parsed.data;
+      await updateOwnCreatorProfile(firebaseUser.uid, profilePatch);
       showToast({ type: 'success', title: 'Public profile updated' });
     } catch (err: any) {
       showToast({ type: 'error', title: 'Update failed', description: err?.message });
@@ -2698,6 +2712,28 @@ export function CreatorDashboard({
                         className={inputBaseClass}
                       />
                     </FormField>
+                    <FormField
+                      label="Country"
+                      hint="Set by AkatsukiLabs staff — contact support to change."
+                    >
+                      <input
+                        type="text"
+                        value={creatorProfile.country || '—'}
+                        disabled
+                        className={`${inputBaseClass} opacity-60 cursor-not-allowed`}
+                      />
+                    </FormField>
+                    <FormField
+                      label="Niche"
+                      hint="Set by AkatsukiLabs staff — contact support to change."
+                    >
+                      <input
+                        type="text"
+                        value={creatorProfile.niche || '—'}
+                        disabled
+                        className={`${inputBaseClass} opacity-60 cursor-not-allowed`}
+                      />
+                    </FormField>
                     <FormField label="X URL" required>
                       <input
                         type="url"
@@ -2848,7 +2884,7 @@ export function CreatorDashboard({
 
               {activeCampaigns.length === 0 ? (
                 <EmptyState
-                  title="No Active Campaigns"
+                  title="No Active or Upcoming Campaigns"
                   description="Check back soon or ask an administrator to publish new programs."
                 />
               ) : (
@@ -2858,6 +2894,9 @@ export function CreatorDashboard({
                       (a) => a.campaignId === camp.campaignId
                     );
                     const remaining = Math.max(0, camp.maxSlots - camp.filledSlots);
+                    const eligibility = campaignEligibility[camp.campaignId];
+                    const notEligible =
+                      isApprovedCreator && eligibility && !eligibility.eligible;
                     return (
                       <div
                         key={camp.campaignId}
@@ -2867,6 +2906,7 @@ export function CreatorDashboard({
                           <div className="flex items-center justify-between text-xs text-zinc-400">
                             <span>
                               {camp.projectName} · {camp.platforms.join(' / ')}
+                              {camp.status === 'upcoming' ? ' · Upcoming' : ''}
                             </span>
                             <span className="font-mono tabular-nums">
                               {remaining}/{camp.maxSlots} slots
@@ -2885,15 +2925,19 @@ export function CreatorDashboard({
                             {camp.rewardPool.toLocaleString()} {camp.currency}
                           </span>
                           <div className="flex items-center gap-2">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => onSelectCampaign(camp)}
-                            >
-                              Brief
-                            </Button>
                             {existingApp ? (
                               <StatusLabel status={existingApp.status} />
+                            ) : notEligible ? (
+                              <span className="text-right">
+                                <span className="block text-xs font-semibold text-zinc-300">
+                                  Not eligible
+                                </span>
+                                {eligibility?.reason && (
+                                  <span className="block text-[11px] text-zinc-500">
+                                    {eligibility.reason}
+                                  </span>
+                                )}
+                              </span>
                             ) : (
                               <Button
                                 size="sm"
@@ -2919,7 +2963,7 @@ export function CreatorDashboard({
                                   }
                                 }}
                               >
-                                Quick Apply
+                                Apply
                               </Button>
                             )}
                           </div>

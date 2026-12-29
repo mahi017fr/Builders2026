@@ -1,16 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { AppRoute, Campaign, CampaignApplication, CreatorProfile } from '../types/builders';
+import { AppRoute, Campaign, CompletedCampaign, CreatorProfile } from '../types/builders';
 import {
-  applyToCampaign,
-  fetchCreatorCampaignApplications,
-  fetchPublicCampaigns,
+  fetchCompletedCampaigns,
   fetchPublicProfiles,
 } from '../services/firestoreService';
-import { useAuth } from '../context/AuthContext';
-import { isPrivyXUser } from '../lib/privy';
 import { BuildersBlockLogo } from '../components/ui/BuildersBlockLogo';
-import { ProgramGlassCard } from '../components/programs/ProgramGlassCard';
+import { CompletedProgramCard } from '../components/programs/CompletedProgramCard';
 import { VerifiedCreatorsSpotlight } from '../components/creators/VerifiedCreatorsSpotlight';
 import { HowItWorksWorkflow } from '../components/home/HowItWorksWorkflow';
 import { GlowTaglineCta } from '../components/home/GlowFlowSections';
@@ -23,12 +19,6 @@ import {
   type ManualMetricsTotals,
   type SiteStats,
 } from '../lib/creatorData';
-import {
-  Button,
-  FormField,
-  inputBaseClass,
-  useToast,
-} from '../components/ui/Primitives';
 
 interface HomePageProps {
   onNavigate: (route: AppRoute) => void;
@@ -43,64 +33,31 @@ export function HomePage({
   onSelectCreator,
   onOpenAuth,
 }: HomePageProps) {
-  const { firebaseUser, creatorProfile, creatorApplication } = useAuth();
-  const { showToast } = useToast();
 
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [campaigns, setCampaigns] = useState<CompletedCampaign[]>([]);
   const [creators, setCreators] = useState<CreatorProfile[]>([]);
   const [siteStats, setSiteStats] = useState<SiteStats | null>(null);
   const [manualTotals, setManualTotals] = useState<ManualMetricsTotals | null>(null);
-  const [myApplications, setMyApplications] = useState<
-    Record<string, CampaignApplication>
-  >({});
 
-  const [applyingCampaign, setApplyingCampaign] = useState<Campaign | null>(null);
-  const [applyPitch, setApplyPitch] = useState('');
-  const [applyBusy, setApplyBusy] = useState(false);
-
-  // X users (Privy) have no real email — the X OAuth IS their
-  // verification, so an approved X creator counts as verified here.
-  const isApprovedCreator =
-    Boolean(
-      firebaseUser && (firebaseUser.emailVerified || isPrivyXUser(firebaseUser))
-    ) && creatorProfile?.verificationStatus === 'approved';
-
-  /* Featured section shows the top 3 campaigns that are running right
-     now: pinned campaigns first, then live (active) campaigns, ending
-     soonest on top, then upcoming ones fill any remaining slots. */
-  const featuredCampaigns = useMemo(() => {
-    const rank = (c: Campaign) =>
-      c.status === 'active' ? 0 : c.status === 'upcoming' ? 1 : 2;
-    return [...campaigns]
-      .sort(
-        (a, b) =>
-          Number(b.pinned ?? false) - Number(a.pinned ?? false) ||
-          rank(a) - rank(b) ||
-          a.endDate.localeCompare(b.endDate)
-      )
-      .slice(0, 3);
-  }, [campaigns]);
-
+  /* Public Programs section: ONLY completed campaigns with real
+     results (server-computed). Active/upcoming campaigns are never
+     public — approved creators see them in their dashboard. */
+  const featuredCampaigns = useMemo(() => campaigns.slice(0, 3), [campaigns]);
 
   useEffect(() => {
     let mounted = true;
     async function load() {
       try {
-        const [campRes, profRes] = await Promise.all([
-          fetchPublicCampaigns({ pageSize: 6 }),
+        const [completed, profRes] = await Promise.all([
+          fetchCompletedCampaigns(),
           fetchPublicProfiles({ pageSize: 12, sortBy: 'creatorScore' }),
         ]);
         if (!mounted) return;
-        // No fake/sample campaigns, ever. Only real campaigns published
-        // from the admin panel show here. When there are none, the
-        // Programs section is blank (no boxes) — never sample data.
-        if (campRes.items.length === 0 && profRes.items.length === 0) {
-          setCampaigns([]);
-          setCreators([]);
-        } else {
-          setCampaigns(campRes.items);
-          setCreators(profRes.items);
-        }
+        // No fake/sample campaigns, ever. Only completed campaigns
+        // with real results show here; when there are none the whole
+        // Programs section is hidden.
+        setCampaigns(completed);
+        setCreators(profRes.items);
       } catch {
         if (!mounted) return;
         setCampaigns([]);
@@ -148,127 +105,6 @@ export function HomePage({
       mounted = false;
     };
   }, []);
-
-  useEffect(() => {
-    let mounted = true;
-    if (!firebaseUser) {
-      setMyApplications({});
-      return;
-    }
-    fetchCreatorCampaignApplications(firebaseUser.uid)
-      .then((apps) => {
-        if (!mounted) return;
-        const map: Record<string, CampaignApplication> = {};
-        for (const a of apps) {
-          map[a.campaignId] = a;
-        }
-        setMyApplications(map);
-      })
-      .catch(() => {
-        if (mounted) setMyApplications({});
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [firebaseUser]);
-
-  const handleQuickApplyClick = (camp: Campaign) => {
-    if (!firebaseUser) {
-      showToast({
-        type: 'info',
-        title: 'Sign in required',
-        description: 'Sign in with an approved creator account to apply.',
-      });
-      onOpenAuth('login');
-      return;
-    }
-
-    // X users (Privy) have no real email — the X OAuth IS their
-    // verification, so they are never blocked by the email gate.
-    if (!firebaseUser.emailVerified && !isPrivyXUser(firebaseUser)) {
-      showToast({
-        type: 'error',
-        title: 'Email verification required',
-        description: 'Verify your email address before applying to campaigns.',
-      });
-      return;
-    }
-
-    if (!isApprovedCreator) {
-      showToast({
-        type: 'info',
-        title:
-          creatorApplication?.status === 'pending'
-            ? 'Creator review in progress'
-            : 'Approved creator account required',
-        description:
-          creatorApplication?.status === 'pending'
-            ? 'Only approved creators can apply. Your application is under manual review.'
-            : 'Complete your creator onboarding and wait for admin approval before applying.',
-      });
-      onNavigate('dashboard');
-      return;
-    }
-
-    if (camp.createdBy === 'system_seed') {
-      showToast({
-        type: 'info',
-        title: 'Showcase program preview',
-        description:
-          'Publish live campaigns from Admin Console to accept live creator applications.',
-      });
-      onSelectCampaign(camp);
-      return;
-    }
-
-    setApplyingCampaign(camp);
-    setApplyPitch('');
-  };
-
-  const handleSubmitQuickApply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!applyingCampaign || !creatorProfile || !isApprovedCreator) return;
-    setApplyBusy(true);
-    try {
-      const appId = await applyToCampaign({
-        campaign: applyingCampaign,
-        profile: creatorProfile,
-        message: applyPitch.trim() || undefined,
-      });
-      setMyApplications((prev) => ({
-        ...prev,
-        [applyingCampaign.campaignId]: {
-          appId,
-          campaignId: applyingCampaign.campaignId,
-          campaignTitle: applyingCampaign.title,
-          creatorUid: creatorProfile.uid,
-          creatorName: creatorProfile.displayName,
-          creatorUsername: creatorProfile.username,
-          creatorAvatarUrl: creatorProfile.avatarUrl,
-          message: applyPitch.trim() || undefined,
-          portfolioSnapshot: creatorProfile.portfolioUrl || creatorProfile.xUrl,
-          status: 'pending',
-          createdAt: null,
-          updatedAt: null,
-        },
-      }));
-      showToast({
-        type: 'success',
-        title: 'Application submitted',
-        description: `Applied to ${applyingCampaign.title}. Track status in your dashboard.`,
-      });
-      setApplyingCampaign(null);
-      setApplyPitch('');
-    } catch (err: any) {
-      showToast({
-        type: 'error',
-        title: 'Unable to submit application',
-        description: err?.message || 'Check eligibility and slot availability.',
-      });
-    } finally {
-      setApplyBusy(false);
-    }
-  };
 
   return (
     <div className="bg-[#050507]">
@@ -478,7 +314,9 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Featured Creator Programs — Overlapping Giant Typography & Frosted Liquid Glass Cards */}
+      {/* Completed Programs — real results only; hidden entirely when
+          nothing has completed yet. */}
+      {featuredCampaigns.length > 0 && (
       <section className="relative overflow-hidden bg-[#000000] py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
 
@@ -493,14 +331,10 @@ export function HomePage({
           {/* 3 Frosted Liquid-Glass Program Cards */}
           <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {featuredCampaigns.map((camp) => (
-              <ProgramGlassCard
+              <CompletedProgramCard
                 key={camp.campaignId}
                 campaign={camp}
-                existingApplication={myApplications[camp.campaignId]}
-                isApprovedCreator={isApprovedCreator}
-                onApply={handleQuickApplyClick}
-                onViewBrief={onSelectCampaign}
-                onOpenDashboard={() => onNavigate('dashboard')}
+                onViewResults={onSelectCampaign}
               />
             ))}
           </div>
@@ -512,7 +346,7 @@ export function HomePage({
               onClick={() => onNavigate('programs')}
               className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-xs sm:text-sm px-6 py-3 shadow-[0_0_24px_rgba(255,255,255,0.16)] transition-colors cursor-pointer"
             >
-              <span>View all creator programs</span>
+              <span>View all completed programs</span>
               <ArrowUpRight className="w-4 h-4" />
             </button>
           </div>
@@ -520,67 +354,6 @@ export function HomePage({
         </div>
       </section>
 
-      {/* Quick Apply Modal for Approved Creators */}
-      {applyingCampaign && isApprovedCreator && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="quick-apply-title"
-        >
-          <form
-            onSubmit={handleSubmitQuickApply}
-            className="w-full max-w-lg rounded-xl bg-[#0B0B10] border border-white/[0.12] p-6 space-y-5 shadow-2xl"
-          >
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-amber-300">
-                {applyingCampaign.projectName} ·{' '}
-                {applyingCampaign.rewardPool.toLocaleString()}{' '}
-                {applyingCampaign.currency} Prize Pool
-              </p>
-              <h3
-                id="quick-apply-title"
-                className="font-display text-xl font-semibold text-white"
-              >
-                Apply to {applyingCampaign.title}
-              </h3>
-              <p className="text-xs text-zinc-400">
-                Applying as verified creator @{creatorProfile?.username}. One
-                application per creator per program.
-              </p>
-            </div>
-
-            <FormField
-              label="Content Angle or Proposal (optional)"
-              htmlFor="home-apply-pitch"
-              hint="Briefly share your proposed thread, video, or distribution plan."
-            >
-              <textarea
-                id="home-apply-pitch"
-                rows={4}
-                maxLength={1000}
-                value={applyPitch}
-                onChange={(e) => setApplyPitch(e.target.value)}
-                placeholder="Outline your planned format, target angles, and prior ecosystem coverage..."
-                className={inputBaseClass}
-              />
-            </FormField>
-
-            <div className="flex items-center justify-end gap-3 pt-1">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setApplyingCampaign(null)}
-                disabled={applyBusy}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={applyBusy}>
-                {applyBusy ? 'Submitting...' : 'Submit Application'}
-              </Button>
-            </div>
-          </form>
-        </div>
       )}
 
       {/* Verified Creators Spotlight — heading, CTAs and tracked stats (no image gallery) */}

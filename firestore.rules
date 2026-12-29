@@ -101,6 +101,13 @@ service cloud.firestore {
       return isFullAdmin() || (isActiveModerator() && moderatorProfile().permissions.hasAny(permissions));
     }
 
+    // Signed-in approved creator (campaign visibility + eligibility).
+    function isApprovedCreator() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.verificationStatus == 'approved';
+    }
+
     function isStaffActor() {
       return isFullAdmin() || (isActiveModerator() && moderatorProfile().permissions.size() > 0);
     }
@@ -204,7 +211,7 @@ service cloud.firestore {
           'monthlyScore', 'verifiedViews', 'verifiedEngagement', 'completedCampaigns', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'username', 'displayName', 'avatarUrl', 'country', 'showCountry',
+          'uid', 'username', 'displayName', 'avatarUrl', 'country', 'niche', 'showCountry',
           'bio', 'xUrl', 'youtubeUrl', 'portfolioUrl',
           'specialty', 'reviewedAudienceSize', 'lastReviewedAt',
           'creatorScore', 'weeklyScore', 'monthlyScore', 'verifiedViews',
@@ -217,6 +224,7 @@ service cloud.firestore {
         && isValidString(data.displayName, 2, 80)
         && isOptionalString(data, 'avatarUrl', 500)
         && isOptionalString(data, 'country', 80)
+        && isOptionalString(data, 'niche', 80)
         && data.showCountry is bool
         && isValidString(data.bio, 10, 1000)
         && isValidString(data.xUrl, 8, 300)
@@ -234,7 +242,23 @@ service cloud.firestore {
         && data.isPublic is bool
         && data.verificationStatus in ['approved', 'suspended']
         && data.updatedAt is timestamp
-        && (!('pinned' in data) || data.pinned is bool);
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('audienceType' in data) || data.audienceType in ['all', 'selected'])
+        && (!('sendNotification' in data) || data.sendNotification is bool)
+        && (!('eligibilityRules' in data) || (
+            data.eligibilityRules is map
+            && data.eligibilityRules.keys().hasOnly(['countries', 'niches', 'minFollowers'])
+            && (!('countries' in data.eligibilityRules)
+                || (data.eligibilityRules.countries is list
+                    && data.eligibilityRules.countries.size() <= 60))
+            && (!('niches' in data.eligibilityRules)
+                || (data.eligibilityRules.niches is list
+                    && data.eligibilityRules.niches.size() <= 30))
+            && (!('minFollowers' in data.eligibilityRules)
+                || (data.eligibilityRules.minFollowers is number
+                    && data.eligibilityRules.minFollowers >= 0
+                    && data.eligibilityRules.minFollowers <= 100000000))
+          ));
     }
 
     function isValidCreatorApplication(data, uid) {
@@ -244,7 +268,7 @@ service cloud.firestore {
           'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
+          'uid', 'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country', 'niche', 'niche',
           'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
           'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
           'reason', 'status', 'adminFeedback', 'reviewedBy', 'createdAt', 'updatedAt'
@@ -258,6 +282,7 @@ service cloud.firestore {
         && data.username.matches('^[a-z0-9_]+$')
         && isOptionalString(data, 'avatarUrl', 500)
         && isValidString(data.country, 2, 80)
+        && isOptionalString(data, 'niche', 80)
         && isOptionalString(data, 'bio', 1000)
         && isOptionalString(data, 'xUsername', 80)
         && isValidString(data.xUrl, 8, 300)
@@ -344,7 +369,8 @@ service cloud.firestore {
           'summary', 'goals', 'eligibility', 'requirements', 'bannerUrl',
           'rewardPool', 'currency', 'rewardTerms', 'rewardDistribution', 'platforms',
           'maxSlots', 'filledSlots', 'status', 'pinned', 'startDate', 'endDate',
-          'applicationDeadline', 'createdBy', 'createdAt', 'updatedAt'
+          'applicationDeadline', 'createdBy', 'createdAt', 'updatedAt',
+          'audienceType', 'eligibilityRules', 'sendNotification'
         ])
         && data.campaignId == campaignId
         && isValidId(data.campaignId)
@@ -367,6 +393,22 @@ service cloud.firestore {
         && data.filledSlots is number && data.filledSlots >= 0 && data.filledSlots <= data.maxSlots
         && data.status in ['draft', 'upcoming', 'active', 'paused', 'completed', 'cancelled']
         && (!('pinned' in data) || data.pinned is bool)
+        && (!('audienceType' in data) || data.audienceType in ['all', 'selected'])
+        && (!('sendNotification' in data) || data.sendNotification is bool)
+        && (!('eligibilityRules' in data) || (
+            data.eligibilityRules is map
+            && data.eligibilityRules.keys().hasOnly(['countries', 'niches', 'minFollowers'])
+            && (!('countries' in data.eligibilityRules)
+                || (data.eligibilityRules.countries is list
+                    && data.eligibilityRules.countries.size() <= 60))
+            && (!('niches' in data.eligibilityRules)
+                || (data.eligibilityRules.niches is list
+                    && data.eligibilityRules.niches.size() <= 30))
+            && (!('minFollowers' in data.eligibilityRules)
+                || (data.eligibilityRules.minFollowers is number
+                    && data.eligibilityRules.minFollowers >= 0
+                    && data.eligibilityRules.minFollowers <= 100000000))
+          ))
         && isValidString(data.startDate, 4, 40)
         && isValidString(data.endDate, 4, 40)
         && isValidString(data.applicationDeadline, 4, 40)
@@ -617,7 +659,7 @@ service cloud.firestore {
       );
       allow list: if (resource.data.isPublic == true && resource.data.verificationStatus == 'approved')
         || (isSignedIn() && resource.data.uid == request.auth.uid)
-        || hasAnyPermission(['overview.view','creator_apps.review','creators.manage','creators.metrics','site.metrics','leaderboard.view','submissions.review','rewards.manage']);
+        || hasAnyPermission(['overview.view','creator_apps.review','creators.manage','creators.metrics','site.metrics','leaderboard.view','submissions.review','rewards.manage','campaigns.manage']);
       allow create: if isValidId(uid)
         && hasAnyPermission(['creator_apps.review','creators.manage'])
         && isValidCreatorProfile(incoming(), uid)
@@ -631,8 +673,10 @@ service cloud.firestore {
           hasAnyPermission(['creator_apps.review','creators.manage','submissions.review']) || (
             isOwner(uid)
             && existing().verificationStatus == 'approved'
+            // country/niche are staff-controlled eligibility inputs:
+            // a creator can never change them after approval.
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'avatarUrl', 'country', 'showCountry', 'bio',
+              'displayName', 'avatarUrl', 'showCountry', 'bio',
               'xUrl', 'youtubeUrl', 'portfolioUrl',
               'specialty', 'isPublic', 'updatedAt'
             ])
@@ -685,7 +729,7 @@ service cloud.firestore {
             && incoming().status == 'pending'
             && (tokenXUsername() == '' || incoming().username == tokenXUsername())
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
+              'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country', 'niche',
               'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
               'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
               'reason', 'status', 'updatedAt'
@@ -733,10 +777,17 @@ service cloud.firestore {
       allow delete: if isValidId(applicationId) && hasPermission('project_apps.review');
     }
 
-    // Campaigns
+    // Campaigns: completed = public results; every non-completed
+    // campaign is visible only to signed-in approved creators + staff.
     match /campaigns/{campaignId} {
-      allow get: if isValidId(campaignId) && (existing().status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']));
-      allow list: if resource.data.status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
+      allow get: if isValidId(campaignId) && (
+        existing().status == 'completed'
+        || isApprovedCreator()
+        || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view'])
+      );
+      allow list: if resource.data.status == 'completed'
+        || isApprovedCreator()
+        || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
         && hasPermission('campaigns.manage')
         // Money on creation is owner/full-admin only too: a moderator
@@ -761,25 +812,28 @@ service cloud.firestore {
       allow delete: if isValidId(campaignId) && isFullAdmin();
     }
 
+    // Private selected-creator list per campaign. Staff only — a
+    // creator learns only their own eligibility from the server API
+    // (api/campaign-eligibility.ts), never the list itself.
+    match /campaignAudience/{campaignId} {
+      allow get, list: if hasPermission('campaigns.manage');
+      allow create, update: if isValidId(campaignId)
+        && hasPermission('campaigns.manage')
+        && incoming().keys().hasOnly(['campaignId', 'selectedCreatorIds', 'updatedBy', 'updatedAt'])
+        && incoming().campaignId == campaignId
+        && incoming().selectedCreatorIds is list
+        && incoming().selectedCreatorIds.size() <= 2000
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(campaignId) && hasPermission('campaigns.manage');
+    }
+
     // Campaign Applications (ID format: campaignId_creatorUid)
     match /campaignApplications/{appId} {
       allow get: if isValidId(appId) && (isOwner(existing().creatorUid) || hasPermission('campaign_apps.review'));
       allow list: if hasPermission('campaign_apps.review') || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
-      allow create: if isValidId(appId)
-        && isEmailVerified()
-        && isValidCampaignApplication(incoming(), appId)
-        && incoming().creatorUid == request.auth.uid
-        && appId == (incoming().campaignId + '_' + request.auth.uid)
-        && incoming().status == 'pending'
-        && !('adminFeedback' in incoming())
-        && !('reviewedBy' in incoming())
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
-        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.verificationStatus == 'approved'
-        && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
-        && get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.status == 'active'
-        && get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.filledSlots < get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.maxSlots;
+      // Created ONLY by api/apply-campaign.ts (service account),
+      // which enforces audience + eligibility rules server-side.
+      allow create: if false;
       allow update: if isValidId(appId)
         && isEmailVerified()
         && isValidCampaignApplication(incoming(), appId)
@@ -917,7 +971,7 @@ service cloud.firestore {
       allow get: if isValidId(notificationId) && (isOwner(existing().recipientUid) || hasPermission('notifications.manage'));
       allow list: if hasPermission('notifications.manage') || (isSignedIn() && resource.data.recipientUid == request.auth.uid);
       allow create: if isValidId(notificationId)
-        && hasAnyPermission(['notifications.manage','creator_apps.review','project_apps.review','campaign_apps.review','submissions.review','rewards.manage'])
+        && hasAnyPermission(['notifications.manage','creator_apps.review','project_apps.review','campaign_apps.review','campaigns.manage','submissions.review','rewards.manage'])
         && isValidNotification(incoming(), notificationId)
         && incoming().createdAt == request.time;
       allow update: if isValidId(notificationId)

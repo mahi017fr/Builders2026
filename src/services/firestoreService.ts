@@ -19,11 +19,15 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { applyCreatorAvatars } from '../lib/xAvatar';
+import type { CampaignEligibilityResult } from '../lib/campaignEligibility';
 import {
   AdminLog,
   Campaign,
   CampaignApplication,
+  CampaignAudienceType,
+  CampaignEligibilityRules,
   CampaignStatus,
+  CompletedCampaign,
   CreatorApplication,
   CreatorProfile,
   MetricRecord,
@@ -85,10 +89,15 @@ export async function fetchPublicCampaigns(options?: {
   const colRef = collection(db, 'campaigns');
   try {
     const constraints: any[] = [];
-    if (options?.statusFilter && options.statusFilter !== 'all') {
-      constraints.push(where('status', '==', options.statusFilter));
-    } else if (!options?.isAdminView) {
-      constraints.push(where('status', '!=', 'draft'));
+    if (options?.isAdminView) {
+      if (options?.statusFilter && options.statusFilter !== 'all') {
+        constraints.push(where('status', '==', options.statusFilter));
+      }
+    } else {
+      // Public visibility: ONLY completed campaigns. Active/upcoming
+      // campaigns are for approved creators (dashboard) and staff;
+      // firestore.rules enforces the same boundary server-side.
+      constraints.push(where('status', '==', 'completed'));
     }
     constraints.push(limit(pageSize + 1));
     if (options?.cursor) {
@@ -117,6 +126,69 @@ export async function fetchCampaignById(campaignId: string): Promise<Campaign | 
   } catch (err) {
     handleFirestoreError(err, OperationType.GET, path);
   }
+}
+
+/**
+ * Completed campaigns with real results, from the public server API
+ * (api/completed-campaigns.ts). This is the ONLY campaign list the
+ * public homepage / Programs page may show. Returns [] on failure —
+ * never sample data.
+ */
+export async function fetchCompletedCampaigns(): Promise<CompletedCampaign[]> {
+  try {
+    const res = await fetch('/api/completed-campaigns');
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => ({}));
+    return Array.isArray(data?.campaigns) ? (data.campaigns as CompletedCampaign[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Active + upcoming campaigns for the signed-in approved creator
+ * dashboard. firestore.rules only allows approved creators and staff
+ * to read non-completed campaigns.
+ */
+export async function fetchCreatorCampaigns(): Promise<Campaign[]> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'campaigns'),
+        where('status', 'in', ['active', 'upcoming']),
+        limit(50)
+      )
+    );
+    const rank = (c: Campaign) => (c.status === 'active' ? 0 : 1);
+    return snap.docs
+      .map((d) => d.data() as Campaign)
+      .sort((a, b) => rank(a) - rank(b) || a.endDate.localeCompare(b.endDate));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'campaigns');
+  }
+}
+
+/**
+ * Per-campaign eligibility for the signed-in creator, from the server
+ * API. The selected-creator list itself is never exposed to creators.
+ */
+export async function fetchCampaignEligibility(
+  campaignIds: string[]
+): Promise<Record<string, CampaignEligibilityResult>> {
+  if (campaignIds.length === 0) return {};
+  const idToken = await auth.currentUser?.getIdToken();
+  if (!idToken) return {};
+  const res = await fetch('/api/campaign-eligibility', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ campaignIds }),
+  });
+  if (!res.ok) return {};
+  const data = await res.json().catch(() => ({}));
+  return (data?.results || {}) as Record<string, CampaignEligibilityResult>;
 }
 
 export async function fetchPublicProfiles(options?: {
@@ -346,7 +418,8 @@ export async function updateOwnCreatorProfile(
     updatedAt: serverTimestamp(),
   };
   if (payload.displayName !== undefined) allowed.displayName = payload.displayName;
-  if (payload.country !== undefined) allowed.country = payload.country;
+  // country/niche are staff-controlled after approval (eligibility
+  // inputs) — never accepted from the creator's own profile edit.
   if (payload.showCountry !== undefined) allowed.showCountry = payload.showCountry;
   if (payload.bio !== undefined) allowed.bio = payload.bio;
   if (payload.xUrl !== undefined) allowed.xUrl = payload.xUrl;
@@ -402,35 +475,27 @@ export async function applyToCampaign(params: {
   profile: CreatorProfile;
   message?: string;
 }): Promise<string> {
-  const appId = `${params.campaign.campaignId}_${params.profile.uid}`;
-  const ref = doc(db, 'campaignApplications', appId);
-  try {
-    const existing = await getDoc(ref);
-    if (existing.exists()) {
-      throw new Error('You have already applied to this campaign.');
-    }
-    const payload = cleanOptional({
-      appId,
+  // Created server-side only (api/apply-campaign.ts): eligibility
+  // (audience, country, niche, min followers) is enforced there with
+  // server-synced data. Direct client creates are blocked in rules.
+  const idToken = await auth.currentUser?.getIdToken();
+  if (!idToken) throw new Error('Sign in again to apply to this campaign.');
+  const res = await fetch('/api/apply-campaign', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
       campaignId: params.campaign.campaignId,
-      campaignTitle: params.campaign.title,
-      creatorUid: params.profile.uid,
-      creatorName: params.profile.displayName,
-      creatorUsername: params.profile.username,
-      creatorAvatarUrl: params.profile.avatarUrl,
       message: params.message,
-      portfolioSnapshot: params.profile.portfolioUrl || params.profile.xUrl,
-      status: 'pending',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    await setDoc(ref, payload);
-    return appId;
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('already applied')) {
-      throw err;
-    }
-    handleFirestoreError(err, OperationType.CREATE, `campaignApplications/${appId}`);
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'Unable to submit application. Try again.');
   }
+  return data.appId as string;
 }
 
 export async function withdrawCampaignApplication(appId: string): Promise<void> {
@@ -736,6 +801,7 @@ export async function adminReviewCreatorApplication(params: {
           displayName: application.displayName,
           avatarUrl: application.avatarUrl,
           country: application.country,
+          niche: application.niche,
           showCountry: true,
           bio:
             application.bio && application.bio.trim().length >= 10
@@ -1180,7 +1246,17 @@ export async function adminSaveCampaign(params: {
     startDate: string;
     endDate: string;
     applicationDeadline: string;
+    audienceType?: CampaignAudienceType;
+    eligibilityRules?: CampaignEligibilityRules;
+    sendNotification?: boolean;
   };
+  /** Private selected list — stored in campaignAudience/{id} (staff-only),
+   *  never on the campaign doc. */
+  selectedCreatorIds?: string[];
+  /** Creators the admin UI computed as eligible (selected AND rules).
+   *  Notified when data.sendNotification is on and the campaign is
+   *  saved as active/upcoming. */
+  notifyCreatorIds?: string[];
   adminUid: string;
   adminEmail: string;
 }): Promise<string> {
@@ -1208,6 +1284,17 @@ export async function adminSaveCampaign(params: {
         })
       );
     }
+    // Selected list: private staff-only doc. Written on every save so
+    // switching back to "all" clears the previous selection.
+    await setDoc(doc(db, 'campaignAudience', campaignId), {
+      campaignId,
+      selectedCreatorIds:
+        params.data.audienceType === 'selected'
+          ? [...new Set(params.selectedCreatorIds || [])]
+          : [],
+      updatedBy: params.adminUid,
+      updatedAt: serverTimestamp(),
+    });
     await writeNotificationAndLog({
       actorUid: params.adminUid,
       actorEmail: params.adminEmail,
@@ -1216,9 +1303,81 @@ export async function adminSaveCampaign(params: {
       targetId: campaignId,
       reason: `${params.data.title} (${params.data.status})`,
     });
+    // Notify only creators who are selected (when audience=selected)
+    // AND meet the eligibility rules — computed by the admin UI from
+    // approved profiles + server-synced followers, passed in here.
+    if (
+      params.data.sendNotification &&
+      (params.data.status === 'active' || params.data.status === 'upcoming') &&
+      params.notifyCreatorIds &&
+      params.notifyCreatorIds.length > 0
+    ) {
+      const recipients = [...new Set(params.notifyCreatorIds)];
+      for (let i = 0; i < recipients.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const recipientUid of recipients.slice(i, i + 400)) {
+          const notifId = makeId('notif');
+          batch.set(doc(db, 'notifications', notifId), {
+            notificationId: notifId,
+            recipientUid,
+            title: `New campaign: ${params.data.title}`,
+            message: `${params.data.projectName} is running a creator campaign you are eligible for. Open your dashboard to apply.`,
+            category: 'campaign',
+            linkView: 'dashboard',
+            isRead: false,
+            createdAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    }
     return campaignId;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `campaigns/${campaignId}`);
+  }
+}
+
+/** Staff-only read of the private selected-creator list. */
+export async function adminFetchCampaignAudience(
+  campaignId: string
+): Promise<string[]> {
+  try {
+    const snap = await getDoc(doc(db, 'campaignAudience', campaignId));
+    if (!snap.exists()) return [];
+    const ids = (snap.data() as { selectedCreatorIds?: unknown }).selectedCreatorIds;
+    return Array.isArray(ids) ? ids.filter((v): v is string => typeof v === 'string') : [];
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `campaignAudience/${campaignId}`);
+  }
+}
+
+/**
+ * Staff-only country/niche correction. Creators cannot change these
+ * after approval (they are campaign-eligibility inputs); the profile
+ * edit path and firestore.rules both block creator edits.
+ */
+export async function adminUpdateCreatorCountryNiche(params: {
+  uid: string;
+  country?: string;
+  niche?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  try {
+    const patch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    if (params.country !== undefined) patch.country = params.country;
+    if (params.niche !== undefined) patch.niche = params.niche;
+    await updateDoc(doc(db, 'profiles', params.uid), patch);
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'UPDATE_CREATOR_COUNTRY_NICHE',
+      targetCollection: 'profiles',
+      targetId: params.uid,
+      reason: `country=${params.country ?? '—'} niche=${params.niche ?? '—'}`,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `profiles/${params.uid}`);
   }
 }
 
@@ -1279,6 +1438,7 @@ export async function adminDeleteCampaign(params: {
   try {
     const batch = writeBatch(db);
     batch.delete(doc(db, 'campaigns', params.campaignId));
+    batch.delete(doc(db, 'campaignAudience', params.campaignId));
     const appsSnap = await getDocs(
       query(
         collection(db, 'campaignApplications'),
