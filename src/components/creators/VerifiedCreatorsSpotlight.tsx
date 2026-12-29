@@ -44,7 +44,7 @@ export function VerifiedCreatorsSpotlight({
 }: VerifiedCreatorsSpotlightProps) {
   const approved = useMemo(
     () =>
-      creators
+      (creators ?? [])
         .filter((c) => c.verificationStatus === 'approved')
         .sort((a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.creatorScore - a.creatorScore),
     [creators],

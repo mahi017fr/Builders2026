@@ -1,19 +1,15 @@
 import type { ReactNode } from 'react';
 import {
   ArrowRight,
-  BarChart3,
   Briefcase,
   Check,
   FileText,
-  Megaphone,
   ShieldCheck,
-  TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react';
 import type { CreatorProfile } from '../../types/builders';
 import { ResilientImage } from '../ui/Primitives';
-import { PICK_PFPS } from './pickPfps';
 
 /**
  * "How AkatsukiLabs Works" as a compact connected workflow — two lanes
@@ -64,12 +60,12 @@ function BarChartVisual() {
         {bars.map((h, i) => (
           <div
             key={i}
-            className="flex-1 rounded-t-md bg-amber-400/90"
+            className="flex-1 rounded-t-md bg-violet-400/90 dark:bg-violet-400/80"
             style={{ height: `${h}%` }}
           />
         ))}
       </div>
-      <Squiggle className="mt-1 h-3 text-amber-400/80" />
+      <Squiggle className="mt-1 h-3 text-violet-500/80" />
     </div>
   );
 }
@@ -124,8 +120,8 @@ function PayoutVisual() {
 function InsightsVisual() {
   return (
     <div className="relative">
-      <div className="h-2.5 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500" />
-      <Squiggle className="mt-1.5 h-3 text-amber-400/80" />
+      <div className="h-2.5 rounded-full bg-gradient-to-r from-violet-400 via-violet-500 to-purple-500" />
+      <Squiggle className="mt-1.5 h-3 text-violet-500/80" />
       <span className="absolute -bottom-1.5 right-1 rounded-full bg-zinc-100 dark:bg-white/10 border border-zinc-200 dark:border-white/10 px-2 py-0.5 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 shadow-sm">
         Insights
       </span>
@@ -139,22 +135,19 @@ type StepDef = {
   num: string;
   title: string;
   desc: string;
-  icon: ReactNode;
   visual: ReactNode;
 };
 
 function StepCard({ step }: { step: StepDef }) {
   return (
-    <div className="wf-card relative flex-1 rounded-2xl lg:rounded-3xl p-4 pt-5 sm:p-5 sm:pt-6 flex flex-col">
-      <span className="absolute -top-3 left-4 w-8 h-8 rounded-full text-zinc-900 text-xs font-bold flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
+    <div className="relative flex-1 rounded-2xl bg-[#0D0D11] border border-white/[0.08] shadow-[0_2px_16px_rgba(0,0,0,0.06)] p-4 pt-5 flex flex-col">
+      <span className="absolute -top-3 -left-3 w-8 h-8 rounded-full bg-amber-400 dark:bg-white text-zinc-900 text-xs font-bold flex items-center justify-center shadow-md ring-4 ring-white dark:ring-[#050507]">
         {step.num}
       </span>
-      <span className="wf-dot" aria-hidden="true" />
-      <span className="absolute top-4 right-4 text-zinc-400">{step.icon}</span>
-      <h4 className="font-display text-[15px] font-semibold text-white leading-snug pr-8">
+      <h4 className="font-display text-[15px] font-semibold text-white leading-snug">
         {step.title}
       </h4>
-      <p className="text-xs text-zinc-400 mt-1 leading-relaxed pr-6">{step.desc}</p>
+      <p className="text-xs text-zinc-400 mt-1 leading-relaxed">{step.desc}</p>
       <div className="mt-auto pt-3">
         <div className="rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/[0.06] px-2.5 py-2">
           {step.visual}
@@ -168,8 +161,8 @@ function StepCard({ step }: { step: StepDef }) {
 
 function StepConnector() {
   return (
-    <div className="shrink-0 w-7 h-7 self-center hidden lg:flex items-center justify-center" aria-hidden="true">
-      <ArrowRight className="w-4 h-4 text-zinc-500" />
+    <div className="shrink-0 w-7 h-7 self-center flex items-center justify-center">
+      <ArrowRight className="w-5 h-5 text-zinc-400 dark:text-zinc-500 rotate-90 lg:rotate-0" />
     </div>
   );
 }
@@ -179,7 +172,7 @@ function StepConnector() {
 function LaneFlow({ steps }: { steps: StepDef[] }) {
   return (
     <div className="pt-4">
-      <div className="flex flex-col lg:flex-row items-stretch gap-4 lg:gap-0">
+      <div className="flex flex-col lg:flex-row items-stretch gap-2.5 lg:gap-0">
         {steps.map((s, i) => (
           <div key={s.num} className="contents">
             <StepCard step={s} />
@@ -198,22 +191,22 @@ export function HowItWorksWorkflow({
 }: {
   creators: CreatorProfile[];
 }) {
-  const realCreators = creators.filter(
+  const realCreators = (creators ?? []).filter(
     (c) => c.verificationStatus === 'approved' && !c.uid.startsWith('sample_'),
   );
+  const pickAvatars = realCreators.slice(0, 3);
 
   const creatorSteps: StepDef[] = [
     {
       num: '01',
       title: 'Connect X & Get Verified',
       desc: 'Link your X account — our team reviews your creator profile manually.',
-      icon: <XMark className="w-5 h-5" />,
       visual: (
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
             <XMark className="w-4 h-4" />
           </span>
-          <span className="wf-btn">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 dark:bg-white text-zinc-900">
             Connect X
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
@@ -226,13 +219,12 @@ export function HowItWorksWorkflow({
       num: '02',
       title: 'Join a Campaign',
       desc: 'Apply to live reward pools that fit your niche and audience.',
-      icon: <Megaphone className="w-5 h-5" />,
       visual: (
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
             Reward pool · USDC
           </span>
-          <span className="wf-btn">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 dark:bg-white text-zinc-900">
             Join
           </span>
         </div>
@@ -242,7 +234,6 @@ export function HowItWorksWorkflow({
       num: '03',
       title: 'Post & Track Live',
       desc: 'Publish on X and watch views and engagement update live.',
-      icon: <BarChart3 className="w-5 h-5" />,
       visual: (
         <div>
           <div className="flex items-center justify-between mb-1.5">
@@ -262,7 +253,6 @@ export function HowItWorksWorkflow({
       num: '04',
       title: 'Get Paid in USDC',
       desc: 'Approved deliverables pay out in USDC, instantly.',
-      icon: <Wallet className="w-5 h-5" />,
       visual: <PayoutVisual />,
     },
   ];
@@ -272,7 +262,6 @@ export function HowItWorksWorkflow({
       num: '01',
       title: 'Apply & Set Brief',
       desc: 'Share your goals and reward pool — we shape the brief.',
-      icon: <FileText className="w-5 h-5" />,
       visual: (
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
@@ -292,15 +281,14 @@ export function HowItWorksWorkflow({
       num: '02',
       title: 'Pick Verified Creators',
       desc: 'Choose vetted creators who match your brief and audience.',
-      icon: <Users className="w-5 h-5" />,
       visual: (
         <div className="flex items-center gap-1.5">
-          {PICK_PFPS.map(
-            (src, i) => (
-              <span key={src} className="relative shrink-0">
+          {pickAvatars.length > 0 ? (
+            pickAvatars.map((c, i) => (
+              <span key={c.uid} className="relative shrink-0">
                 <ResilientImage
-                  src={src}
-                  alt=""
+                  src={c.avatarUrl}
+                  alt={c.displayName}
                   className="w-8 h-8 rounded-full object-cover ring-2 ring-white dark:ring-[#17171C]"
                 />
                 {i === 0 && (
@@ -309,7 +297,16 @@ export function HowItWorksWorkflow({
                   </span>
                 )}
               </span>
-            )
+            ))
+          ) : (
+            <>
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="w-8 h-8 rounded-full bg-zinc-200 dark:bg-white/10 ring-2 ring-white dark:ring-[#17171C] shrink-0"
+                />
+              ))}
+            </>
           )}
           <span className="text-[11px] text-zinc-400 dark:text-zinc-500 ml-1">
             verified only
@@ -321,14 +318,12 @@ export function HowItWorksWorkflow({
       num: '03',
       title: 'Track Performance Live',
       desc: 'Views, engagement, and submissions update live.',
-      icon: <TrendingUp className="w-5 h-5" />,
       visual: <InsightsVisual />,
     },
     {
       num: '04',
       title: 'Pay Instantly on Approval',
       desc: 'Approve a deliverable — the creator is paid in USDC.',
-      icon: <Wallet className="w-5 h-5" />,
       visual: <PayoutVisual />,
     },
   ];
@@ -337,22 +332,21 @@ export function HowItWorksWorkflow({
     <section id="how-it-works" className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-white/[0.06] overflow-hidden scroll-mt-24">
       {/* dotted canvas background, like the reference workflow board */}
       <div aria-hidden="true" className="workflow-dots pointer-events-none absolute inset-0" />
-      <div className="relative mb-7 lg:mb-10 text-center space-y-2 lg:space-y-3">
-        <h2 className="font-display text-[26px] leading-tight sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
+      <div className="relative max-w-2xl mb-8 space-y-2">
+        <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
           How AkatsukiLabs Works
         </h2>
-        <p className="text-sm sm:text-base text-zinc-400">
+        <p className="text-sm text-zinc-400">
           Structured execution for Web3 protocol teams and verified independent creators.
         </p>
-        <span className="block mx-auto h-px w-16 bg-white/25" aria-hidden="true" />
       </div>
 
       <div className="relative space-y-10">
         {/* Creator lane */}
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <span className="wf-lane-icon">
-              <Users className="w-7 h-7" />
+            <span className="w-9 h-9 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" />
             </span>
             <div>
               <p className="text-xs font-medium text-amber-400 dark:text-white">For Creators</p>
@@ -367,8 +361,8 @@ export function HowItWorksWorkflow({
         {/* Campaign Runner lane */}
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <span className="wf-lane-icon">
-              <Briefcase className="w-7 h-7" />
+            <span className="w-9 h-9 rounded-xl bg-amber-400/15 dark:bg-white/10 text-amber-500 dark:text-white flex items-center justify-center shrink-0">
+              <Briefcase className="w-5 h-5" />
             </span>
             <div>
               <p className="text-xs font-medium text-amber-400 dark:text-white">

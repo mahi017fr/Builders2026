@@ -397,7 +397,7 @@ export function CreatorsMarquee({
   // Real approved creators only — sample/demo faces never appear here.
   const real = useMemo(
     () =>
-      creators.filter(
+      (creators ?? []).filter(
         (c) =>
           c.verificationStatus === 'approved' &&
           !c.uid.startsWith('sample_'),
