@@ -231,10 +231,44 @@ export interface SubmissionHistoryEntry {
   note?: string;
 }
 
+export interface CampaignTaskReferenceLink {
+  label: string;
+  url: string;
+}
+
+/**
+ * One campaign task (private brief). Stored in campaignTasks/{taskId},
+ * readable only by staff and creators with an approved application
+ * for the campaign — never public.
+ */
+export interface CampaignTask {
+  taskId: string;
+  campaignId: string;
+  title: string;
+  instructions: string;
+  hashtags?: string[];
+  mentions?: string[];
+  dos?: string;
+  donts?: string;
+  referenceLinks?: CampaignTaskReferenceLink[];
+  /** ISO date (yyyy-mm-dd) or datetime; submissions close after it. */
+  deadline: string;
+  postsRequired: number;
+  rewardAmount?: number;
+  rewardCurrency?: string;
+  sortOrder?: number;
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+}
+
 export interface Submission {
   submissionId: string;
   campaignId: string;
   campaignTitle: string;
+  /** Set for task submissions (api/submit-campaign-post.ts). */
+  taskId?: string;
+  taskTitle?: string;
   creatorUid: string;
   creatorName: string;
   creatorUsername: string;
@@ -298,6 +332,9 @@ export interface PayoutRequest {
   currency: string;
   walletAddress: string;
   status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
+  /** Rewards this request covers (oldest approved first). */
+  coveredRewardIds?: string[];
+  rewardAllocations?: { rewardId: string; amount: number }[];
   txReference?: string;
   adminFeedback?: string;
   createdAt: any;

@@ -1,5 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
+import {
+  allocatePayout,
+  computePayoutBalance,
+  type PayoutRequestLike,
+  type PayoutReward,
+} from './_lib/payout.js';
 
 /**
  * POST /api/create-payout-request
@@ -9,13 +15,13 @@ import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
  * token, enforces the 10 USDC minimum, and checks the available
  * balance server-side before writing payoutRequests/{id} as pending.
  *
- * Available balance formula (conservative):
- *   sum(rewards where creatorUid = uid AND status = 'approved')
- *   - sum(payoutRequests where creatorUid = uid AND status IN ('pending','approved','paid'))
- * 'pending' rewards are NOT yet payable; 'paid' rewards were already
- * paid out (directly or via a request), so neither counts. A pending
- * request reserves its amount so the same balance cannot be
- * requested twice.
+ * Available balance (api/_lib/payout.ts, unit-tested):
+ *   sum(rewards approved + paid) - sum(requests pending+approved+paid),
+ *   excluding rewards paid directly without a covering request.
+ * Each request stores coveredRewardIds + rewardAllocations (oldest
+ * approved rewards first) so a payout is never counted/paid twice.
+ * Reads + create run in one Firestore transaction, so parallel
+ * requests cannot overdraw.
  *
  * Env: FIREBASE_SERVICE_ACCOUNT (same as other api routes).
  */
@@ -67,16 +73,46 @@ function strField(fields: Record<string, any> | undefined, name: string): string
   return typeof v === 'string' ? v : '';
 }
 
+function strArrayField(fields: Record<string, any> | undefined, name: string): string[] {
+  const values = fields?.[name]?.arrayValue?.values;
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((v: any) => (typeof v?.stringValue === 'string' ? v.stringValue : ''))
+    .filter(Boolean);
+}
+function allocationsField(
+  fields: Record<string, any> | undefined,
+): { rewardId: string; amount: number }[] {
+  const values = fields?.rewardAllocations?.arrayValue?.values;
+  if (!Array.isArray(values)) return [];
+  return values
+    .map((v: any) => {
+      const f = v?.mapValue?.fields || {};
+      return { rewardId: strField(f, 'rewardId'), amount: numField(f, 'amount') };
+    })
+    .filter((a) => a.rewardId && a.amount > 0);
+}
+function createdAtField(fields: Record<string, any> | undefined): string {
+  const v = fields?.createdAt;
+  return typeof v?.timestampValue === 'string'
+    ? v.timestampValue
+    : typeof v?.stringValue === 'string'
+      ? v.stringValue
+      : '';
+}
+
 async function queryByCreator(
   token: string,
   projectId: string,
   collectionId: string,
   uid: string,
-): Promise<Record<string, any>[]> {
+  transaction: string,
+): Promise<{ id: string; fields: Record<string, any> }[]> {
   const res = await fetch(`${base(projectId)}:runQuery`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      transaction,
       structuredQuery: {
         from: [{ collectionId }],
         where: {
@@ -92,7 +128,12 @@ async function queryByCreator(
   });
   if (!res.ok) throw new Error(`query ${collectionId} failed`);
   const rows = (await res.json()) as any[];
-  return rows.filter((r) => r.document).map((r) => r.document.fields || {});
+  return rows
+    .filter((r) => r.document)
+    .map((r) => ({
+      id: String(r.document.name || '').split('/').pop() || '',
+      fields: r.document.fields || {},
+    }));
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -139,56 +180,133 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const token = await getAccessToken(sa);
-    const [rewards, requests, profileRes] = await Promise.all([
-      queryByCreator(token, projectId, 'rewards', uid),
-      queryByCreator(token, projectId, 'payoutRequests', uid),
-      fetch(`${base(projectId)}/profiles/${encodeURIComponent(uid)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      }),
-    ]);
-    const approved = rewards
-      .filter((f) => strField(f, 'status') === 'approved')
-      .reduce((sum, f) => sum + numField(f, 'amount'), 0);
-    const reserved = requests
-      .filter((f) => ['pending', 'approved', 'paid'].includes(strField(f, 'status')))
-      .reduce((sum, f) => sum + numField(f, 'amount'), 0);
-    const available = approved - reserved;
-    if (amount > available) {
-      return res.status(400).json({
-        error: `Insufficient available balance. You can withdraw up to ${Math.max(0, Math.floor(available))} USDC.`,
-      });
-    }
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
-    let creatorName = '';
-    if (profileRes.ok) {
-      const doc = (await profileRes.json()) as any;
-      creatorName = strField(doc.fields, 'displayName');
-    }
-    const payoutId = `payout_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    const now = new Date().toISOString();
-    const fields = {
-      payoutId: { stringValue: payoutId },
-      creatorUid: { stringValue: uid },
-      creatorName: { stringValue: creatorName },
-      amount: { integerValue: String(amount) },
-      currency: { stringValue: 'USDC' },
-      walletAddress: { stringValue: walletAddress },
-      status: { stringValue: 'pending' },
-      createdAt: { timestampValue: now },
-      updatedAt: { timestampValue: now },
-    };
-    const createRes = await fetch(
-      `${base(projectId)}/payoutRequests?documentId=${encodeURIComponent(payoutId)}`,
-      {
+    // One transaction: read rewards + requests, check balance, create
+    // the request. Parallel requests contend on the same reads, so
+    // Firestore aborts one instead of letting both overdraw; retry the
+    // whole transaction once on contention (409 / ABORTED).
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const beginRes = await fetch(`${base(projectId)}:beginTransaction`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields }),
-      },
-    );
-    if (!createRes.ok) {
-      return res.status(502).json({ error: 'Could not create the payout request. Try again.' });
+        headers,
+        body: JSON.stringify({ options: { readWrite: {} } }),
+      });
+      if (!beginRes.ok) throw new Error('beginTransaction failed');
+      const { transaction } = (await beginRes.json()) as { transaction: string };
+      const rollback = async () => {
+        await fetch(`${base(projectId)}:rollback`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ transaction }),
+        }).catch(() => undefined);
+      };
+
+      try {
+        const [rewards, requests, profileRes] = await Promise.all([
+          queryByCreator(token, projectId, 'rewards', uid, transaction),
+          queryByCreator(token, projectId, 'payoutRequests', uid, transaction),
+          fetch(
+            `${base(projectId)}/profiles/${encodeURIComponent(uid)}?transaction=${encodeURIComponent(transaction)}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          ),
+        ]);
+        const rewardLikes: PayoutReward[] = rewards.map((d) => ({
+          id: strField(d.fields, 'rewardId') || d.id,
+          amount: numField(d.fields, 'amount'),
+          status: strField(d.fields, 'status'),
+          createdAt: createdAtField(d.fields),
+        }));
+        const requestLikes: PayoutRequestLike[] = requests.map((d) => ({
+          id: strField(d.fields, 'payoutId') || d.id,
+          amount: numField(d.fields, 'amount'),
+          status: strField(d.fields, 'status'),
+          coveredRewardIds: strArrayField(d.fields, 'coveredRewardIds'),
+          rewardAllocations: allocationsField(d.fields),
+          createdAt: createdAtField(d.fields),
+        }));
+        const { available } = computePayoutBalance(rewardLikes, requestLikes);
+        const allocations = allocatePayout(rewardLikes, requestLikes, amount);
+        if (!allocations) {
+          await rollback();
+          return res.status(400).json({
+            error: `Insufficient available balance. You can withdraw up to ${Math.max(0, Math.floor(available))} USDC.`,
+          });
+        }
+
+        let creatorName = '';
+        if (profileRes.ok) {
+          const doc = (await profileRes.json()) as any;
+          creatorName = strField(doc.fields, 'displayName');
+        }
+        const payoutId = `payout_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const now = new Date().toISOString();
+        const fields = {
+          payoutId: { stringValue: payoutId },
+          creatorUid: { stringValue: uid },
+          creatorName: { stringValue: creatorName },
+          amount: { integerValue: String(amount) },
+          currency: { stringValue: 'USDC' },
+          walletAddress: { stringValue: walletAddress },
+          status: { stringValue: 'pending' },
+          coveredRewardIds: {
+            arrayValue: {
+              values: allocations.map((a) => ({ stringValue: a.rewardId })),
+            },
+          },
+          rewardAllocations: {
+            arrayValue: {
+              values: allocations.map((a) => ({
+                mapValue: {
+                  fields: {
+                    rewardId: { stringValue: a.rewardId },
+                    amount: { integerValue: String(a.amount) },
+                  },
+                },
+              })),
+            },
+          },
+          createdAt: { timestampValue: now },
+          updatedAt: { timestampValue: now },
+        };
+        const commitRes = await fetch(`${base(projectId)}:commit`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            transaction,
+            writes: [
+              {
+                update: {
+                  name: `projects/${projectId}/databases/(default)/documents/payoutRequests/${payoutId}`,
+                  fields,
+                },
+                currentDocument: { exists: false },
+              },
+            ],
+          }),
+        });
+        if (commitRes.ok) {
+          return res.status(200).json({ payoutId, amount, availableAfter: available - amount });
+        }
+        const commitBody = await commitRes.text().catch(() => '');
+        const contended =
+          commitRes.status === 409 || commitBody.includes('ABORTED');
+        if (contended && attempt === 0) continue; // retry once, fresh reads
+        if (contended) {
+          return res.status(409).json({
+            error: 'Another payout request is being processed. Try again in a moment.',
+          });
+        }
+        console.error('create-payout-request commit failed:', commitRes.status, commitBody);
+        return res.status(502).json({ error: 'Could not create the payout request. Try again.' });
+      } catch (err) {
+        await rollback();
+        throw err;
+      }
     }
-    return res.status(200).json({ payoutId, amount, availableAfter: available - amount });
+    return res.status(409).json({
+      error: 'Another payout request is being processed. Try again in a moment.',
+    });
   } catch (err) {
     console.error('create-payout-request error:', err instanceof Error ? err.message : err);
     return res.status(500).json({ error: 'Could not create the payout request. Please try again.' });

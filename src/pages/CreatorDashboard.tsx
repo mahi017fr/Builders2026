@@ -38,6 +38,7 @@ import {
   AppRoute,
   Campaign,
   CampaignApplication,
+  CampaignTask,
   CreatorProfile,
   PayoutRequest,
   Reward,
@@ -48,6 +49,7 @@ import {
   applyToCampaign,
   createCampaignSubmission,
   fetchCampaignEligibility,
+  fetchCampaignTasks,
   fetchCreatorCampaignApplications,
   fetchCreatorCampaigns,
   fetchCreatorPayoutRequests,
@@ -706,6 +708,11 @@ export function CreatorDashboard({
   const [postCampaignId, setPostCampaignId] = useState('');
   const [postBusy, setPostBusy] = useState(false);
   const [postError, setPostError] = useState('');
+  // Campaign tasks for approved campaigns (private briefs).
+  const [campaignTasks, setCampaignTasks] = useState<CampaignTask[]>([]);
+  const [taskPostUrls, setTaskPostUrls] = useState<Record<string, string>>({});
+  const [taskBusyId, setTaskBusyId] = useState('');
+  const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
 
   // Receive / Send (withdraw) modals.
@@ -761,6 +768,17 @@ export function CreatorDashboard({
         fetchCreatorPayoutRequests(firebaseUser.uid),
       ]);
       setApplications(apps);
+      // Tasks only for campaigns with an approved application; rules
+      // enforce the same boundary server-side.
+      const approvedIds = [
+        ...new Set(
+          apps.filter((a) => a.status === 'approved').map((a) => a.campaignId)
+        ),
+      ];
+      const taskLists = await Promise.all(
+        approvedIds.map((id) => fetchCampaignTasks(id).catch(() => []))
+      );
+      setCampaignTasks(taskLists.flat());
       setSubmissions(subs);
       setRewards(rews);
       setActiveCampaigns(camps);
@@ -1375,6 +1393,74 @@ export function CreatorDashboard({
       setPostBusy(false);
     }
   };
+  // Submit one X post for a campaign task. Server enforces approved
+  // application, eligibility, task deadline, authorship, duplicate /
+  // postsRequired limits and wallet-on-file; revision resubmits pass
+  // the submissionId and update the same submission doc.
+  const handleTaskSubmit = async (
+    task: CampaignTask,
+    revisionSub?: Submission,
+    urlOverride?: string
+  ) => {
+    const url = (urlOverride ?? taskPostUrls[task.taskId] ?? '').trim();
+    if (!url) {
+      setTaskErrors((prev) => ({
+        ...prev,
+        [task.taskId]: 'Paste your X post link first.',
+      }));
+      return;
+    }
+    if (!creatorProfile?.walletAddress) {
+      setTaskErrors((prev) => ({
+        ...prev,
+        [task.taskId]:
+          'Add your USDC wallet address before submitting.',
+      }));
+      return;
+    }
+    setTaskBusyId(task.taskId);
+    setTaskErrors((prev) => ({ ...prev, [task.taskId]: '' }));
+    try {
+      const token = await firebaseUser.getIdToken();
+      const res = await fetch('/api/submit-campaign-post', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          campaignId: task.campaignId,
+          taskId: task.taskId,
+          submissionId: revisionSub?.submissionId,
+          url,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!res.ok) {
+        setTaskErrors((prev) => ({
+          ...prev,
+          [task.taskId]:
+            typeof data?.error === 'string' && data.error
+              ? data.error
+              : 'Could not submit this post. Please try again.',
+        }));
+        return;
+      }
+      setTaskPostUrls((prev) => ({ ...prev, [task.taskId]: '' }));
+      showToast({ type: 'success', title: 'Task post submitted for review' });
+      await loadDashboardData();
+    } catch {
+      setTaskErrors((prev) => ({
+        ...prev,
+        [task.taskId]: 'Could not submit this post. Please try again.',
+      }));
+    } finally {
+      setTaskBusyId('');
+    }
+  };
+
   // X is connected when the creator has an X identity: a profile
   // username/xUrl, or a Privy X sign-in. Otherwise the stats grid is
   // replaced by the Connect X panel.
@@ -1518,7 +1604,16 @@ export function CreatorDashboard({
     setSubErrors({});
     setSubBusy(true);
     try {
-      if (editingSub) {
+      if (editingSub?.taskId) {
+        const task = campaignTasks.find((t) => t.taskId === editingSub.taskId);
+        if (!task) throw new Error('That campaign task was not found.');
+        await handleTaskSubmit(
+          task,
+          editingSub.status === 'revision_requested' ? editingSub : undefined,
+          parsed.data.postUrl
+        );
+        setEditingSub(null);
+      } else if (editingSub) {
         await resubmitCampaignSubmission({
           submission: editingSub,
           postUrl: parsed.data.postUrl,
@@ -3080,6 +3175,211 @@ export function CreatorDashboard({
                       </Button>
                     </div>
                   ))}
+                </div>
+              )}
+              {/* Campaign tasks — private briefs for approved
+                  participants only (rules + API enforce). */}
+              {approvedApplications.length > 0 && (
+                <div className="space-y-4">
+                  <h2 className="font-display text-lg font-semibold text-white">
+                    Campaign Tasks
+                  </h2>
+                  {campaignTasks.length === 0 ? (
+                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 text-sm text-zinc-400">
+                      No tasks for your approved campaigns yet.
+                    </div>
+                  ) : (
+                    campaignTasks.map((task) => {
+                      const app = approvedApplications.find(
+                        (a) => a.campaignId === task.campaignId
+                      );
+                      const taskSubs = submissions.filter(
+                        (sub) => sub.taskId === task.taskId
+                      );
+                      const activeCount = taskSubs.filter(
+                        (sub) => sub.status !== 'rejected'
+                      ).length;
+                      const approvedCount = taskSubs.filter(
+                        (sub) => sub.status === 'approved'
+                      ).length;
+                      const revisionSub = taskSubs.find(
+                        (sub) => sub.status === 'revision_requested'
+                      );
+                      const deadlineMs = /^\d{4}-\d{2}-\d{2}$/.test(task.deadline)
+                        ? Date.parse(`${task.deadline}T23:59:59.999Z`)
+                        : Date.parse(task.deadline);
+                      const deadlinePassed =
+                        Number.isFinite(deadlineMs) && Date.now() > deadlineMs;
+                      const canSubmit =
+                        !deadlinePassed &&
+                        (Boolean(revisionSub) || activeCount < task.postsRequired);
+                      const taskStatus =
+                        approvedCount >= task.postsRequired
+                          ? 'approved'
+                          : revisionSub
+                            ? 'revision_requested'
+                            : taskSubs.some((sub) => sub.status === 'pending_review')
+                              ? 'pending_review'
+                              : taskSubs.length > 0 &&
+                                  taskSubs.every((sub) => sub.status === 'rejected')
+                                ? 'rejected'
+                                : null;
+                      return (
+                        <div
+                          key={task.taskId}
+                          className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-3"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <p className="text-xs text-zinc-500">
+                                {app?.campaignTitle || 'Campaign'}
+                              </p>
+                              <h3 className="font-display text-base font-semibold text-white">
+                                {task.title}
+                              </h3>
+                              <p className="text-xs text-zinc-400">
+                                Deadline: {task.deadline}
+                                {deadlinePassed ? ' (passed)' : ''} ·{' '}
+                                {approvedCount}/{task.postsRequired} posts approved
+                                {task.rewardAmount
+                                  ? ` · Reward ${task.rewardAmount} ${task.rewardCurrency || 'USDC'}`
+                                  : ''}
+                              </p>
+                            </div>
+                            {taskStatus ? (
+                              <StatusLabel status={taskStatus} />
+                            ) : (
+                              <span className="text-xs font-semibold text-zinc-300">
+                                Not submitted
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-zinc-300 whitespace-pre-line">
+                            {task.instructions}
+                          </p>
+                          {(task.hashtags?.length || task.mentions?.length) ? (
+                            <p className="text-xs text-zinc-400">
+                              {task.hashtags?.length
+                                ? `Hashtags: ${task.hashtags.join(' ')}`
+                                : ''}
+                              {task.hashtags?.length && task.mentions?.length
+                                ? ' · '
+                                : ''}
+                              {task.mentions?.length
+                                ? `Mentions: ${task.mentions.join(' ')}`
+                                : ''}
+                            </p>
+                          ) : null}
+                          {task.dos && (
+                            <p className="text-xs text-zinc-400 whitespace-pre-line">
+                              <span className="font-semibold text-zinc-200">Dos:</span>{' '}
+                              {task.dos}
+                            </p>
+                          )}
+                          {task.donts && (
+                            <p className="text-xs text-zinc-400 whitespace-pre-line">
+                              <span className="font-semibold text-zinc-200">
+                                Don&apos;ts:
+                              </span>{' '}
+                              {task.donts}
+                            </p>
+                          )}
+                          {task.referenceLinks && task.referenceLinks.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {task.referenceLinks.map((link, i) => (
+                                <a
+                                  key={`${link.url}-${i}`}
+                                  href={link.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs text-amber-400 hover:underline"
+                                >
+                                  {link.label || link.url}
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                          {taskSubs.length > 0 && (
+                            <div className="space-y-1.5 border-t border-white/[0.06] pt-3">
+                              {taskSubs.map((sub) => (
+                                <div
+                                  key={sub.submissionId}
+                                  className="flex flex-wrap items-center gap-2 text-xs"
+                                >
+                                  <StatusLabel status={sub.status} />
+                                  <a
+                                    href={sub.postUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-amber-400 hover:underline truncate"
+                                  >
+                                    {sub.postUrl}
+                                  </a>
+                                  {sub.adminFeedback && (
+                                    <span className="text-amber-300">
+                                      Reviewer note: {sub.adminFeedback}
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {!creatorProfile?.walletAddress && (
+                            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2">
+                              <p className="text-xs text-amber-200">
+                                Add your USDC wallet address before submitting
+                                task posts.
+                              </p>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setReceiveOpen(true)}
+                              >
+                                Add Wallet
+                              </Button>
+                            </div>
+                          )}
+                          {canSubmit && (
+                            <div className="space-y-2">
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="url"
+                                  value={taskPostUrls[task.taskId] || ''}
+                                  onChange={(e) =>
+                                    setTaskPostUrls((prev) => ({
+                                      ...prev,
+                                      [task.taskId]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="https://x.com/username/status/..."
+                                  aria-label={`Submit post link for ${task.title}`}
+                                  className={`${inputBaseClass} flex-1`}
+                                />
+                                <Button
+                                  size="sm"
+                                  disabled={taskBusyId === task.taskId}
+                                  onClick={() =>
+                                    void handleTaskSubmit(task, revisionSub)
+                                  }
+                                >
+                                  {taskBusyId === task.taskId
+                                    ? 'Submitting...'
+                                    : revisionSub
+                                      ? 'Resubmit Post Link'
+                                      : 'Submit Post Link'}
+                                </Button>
+                              </div>
+                              {taskErrors[task.taskId] && (
+                                <p className="text-sm text-rose-400">
+                                  {taskErrors[task.taskId]}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               )}
               {/* My campaign posts — the creator's own tracked posts
