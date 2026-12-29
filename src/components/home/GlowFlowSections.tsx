@@ -61,61 +61,6 @@ export function GlowTaglineCta({
 }) {
   return (
     <section className="flow-anim relative overflow-hidden border-t border-white/[0.06]">
-      {/* Same backdrop animation as the hero above "Become a
-          rewarded creator": grid, glitch boxes, line streaks. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(255, 255, 255, 0.016) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.016) 1px, transparent 1px)',
-          backgroundSize: '72px 72px',
-          maskImage:
-            'radial-gradient(ellipse 85% 75% at 50% 42%, black 35%, transparent 85%)',
-          WebkitMaskImage:
-            'radial-gradient(ellipse 85% 75% at 50% 42%, black 35%, transparent 85%)',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div className="hero-box-glitch absolute top-[18%] left-[6%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" />
-        <div
-          className="hero-box-glitch absolute top-[36%] left-[16%] w-[72px] h-[72px] bg-amber-400/[0.028] border border-amber-400/[0.08]"
-          style={{ animationDelay: '-2.2s' }}
-        />
-        <div
-          className="hero-box-glitch absolute top-[24%] right-[6%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]"
-          style={{ animationDelay: '-3.8s' }}
-        />
-        <div
-          className="hero-box-glitch absolute top-[48%] right-[16%] w-[72px] h-[72px] bg-amber-400/[0.025] border border-amber-400/[0.07]"
-          style={{ animationDelay: '-1.3s' }}
-        />
-        <div className="animate-bg-streak-a hero-line-shine absolute top-[28%] left-[6%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" />
-        <div
-          className="animate-bg-streak-b hero-line-shine absolute top-[54%] right-[6%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent"
-          style={{ animationDelay: '-1.8s' }}
-        />
-        <div
-          className="animate-line-v-glitch absolute top-[20%] left-[16%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent"
-          style={{ animationDelay: '-1.1s' }}
-        />
-        <div
-          className="animate-line-v-glitch absolute top-[26%] right-[12%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent"
-          style={{ animationDelay: '-3.9s' }}
-        />
-        {/* Extra boxes/streaks so the sides are not empty */}
-        <div className="hero-box-glitch absolute top-[58%] left-[5%] w-[72px] h-[72px] bg-amber-400/[0.03] border border-amber-400/[0.09]" style={{ animationDelay: '-0.7s' }} />
-        <div className="hero-box-glitch absolute top-[72%] left-[14%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" style={{ animationDelay: '-3.1s' }} />
-        <div className="hero-box-glitch absolute top-[64%] right-[5%] w-[72px] h-[72px] bg-amber-400/[0.03] border border-amber-400/[0.09]" style={{ animationDelay: '-1.9s' }} />
-        <div className="hero-box-glitch absolute top-[78%] right-[14%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" style={{ animationDelay: '-4.4s' }} />
-        <div className="animate-bg-streak-b hero-line-shine absolute top-[82%] left-[7%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" style={{ animationDelay: '-2.4s' }} />
-        <div className="animate-bg-streak-a hero-line-shine absolute top-[70%] right-[5%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent" style={{ animationDelay: '-0.9s' }} />
-        <div className="animate-line-v-glitch absolute top-[55%] left-[20%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent" style={{ animationDelay: '-2.8s' }} />
-        <div className="animate-line-v-glitch absolute top-[58%] right-[20%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent" style={{ animationDelay: '-1.5s' }} />
-      </div>
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:pt-8 sm:pb-24 text-center">
         {/* Bare icon row — NO tiles: the icons sit directly on the
             section background (no bg, no padding, no border, no
