@@ -53,6 +53,12 @@ const COMMON_COUNTRIES = [
   'Switzerland',
 ];
 
+const CONTENT_FOCUS_OPTIONS = [
+  'Web3', 'AI', 'Trading', 'DeFi', 'Fun', 'Anime', 'NFTs', 'Gaming',
+  'Memecoins', 'Layer 2', 'Bitcoin', 'Ethereum', 'Solana', 'Airdrops',
+  'Education', 'News', 'Research', 'Video', 'Other',
+];
+
 export function CreatorOnboardingForm({
   onSubmitted,
   onApplicationSubmitted,
@@ -81,6 +87,7 @@ export function CreatorOnboardingForm({
   const [telegram, setTelegram] = useState('');
   const [country, setCountry] = useState('');
   const [audienceSummary, setAudienceSummary] = useState('');
+  const [otherFocus, setOtherFocus] = useState('');
   const [estimatedFollowers, setEstimatedFollowers] = useState('');
   const [portfolioLinksText, setPortfolioLinksText] = useState('');
 
@@ -269,7 +276,7 @@ export function CreatorOnboardingForm({
       xUrl: resolvedXUrl,
       discord: '',
       telegram: formattedTelegram,
-      audienceSummary: audienceSummary.trim(),
+      audienceSummary: [audienceSummary.trim(), otherFocus.trim()].filter(Boolean).join(', '),
       estimatedFollowers: estimatedFollowers.trim() === '' ? 0 : estimatedFollowers,
       experience: '',
       portfolioLinks,
@@ -459,51 +466,6 @@ export function CreatorOnboardingForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label htmlFor="creator-username" className={cleanLabelClass}>
-              Username <span className="text-amber-400">*</span>
-            </label>
-            <div className="flex items-center rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] focus-within:border-amber-400/80 focus-within:ring-1 focus-within:ring-amber-400/20 px-3.5 transition-colors">
-              <span className="text-sm text-zinc-600 pr-1.5 select-none">@</span>
-              <input
-                id="creator-username"
-                type="text"
-                value={username}
-                onChange={(e) => {
-                  setUsernameTouched(true);
-                  setUsername(e.target.value.toLowerCase());
-                }}
-                placeholder="alex_web3"
-                className="w-full bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none"
-                required
-              />
-            </div>
-            {errors.username && <p className="text-xs text-rose-400">{errors.username}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor="creator-displayName" className={cleanLabelClass}>
-              Display Name <span className="text-amber-400">*</span>
-            </label>
-            <input
-              id="creator-displayName"
-              type="text"
-              value={displayName}
-              onChange={(e) => {
-                setDisplayNameTouched(true);
-                setDisplayName(e.target.value);
-              }}
-              placeholder="Alex Rivera"
-              className={cleanInputClass}
-              required
-            />
-            {errors.displayName && (
-              <p className="text-xs text-rose-400">{errors.displayName}</p>
-            )}
-          </div>
-        </div>
-
         {/* X Account — read-only: no typing here. The handle appears
             automatically once the creator connects X (the single
             Connect X button). This is the verified X identity from
@@ -604,18 +566,37 @@ export function CreatorOnboardingForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label htmlFor="creator-audience" className={cleanLabelClass}>
+            <label className={cleanLabelClass}>
               Content Focus <span className="text-amber-400">*</span>
             </label>
-            <input
-              id="creator-audience"
-              type="text"
-              value={audienceSummary}
-              onChange={(e) => setAudienceSummary(e.target.value)}
-              placeholder="DeFi Research, L2 Threads"
-              className={cleanInputClass}
-              required
-            />
+            <div className="flex flex-wrap gap-2 pt-1">
+              {CONTENT_FOCUS_OPTIONS.map((opt) => {
+                const selected = audienceSummary.split(',').map((x) => x.trim()).includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      const current = audienceSummary.split(',').map((x) => x.trim()).filter(Boolean);
+                      const next = selected ? current.filter((x) => x !== opt) : [...current, opt];
+                      setAudienceSummary(next.join(', '));
+                    }}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${selected ? 'border-amber-400 bg-amber-400/15 text-amber-300' : 'border-white/[0.12] text-zinc-400 hover:border-white/30 hover:text-zinc-200'}`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            {audienceSummary.split(',').map((x) => x.trim()).includes('Other') && (
+              <input
+                type="text"
+                value={otherFocus}
+                onChange={(e) => setOtherFocus(e.target.value)}
+                placeholder="Your content focus"
+                className={`${cleanInputClass} mt-2`}
+              />
+            )}
             {errors.audienceSummary && (
               <p className="text-xs text-rose-400">{errors.audienceSummary}</p>
             )}
