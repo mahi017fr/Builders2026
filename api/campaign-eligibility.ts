@@ -7,7 +7,7 @@ import {
   readDoc,
   serverContext,
   verifyCallerUid,
-} from './_lib/campaign';
+} from './_lib/campaign.js';
 
 /**
  * POST /api/campaign-eligibility

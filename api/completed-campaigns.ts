@@ -4,7 +4,7 @@ import {
   listCollection,
   loadServiceAccount,
   serverContext,
-} from './_lib/campaign';
+} from './_lib/campaign.js';
 
 /**
  * GET /api/completed-campaigns
