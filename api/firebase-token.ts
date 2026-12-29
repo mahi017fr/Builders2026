@@ -164,6 +164,27 @@ async function upsertCreatorXIdentity(
   }
 }
 
+
+// Read one Firestore document's fields via REST (service account).
+async function readDocFields(
+  accessToken: string,
+  projectId: string,
+  path: string
+): Promise<Record<string, any> | null> {
+  const res = await fetch(
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+  if (!res.ok) return null;
+  const data = (await res.json()) as { fields?: Record<string, any> };
+  return data.fields || null;
+}
+
+function strField(fields: Record<string, any> | null, name: string): string {
+  const v = fields?.[name];
+  return typeof v?.stringValue === 'string' ? v.stringValue : '';
+}
+
 interface PrivyLinkedAccount {
   type?: string;
   username?: string;
@@ -310,8 +331,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (projectId) {
         accessToken = await getAccessToken(serviceAccount);
         const existingUid = xUsername ? await findProfileUidByUsername(accessToken, projectId, xUsername) : null;
-        if (existingUid) {
-          uid = existingUid;
+        if (existingUid && existingUid !== uid) {
+          // SECURITY (account takeover): a profile's `username` is
+          // chosen by the creator in the Join form, so matching it
+          // alone must NEVER hand over that account — anyone could
+          // claim a victim's handle as their username (or an X handle
+          // could later match the owner's profile username) and the
+          // bridge would mint a token for the victim's UID, admin
+          // included. Link only when the existing account's
+          // SERVER-WRITTEN verified X identity matches: creators/{uid}
+          // is writable only by the service account (bridge/sync) and
+          // its xHandle comes from a previous verified X login. Staff
+          // accounts (admin/moderator/owner email) additionally need
+          // the users doc xUsername to match. Otherwise the caller
+          // keeps their own DID-derived UID — a fresh account, never
+          // someone else's.
+          const [creatorFields, userFields, adminFields, moderatorFields] =
+            await Promise.all([
+              readDocFields(accessToken, projectId, `creators/${existingUid}`),
+              readDocFields(accessToken, projectId, `users/${existingUid}`),
+              readDocFields(accessToken, projectId, `admins/${existingUid}`),
+              readDocFields(accessToken, projectId, `moderatorProfiles/${existingUid}`),
+            ]);
+          const verifiedHandle = strField(creatorFields, 'xHandle').toLowerCase().replace(/^@/, '');
+          const userHandle = strField(userFields, 'xUsername').toLowerCase().replace(/^@/, '');
+          const role = strField(userFields, 'role');
+          const accountEmail = strField(userFields, 'email').toLowerCase();
+          const isStaffAccount =
+            (role !== '' && role !== 'creator') ||
+            adminFields !== null ||
+            moderatorFields !== null ||
+            accountEmail === 'mahimahi2009ma@gmail.com';
+          const identityMatches = verifiedHandle !== '' && verifiedHandle === xUsername;
+          if (identityMatches && (!isStaffAccount || userHandle === xUsername)) {
+            uid = existingUid;
+            linkedToExisting = true;
+          } else {
+            console.error(
+              'firebase-token: refused username-only link to existing UID (identity not server-verified)'
+            );
+          }
+        } else if (existingUid) {
           linkedToExisting = true;
         }
       }

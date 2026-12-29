@@ -437,6 +437,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signUpEmail = async (email: string, password: string, displayName: string) => {
+    // Reserved synthetic domains belong to the Privy bridge / moderator
+    // logins — a typed sign-up with one must never be treated as
+    // verified X or staff identity.
+    const normalizedEmail = email.trim().toLowerCase();
+    if (
+      normalizedEmail.endsWith('@x.privy') ||
+      normalizedEmail.endsWith('@moderator.akatsukilabs.app')
+    ) {
+      throw new Error('This email domain is reserved and cannot be used to sign up.');
+    }
     autoSyncBlockedRef.current = false;
     const result = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(result.user, { displayName });

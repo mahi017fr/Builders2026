@@ -174,7 +174,6 @@ function parseMirrorTweet(data: unknown): MirrorTweet | null {
     author.screen_name ??
       author.username ??
       tweet.user_screen_name ??
-      author.name ??
       '',
   )
     .trim()
@@ -298,11 +297,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 2. The caller's connected X handle, read server-side from their
     //    own profile/user docs. Never trust a browser-sent handle.
     const accessToken = await getAccessToken(serviceAccount);
-    const [profileFields, userFields] = await Promise.all([
-      readDoc(accessToken, projectId, `profiles/${uid}`),
-      readDoc(accessToken, projectId, `users/${uid}`),
-    ]);
-    const connectedHandle = connectedHandleFromDocs(profileFields, userFields);
+    const [profileFields, userFields, creatorFields, campaignFields] =
+      await Promise.all([
+        readDoc(accessToken, projectId, `profiles/${uid}`),
+        readDoc(accessToken, projectId, `users/${uid}`),
+        readDoc(accessToken, projectId, `creators/${uid}`),
+        readDoc(accessToken, projectId, `campaigns/${encodeURIComponent(campaignId)}`),
+      ]);
+    // Only approved creators may submit, and only to a live campaign.
+    if (!profileFields || stringField(profileFields, 'verificationStatus') !== 'approved') {
+      return res.status(403).json({ error: 'Only approved creators can submit campaign posts.' });
+    }
+    if (!campaignFields || stringField(campaignFields, 'status') !== 'active') {
+      return res.status(400).json({ error: 'This campaign is not active.' });
+    }
+    // The connected handle comes from the server-written creators doc
+    // first (set from a verified X login, never client-editable); the
+    // profile/user fields are self-editable and only a fallback.
+    const serverHandle = stringField(creatorFields, 'xHandle')
+      .trim().replace(/^@/, '').toLowerCase();
+    const connectedHandle = serverHandle || connectedHandleFromDocs(profileFields, userFields);
     if (!connectedHandle) {
       return res.status(400).json({ error: 'Connect your X account before submitting a post.' });
     }
@@ -354,14 +368,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     );
     if (!createRes.ok && createRes.status === 409) {
-      // Already submitted before: update the stored metrics in place.
-      await fetch(`${firestoreBase(projectId)}/${docPath}`, {
+      // Already submitted before. Refresh ONLY the metrics (updateMask)
+      // and only for the original submitter: a resubmission must never
+      // reset a reviewed status (rejected/approved back to submitted)
+      // or transfer the post to a different creator.
+      const existingFields = await readDoc(accessToken, projectId, docPath);
+      if (!existingFields || stringField(existingFields, 'creatorUid') !== uid) {
+        return res.status(409).json({ error: 'This post was already submitted.' });
+      }
+      const mask = 'updateMask.fieldPaths=metrics';
+      await fetch(`${firestoreBase(projectId)}/${docPath}?${mask}`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ fields }),
+        body: JSON.stringify({ fields: { metrics: fields.metrics } }),
+      });
+      const existingStatus = stringField(existingFields, 'status') || 'submitted';
+      return res.status(200).json({
+        post: {
+          id: docId,
+          campaignId,
+          creatorUid: uid,
+          tweetId: parsed.tweetId,
+          url: `https://x.com/${fetched.tweet.authorHandle}/status/${parsed.tweetId}`,
+          status: existingStatus,
+          metrics: {
+            views: fetched.tweet.views,
+            likes: fetched.tweet.likes,
+            replies: fetched.tweet.replies,
+            reposts: fetched.tweet.reposts,
+            fetchedAt: nowIso,
+            source: fetched.source,
+          },
+        },
       });
     } else if (!createRes.ok) {
       return res.status(502).json({ error: 'Could not save the campaign post. Try again.' });

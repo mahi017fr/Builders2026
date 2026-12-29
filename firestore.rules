@@ -33,11 +33,25 @@ service cloud.firestore {
     // synthetic {handle}@x.privy email. (The client-side isPrivyXUser
     // in src/lib/privy.ts already does the same check.)
     function isPrivyXUser() {
+      // Only bridge-minted identities count: a did_privy_ UID (cannot
+      // be obtained by email sign-up) or the provider custom claim
+      // (only the bridge server can set claims). The synthetic
+      // {handle}@x.privy EMAIL is deliberately not trusted — anyone
+      // could email/password sign-up with an @x.privy address and be
+      // treated as X-verified.
       return isSignedIn() && (
         request.auth.uid.matches('^did_privy_.*') ||
-        (('provider' in request.auth.token) && request.auth.token.provider == 'privy') ||
-        (('email' in request.auth.token) && request.auth.token.email is string && request.auth.token.email.matches('.*@x\\.privy$'))
+        (('provider' in request.auth.token) && request.auth.token.provider == 'privy')
       );
+    }
+
+    // The verified X handle from the bridge token claim, lowercased,
+    // or '' when the session did not come through the X bridge.
+    function tokenXUsername() {
+      return (isSignedIn() && ('xUsername' in request.auth.token)
+          && request.auth.token.xUsername is string)
+        ? request.auth.token.xUsername.lower()
+        : '';
     }
 
     function isEmailVerified() {
@@ -572,6 +586,7 @@ service cloud.firestore {
         && isOwner(uid)
         && isValidUserAccount(incoming(), uid)
         && incoming().role == 'creator'
+        && !incoming().email.lower().matches('.*@(x\\.privy|moderator\\.akatsukilabs\\.app)$')
         && incoming().accountStatus == 'active'
         && incoming().creatorStatus == 'none'
         && incoming().createdAt == request.time
@@ -589,6 +604,9 @@ service cloud.firestore {
             && incoming().accountStatus == existing().accountStatus
             && incoming().creatorStatus == existing().creatorStatus
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'xUsername', 'updatedAt'])
+            && (!('xUsername' in incoming()) || !('xUsername' in existing())
+                || incoming().xUsername.lower() == existing().xUsername.lower()
+                || incoming().xUsername.lower() == tokenXUsername())
           )
         );
       // Admin creator deletion removes the account doc too; never self.
@@ -637,6 +655,7 @@ service cloud.firestore {
         && isOwner(uid)
         && isValidCreatorApplication(incoming(), uid)
         && incoming().status == 'pending'
+        && (tokenXUsername() == '' || incoming().username == tokenXUsername())
         && !('adminFeedback' in incoming())
         && !('reviewedBy' in incoming())
         && incoming().createdAt == request.time
@@ -652,6 +671,7 @@ service cloud.firestore {
             isOwner(uid)
             && existing().status in ['rejected', 'revision_requested']
             && incoming().status == 'pending'
+            && (tokenXUsername() == '' || incoming().username == tokenXUsername())
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country',
               'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
@@ -706,18 +726,24 @@ service cloud.firestore {
       allow get: if isValidId(campaignId) && (existing().status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']));
       allow list: if resource.data.status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
-        && hasAnyPermission(['campaigns.manage','campaign_apps.review'])
+        && hasPermission('campaigns.manage')
         && isValidCampaign(incoming(), campaignId)
         && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(campaignId)
-        && hasAnyPermission(['campaigns.manage','campaign_apps.review'])
+        && hasPermission('campaigns.manage')
         && isValidCampaign(incoming(), campaignId)
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time;
-      allow delete: if isValidId(campaignId) && hasAnyPermission(['campaigns.manage','campaign_apps.review']);
+        && incoming().updatedAt == request.time
+        // Money fields are owner/full-admin only: a moderator with
+        // campaigns.manage may edit copy/status, never the budget.
+        && (isFullAdmin()
+            || (incoming().rewardPool == existing().rewardPool
+                && incoming().currency == existing().currency
+                && incoming().maxSlots == existing().maxSlots));
+      allow delete: if isValidId(campaignId) && isFullAdmin();
     }
 
     // Campaign Applications (ID format: campaignId_creatorUid)
@@ -820,17 +846,27 @@ service cloud.firestore {
       allow get: if isValidId(rewardId) && (isOwner(existing().creatorUid) || hasAnyPermission(['rewards.manage','overview.view']));
       allow list: if hasAnyPermission(['rewards.manage','overview.view']) || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
       allow create: if isValidId(rewardId)
-        && hasAnyPermission(['rewards.manage','submissions.review'])
+        && hasPermission('rewards.manage')
         && isValidReward(incoming(), rewardId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(rewardId)
-        && hasAnyPermission(['rewards.manage','submissions.review'])
+        && hasPermission('rewards.manage')
         && isValidReward(incoming(), rewardId)
         && incoming().rewardId == existing().rewardId
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time;
-      allow delete: if isValidId(rewardId) && hasAnyPermission(['rewards.manage','submissions.review']);
+        && incoming().updatedAt == request.time
+        // A paid reward is final for moderators: it cannot be edited
+        // or reversed (paid -> pending double-pay risk). Amount and
+        // recipient are immutable for moderators at every status.
+        && (isFullAdmin()
+            || (existing().status != 'paid'
+                && incoming().amount == existing().amount
+                && incoming().creatorUid == existing().creatorUid
+                && incoming().currency == existing().currency));
+      allow delete: if isValidId(rewardId)
+        && hasPermission('rewards.manage')
+        && (isFullAdmin() || existing().status != 'paid');
     }
 
     // Payout (withdrawal) Requests — creator asks to withdraw USDC rewards.
@@ -856,8 +892,13 @@ service cloud.firestore {
         && incoming().amount == existing().amount
         && incoming().walletAddress == existing().walletAddress
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time;
-      allow delete: if isValidId(payoutId) && hasPermission('rewards.manage');
+        && incoming().updatedAt == request.time
+        // Paid is final for moderators (no paid -> pending reversal,
+        // which would risk paying the same money twice).
+        && (isFullAdmin() || existing().status != 'paid');
+      allow delete: if isValidId(payoutId)
+        && hasPermission('rewards.manage')
+        && (isFullAdmin() || existing().status != 'paid');
     }
 
     // Notifications

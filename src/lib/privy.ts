@@ -47,7 +47,10 @@ export function isPrivyXUser(
 ): boolean {
   if (!user) return false;
   if (typeof user.uid === 'string' && user.uid.startsWith('did_privy_')) return true;
-  if (typeof user.email === 'string' && user.email.endsWith('@x.privy')) return true;
+  // NOTE: the synthetic {handle}@x.privy email is deliberately NOT
+  // trusted here — anyone could email/password sign-up with an
+  // @x.privy address and be treated as X-verified. Linked X users
+  // keep a real, verified email and pass the normal email check.
   return false;
 }
 

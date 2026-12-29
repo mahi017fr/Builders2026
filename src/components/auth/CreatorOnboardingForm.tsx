@@ -231,9 +231,12 @@ export function CreatorOnboardingForm({
       .filter(Boolean);
 
     const effectiveDisplayName = (displayName || fullName).trim();
+    // Username is locked to the verified X handle when X is connected:
+    // a self-chosen username could claim someone else's handle and
+    // hijack their account linking (rules enforce this too).
     const effectiveUsername = (
-      username ||
       normalizedXHandle ||
+      username ||
       fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_')
     )
       .trim()
