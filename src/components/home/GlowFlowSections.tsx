@@ -161,8 +161,8 @@ export function GlowTaglineCta({
           </radialGradient>
         </defs>
         <path d="M-40,262 L-40,210 Q600,-60 1240,210 L1240,262 Z" fill="url(#cta-planet)" />
-        <path className="cta-horizon-glow" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-aura)" strokeWidth="18" filter="url(#ctaArcGlowLg)" opacity="0.55" />
-        <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-aura)" strokeWidth="6" filter="url(#ctaArcGlowSm)" opacity="0.85" />
+        <path className="cta-horizon-glow" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-aura)" strokeWidth="7" filter="url(#ctaArcGlowLg)" opacity="0.55" />
+        <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-aura)" strokeWidth="3" filter="url(#ctaArcGlowSm)" opacity="0.85" />
         <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-rim)" strokeWidth="2.2" />
         <path className="cta-horizon-travel" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="#FDE68A" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="90 1150" />
       </svg>
