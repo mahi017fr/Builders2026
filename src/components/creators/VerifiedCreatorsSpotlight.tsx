@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bookmark, Heart, MessageCircle, Repeat2 } from 'lucide-react';
+import { Bookmark, Heart, Megaphone, MessageCircle, Repeat2 } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
 import type { ManualMetricsTotals, SiteStats } from '../../lib/creatorData';
 
@@ -217,21 +217,29 @@ function LeaderLabel({
   );
 }
 
-const REACH_STREAMS = [
-  { d: 'M 22 42 C 70 40, 130 16, 182 10', end: [182, 10], dur: '3.2s', delay: '0s' },
-  { d: 'M 22 42 C 72 42, 132 28, 186 26', end: [186, 26], dur: '2.7s', delay: '0.5s' },
-  { d: 'M 22 42 C 74 43, 134 40, 188 42', end: [188, 42], dur: '3.6s', delay: '1.0s' },
-  { d: 'M 22 42 C 72 44, 132 54, 186 58', end: [186, 58], dur: '2.9s', delay: '0.3s' },
-  { d: 'M 22 42 C 70 45, 128 66, 182 74', end: [182, 74], dur: '3.4s', delay: '0.8s' },
-  { d: 'M 22 42 C 66 38, 118 8, 168 6', end: [168, 6], dur: '3.9s', delay: '1.4s' },
-];
+const REACH_GRID: { x: number; y: number; delay: number; linger: boolean }[] = (() => {
+  const dots = [];
+  for (let row = 0; row < 7; row++) {
+    for (let col = 0; col < 17; col++) {
+      const x = 10 + col * 11.25;
+      const y = 8 + row * 11.3;
+      const dist = Math.hypot(x - 100, (y - 42) * 1.6);
+      dots.push({
+        x, y,
+        delay: Math.round((dist / 105) * 2600) / 1000,
+        linger: (row * 17 + col) % 23 === 5 && dist > 55,
+      });
+    }
+  }
+  return dots;
+})();
 const BUBBLES = [
-  { Icon: Heart, left: '18%', delay: '0s', dur: '4.8s', color: 'text-amber-400' },
-  { Icon: MessageCircle, left: '38%', delay: '1.2s', dur: '5.2s', color: 'text-orange-400' },
-  { Icon: Repeat2, left: '58%', delay: '2.4s', dur: '4.6s', color: 'text-amber-300' },
-  { Icon: Bookmark, left: '76%', delay: '3.4s', dur: '5.4s', color: 'text-orange-300' },
-  { Icon: Heart, left: '48%', delay: '4.1s', dur: '5s', color: 'text-amber-400' },
-  { Icon: MessageCircle, left: '28%', delay: '2.9s', dur: '5.6s', color: 'text-amber-300' },
+  { Icon: Heart, side: 'left', offset: '4%', delay: '0s', dur: '5s', layer: 2, color: 'text-amber-400', heart: true },
+  { Icon: MessageCircle, side: 'right', offset: '5%', delay: '1.1s', dur: '5.4s', layer: 1, color: 'text-orange-400', heart: false },
+  { Icon: Repeat2, side: 'left', offset: '13%', delay: '2.2s', dur: '4.8s', layer: 0, color: 'text-amber-300', heart: false },
+  { Icon: Bookmark, side: 'right', offset: '14%', delay: '3.1s', dur: '5.6s', layer: 2, color: 'text-orange-300', heart: false },
+  { Icon: Heart, side: 'right', offset: '3%', delay: '4s', dur: '5.2s', layer: 1, color: 'text-amber-400', heart: true },
+  { Icon: MessageCircle, side: 'left', offset: '6%', delay: '3.7s', dur: '5.8s', layer: 0, color: 'text-amber-300', heart: false },
 ];
 const MOMENTUM_BARS = [22, 32, 28, 44, 40, 56, 68];
 
@@ -240,47 +248,52 @@ const CARDS = [
     title: 'Reach',
     body: 'Your project, seen across regions',
     chart: (
-      <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
-        {REACH_STREAMS.map((stream, i) => (
-          <path key={`s${i}`} d={stream.d} fill="none"
-            stroke={i % 2 ? 'rgba(249,115,22,0.55)' : 'rgba(245,184,46,0.6)'}
-            strokeWidth="1.8" strokeLinecap="round" />
-        ))}
-        {REACH_STREAMS.map((stream, i) => (
-          <circle key={`p${i}`} className="reach-stream-pulse" r="3" fill="#ffe1a0"
-            style={{ offsetPath: `path('${stream.d}')`, animationDuration: stream.dur, animationDelay: stream.delay }} />
-        ))}
-        {REACH_STREAMS.map((stream, i) => (
-          <circle key={`e${i}`} className="reach-end-dot" cx={stream.end[0]} cy={stream.end[1]} r="3.2" fill="#f5b82e"
-            style={{ animationDuration: stream.dur, animationDelay: stream.delay, transformOrigin: `${stream.end[0]}px ${stream.end[1]}px` }} />
-        ))}
-        <circle cx="22" cy="42" r="14" fill="rgba(245,184,46,0.18)" />
-        <circle className="reach-source" cx="22" cy="42" r="6" fill="#ffd977" style={{ transformOrigin: '22px 42px' }} />
-      </svg>
+      <div className="relative h-24 w-full" aria-hidden="true">
+        <svg viewBox="0 0 200 84" className="h-full w-full">
+          {REACH_GRID.map((dot, i) => (
+            <circle key={i} className={dot.linger ? 'reach-grid-dot reach-grid-linger' : 'reach-grid-dot'}
+              cx={dot.x} cy={dot.y} r="1.9" fill="#f5b82e"
+              style={{ animationDelay: `${dot.delay}s`, transformOrigin: `${dot.x}px ${dot.y}px` }} />
+          ))}
+        </svg>
+        <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl border border-amber-300/60 bg-gradient-to-br from-amber-400/35 to-orange-500/20 shadow-[0_0_24px_rgba(245,184,46,0.45)] backdrop-blur-sm">
+          <Megaphone className="h-5 w-5 text-amber-300" />
+        </div>
+      </div>
     ),
   },
   {
     title: 'Engagement',
     body: "People don't just see it, they join in",
     chart: (
-      <div className="relative h-24 w-full overflow-hidden" aria-hidden="true">
-        <div className="engage-post absolute left-1/2 top-1/2 w-24 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-400/35 bg-white/[0.06] p-2.5 backdrop-blur-sm">
-          <div className="flex items-center gap-1.5">
-            <span className="h-3.5 w-3.5 rounded-full bg-amber-400/70" />
-            <span className="h-1.5 w-10 rounded-full bg-zinc-400/60" />
-          </div>
-          <div className="mt-2 h-1.5 w-full rounded-full bg-zinc-500/50" />
-          <div className="mt-1.5 h-1.5 w-3/4 rounded-full bg-zinc-500/40" />
-          <div className="mt-2 flex gap-2">
-            <span className="h-1.5 w-5 rounded-full bg-amber-400/60" />
-            <span className="h-1.5 w-5 rounded-full bg-orange-400/50" />
-            <span className="h-1.5 w-5 rounded-full bg-zinc-500/40" />
+      <div className="relative h-24 w-full px-4" aria-hidden="true" style={{ perspective: '600px' }}>
+        <div className="engage-post absolute left-1/2 top-1/2 w-32 rounded-2xl p-[1px] shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
+          style={{ background: 'linear-gradient(135deg, rgba(245,184,46,0.75), rgba(249,115,22,0.25), rgba(245,184,46,0.5))' }}>
+          <div className="rounded-[15px] bg-[#12100c]/90 p-3 backdrop-blur-md">
+            <div className="flex items-center gap-2">
+              <span className="h-4 w-4 rounded-full bg-gradient-to-br from-amber-300 to-orange-500" />
+              <span className="h-1.5 w-12 rounded-full bg-zinc-400/70" />
+            </div>
+            <div className="mt-2.5 h-1.5 w-full rounded-full bg-zinc-500/50" />
+            <div className="mt-1.5 h-1.5 w-4/5 rounded-full bg-zinc-500/40" />
+            <div className="mt-1.5 h-1.5 w-3/5 rounded-full bg-zinc-500/30" />
+            <div className="mt-2.5 flex gap-2">
+              <span className="engage-action engage-action-1 h-1.5 w-6 rounded-full bg-amber-400/50" />
+              <span className="engage-action engage-action-2 h-1.5 w-6 rounded-full bg-orange-400/50" />
+              <span className="engage-action engage-action-3 h-1.5 w-6 rounded-full bg-zinc-500/50" />
+              <span className="engage-action engage-action-4 h-1.5 w-6 rounded-full bg-zinc-500/40" />
+            </div>
           </div>
         </div>
-        {BUBBLES.map(({ Icon, left, delay, dur, color }, i) => (
-          <span key={i} className="engage-bubble absolute bottom-1 flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.08] shadow-[0_0_16px_rgba(245,184,46,0.35)] backdrop-blur-sm"
-            style={{ left, animationDelay: delay, animationDuration: dur }}>
-            <Icon className={`h-4 w-4 ${color}`} />
+        {BUBBLES.map(({ Icon, side, offset, delay, dur, layer, color, heart }, i) => (
+          <span key={i}
+            className={`engage-bubble absolute bottom-0 flex items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.09] shadow-[0_0_16px_rgba(245,184,46,0.35)] backdrop-blur-sm ${layer === 2 ? 'h-9 w-9' : layer === 1 ? 'h-7 w-7 opacity-80' : 'h-6 w-6 opacity-60 blur-[0.6px]'}`}
+            style={{ [side]: offset, animationDelay: delay, animationDuration: dur } as React.CSSProperties}>
+            <Icon className={`${layer === 2 ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} ${color}`} />
+            {heart && [0, 1, 2, 3].map((k) => (
+              <span key={k} className={`engage-spark engage-spark-${k} absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-amber-300`}
+                style={{ animationDelay: delay, animationDuration: dur }} />
+            ))}
           </span>
         ))}
       </div>

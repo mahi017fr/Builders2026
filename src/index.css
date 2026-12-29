@@ -1387,3 +1387,58 @@ html.light .creators-spotlight .spotlight-card {
   .reach-end-dot { opacity: 0.9; }
   .engage-bubble { opacity: 0.9; transform: translateY(-34px); }
 }
+
+/* Reach dot wave + Engagement polish (2026-12-30) */
+.signal-cards-paused .reach-grid-dot, .signal-cards-paused .engage-spark,
+.signal-cards-paused .engage-action { animation-play-state: paused; }
+.reach-grid-dot {
+  opacity: 0.16;
+  animation: reach-wave 4.2s ease-in-out infinite;
+}
+.reach-grid-linger { animation-name: reach-wave-linger; }
+@keyframes reach-wave {
+  0%, 100% { opacity: 0.16; transform: scale(1); fill: #b45309; }
+  14% { opacity: 1; transform: scale(1.65); fill: #f59e0b; }
+  26% { opacity: 0.95; transform: scale(1.4); fill: #f97316; }
+  40% { opacity: 0.7; transform: scale(1.2); fill: #fde8c8; }
+  58% { opacity: 0.16; transform: scale(1); fill: #b45309; }
+}
+@keyframes reach-wave-linger {
+  0%, 100% { opacity: 0.16; transform: scale(1); fill: #b45309; }
+  14% { opacity: 1; transform: scale(1.7); fill: #f59e0b; }
+  30%, 72% { opacity: 0.9; transform: scale(1.35); fill: #fde8c8; }
+  88% { opacity: 0.16; transform: scale(1); fill: #b45309; }
+}
+.engage-post {
+  transform: translate(-50%, -50%) rotateX(7deg) rotateY(-9deg);
+  animation: engage-float-card 5.2s ease-in-out infinite;
+}
+@keyframes engage-float-card {
+  0%, 100% { transform: translate(-50%, -52%) rotateX(7deg) rotateY(-9deg); box-shadow: 0 18px 36px rgba(0,0,0,0.45), 0 0 0 rgba(245,184,46,0); }
+  50% { transform: translate(-50%, -47%) rotateX(5deg) rotateY(-6deg); box-shadow: 0 24px 42px rgba(0,0,0,0.5), 0 0 26px rgba(245,184,46,0.32); }
+}
+.engage-action { animation: engage-action-light 4.8s ease-in-out infinite; }
+.engage-action-2 { animation-delay: 1.2s; }
+.engage-action-3 { animation-delay: 2.4s; }
+.engage-action-4 { animation-delay: 3.6s; }
+@keyframes engage-action-light {
+  0%, 100% { filter: brightness(1); box-shadow: none; }
+  12% { filter: brightness(2.1); box-shadow: 0 0 10px rgba(245,184,46,0.85); }
+  28% { filter: brightness(1); box-shadow: none; }
+}
+.engage-spark { opacity: 0; animation: engage-spark-burst ease-out infinite; }
+.engage-spark-0 { --sx: -14px; --sy: -12px; }
+.engage-spark-1 { --sx: 13px; --sy: -14px; }
+.engage-spark-2 { --sx: -12px; --sy: 8px; }
+.engage-spark-3 { --sx: 14px; --sy: 9px; }
+@keyframes engage-spark-burst {
+  0%, 10% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  17% { opacity: 1; }
+  30%, 100% { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(0.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reach-grid-dot, .engage-spark, .engage-action { animation: none; }
+  .reach-grid-dot { opacity: 0.45; }
+  .engage-post { animation: none; transform: translate(-50%, -50%) rotateX(7deg) rotateY(-9deg); }
+  .engage-spark { opacity: 0; }
+}
