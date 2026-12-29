@@ -1185,3 +1185,27 @@ html.light .creators-spotlight .spotlight-card {
 html.light .creators-spotlight .spotlight-card:hover {
   border-color: rgba(217, 119, 6, 0.55);
 }
+
+/* Signal Core tiles (2026-12-30) */
+.signal-radar-sweep {
+  background: conic-gradient(from 0deg, rgba(245, 184, 46, 0.45), rgba(245, 184, 46, 0.08) 70deg, transparent 110deg);
+  animation: signal-radar-spin 4s linear infinite;
+}
+@keyframes signal-radar-spin { to { transform: rotate(360deg); } }
+.signal-radar-dot {
+  box-shadow: 0 0 10px rgba(245, 184, 46, 0.9);
+  animation: signal-radar-blink 3.6s ease-in-out infinite;
+}
+@keyframes signal-radar-blink {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  12% { opacity: 1; transform: scale(1.25); }
+  40% { opacity: 0.35; transform: scale(1); }
+}
+.signal-wave { animation: signal-wave-slide linear infinite; }
+.signal-wave-a { animation-duration: 9s; }
+.signal-wave-b { animation-duration: 14s; animation-direction: reverse; }
+.signal-wave-c { animation-duration: 6s; }
+@keyframes signal-wave-slide { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .signal-radar-sweep, .signal-radar-dot, .signal-wave { animation: none; }
+}
