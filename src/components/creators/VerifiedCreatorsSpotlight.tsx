@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Bookmark, Heart, MessageCircle, Repeat2 } from 'lucide-react';
 import type { AppRoute, CreatorProfile } from '../../types/builders';
 import type { ManualMetricsTotals, SiteStats } from '../../lib/creatorData';
 
@@ -216,14 +217,22 @@ function LeaderLabel({
   );
 }
 
-const REACH_DOTS = [
-  [28, 18], [58, 12], [88, 24], [128, 14], [162, 26], [184, 48],
-  [150, 58], [112, 66], [72, 62], [36, 56], [16, 38], [100, 40],
+const REACH_STREAMS = [
+  { d: 'M 22 42 C 70 40, 130 16, 182 10', end: [182, 10], dur: '3.2s', delay: '0s' },
+  { d: 'M 22 42 C 72 42, 132 28, 186 26', end: [186, 26], dur: '2.7s', delay: '0.5s' },
+  { d: 'M 22 42 C 74 43, 134 40, 188 42', end: [188, 42], dur: '3.6s', delay: '1.0s' },
+  { d: 'M 22 42 C 72 44, 132 54, 186 58', end: [186, 58], dur: '2.9s', delay: '0.3s' },
+  { d: 'M 22 42 C 70 45, 128 66, 182 74', end: [182, 74], dur: '3.4s', delay: '0.8s' },
+  { d: 'M 22 42 C 66 38, 118 8, 168 6', end: [168, 6], dur: '3.9s', delay: '1.4s' },
 ];
-const NETWORK_NODES: [number, number][] = [
-  [100, 42], [52, 22], [148, 20], [34, 58], [166, 56], [74, 68], [128, 70], [100, 14],
+const BUBBLES = [
+  { Icon: Heart, left: '18%', delay: '0s', dur: '4.8s', color: 'text-amber-400' },
+  { Icon: MessageCircle, left: '38%', delay: '1.2s', dur: '5.2s', color: 'text-orange-400' },
+  { Icon: Repeat2, left: '58%', delay: '2.4s', dur: '4.6s', color: 'text-amber-300' },
+  { Icon: Bookmark, left: '76%', delay: '3.4s', dur: '5.4s', color: 'text-orange-300' },
+  { Icon: Heart, left: '48%', delay: '4.1s', dur: '5s', color: 'text-amber-400' },
+  { Icon: MessageCircle, left: '28%', delay: '2.9s', dur: '5.6s', color: 'text-amber-300' },
 ];
-const NETWORK_EDGES: [number, number][] = [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[1,7],[2,7],[3,5],[4,6]];
 const MOMENTUM_BARS = [22, 32, 28, 44, 40, 56, 68];
 
 const CARDS = [
@@ -232,45 +241,49 @@ const CARDS = [
     body: 'Your project, seen across regions',
     chart: (
       <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <circle key={i} className="reach-ring" cx="100" cy="42" r="10" fill="none" stroke="#f5b82e" strokeWidth="1.6" style={{ animationDelay: `${i * 1.1}s` }} />
+        {REACH_STREAMS.map((stream, i) => (
+          <path key={`s${i}`} d={stream.d} fill="none"
+            stroke={i % 2 ? 'rgba(249,115,22,0.55)' : 'rgba(245,184,46,0.6)'}
+            strokeWidth="1.8" strokeLinecap="round" />
         ))}
-        {REACH_DOTS.map(([x, y], i) => {
-          const dist = Math.hypot(x - 100, y - 42);
-          return (
-            <circle key={i} className="reach-dot" cx={x} cy={y} r="3" fill="#f5b82e"
-              style={{ animationDelay: `${(dist / 95) * 3.3}s` }} />
-          );
-        })}
-        <circle cx="100" cy="42" r="5" fill="#ffd977" />
-        <circle cx="100" cy="42" r="9" fill="none" stroke="rgba(245,184,46,0.5)" strokeWidth="1.4" />
+        {REACH_STREAMS.map((stream, i) => (
+          <circle key={`p${i}`} className="reach-stream-pulse" r="3" fill="#ffe1a0"
+            style={{ offsetPath: `path('${stream.d}')`, animationDuration: stream.dur, animationDelay: stream.delay }} />
+        ))}
+        {REACH_STREAMS.map((stream, i) => (
+          <circle key={`e${i}`} className="reach-end-dot" cx={stream.end[0]} cy={stream.end[1]} r="3.2" fill="#f5b82e"
+            style={{ animationDuration: stream.dur, animationDelay: stream.delay, transformOrigin: `${stream.end[0]}px ${stream.end[1]}px` }} />
+        ))}
+        <circle cx="22" cy="42" r="14" fill="rgba(245,184,46,0.18)" />
+        <circle className="reach-source" cx="22" cy="42" r="6" fill="#ffd977" style={{ transformOrigin: '22px 42px' }} />
       </svg>
     ),
   },
   {
-    title: 'Community',
-    body: 'Creators bring their audiences in',
+    title: 'Engagement',
+    body: "People don't just see it, they join in",
     chart: (
-      <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
-        {NETWORK_EDGES.map(([a, b], i) => (
-          <line key={`e${i}`} className="net-edge" x1={NETWORK_NODES[a][0]} y1={NETWORK_NODES[a][1]}
-            x2={NETWORK_NODES[b][0]} y2={NETWORK_NODES[b][1]}
-            stroke={i % 2 ? 'rgba(249,115,22,0.75)' : 'rgba(245,184,46,0.75)'} strokeWidth="1.5"
-            style={{ animationDelay: `${0.35 + Math.max(a, b) * 0.42}s` }} />
+      <div className="relative h-24 w-full overflow-hidden" aria-hidden="true">
+        <div className="engage-post absolute left-1/2 top-1/2 w-24 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-amber-400/35 bg-white/[0.06] p-2.5 backdrop-blur-sm">
+          <div className="flex items-center gap-1.5">
+            <span className="h-3.5 w-3.5 rounded-full bg-amber-400/70" />
+            <span className="h-1.5 w-10 rounded-full bg-zinc-400/60" />
+          </div>
+          <div className="mt-2 h-1.5 w-full rounded-full bg-zinc-500/50" />
+          <div className="mt-1.5 h-1.5 w-3/4 rounded-full bg-zinc-500/40" />
+          <div className="mt-2 flex gap-2">
+            <span className="h-1.5 w-5 rounded-full bg-amber-400/60" />
+            <span className="h-1.5 w-5 rounded-full bg-orange-400/50" />
+            <span className="h-1.5 w-5 rounded-full bg-zinc-500/40" />
+          </div>
+        </div>
+        {BUBBLES.map(({ Icon, left, delay, dur, color }, i) => (
+          <span key={i} className="engage-bubble absolute bottom-1 flex h-8 w-8 items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.08] shadow-[0_0_16px_rgba(245,184,46,0.35)] backdrop-blur-sm"
+            style={{ left, animationDelay: delay, animationDuration: dur }}>
+            <Icon className={`h-4 w-4 ${color}`} />
+          </span>
         ))}
-        {NETWORK_EDGES.slice(0, 7).map(([a, b], i) => (
-          <circle key={`p${i}`} className="net-pulse" r="2.6" fill="#ffe1a0"
-            style={{
-              offsetPath: `path('M ${NETWORK_NODES[a][0]} ${NETWORK_NODES[a][1]} L ${NETWORK_NODES[b][0]} ${NETWORK_NODES[b][1]}')`,
-              animationDelay: `${1 + i * 0.45}s`,
-            }} />
-        ))}
-        {NETWORK_NODES.map(([x, y], i) => (
-          <circle key={`n${i}`} className="net-node" cx={x} cy={y} r={i === 0 ? 6 : 4.2}
-            fill={i === 0 ? '#ffd977' : i % 2 ? '#f97316' : '#f5b82e'}
-            style={{ animationDelay: `${i * 0.42}s`, transformOrigin: `${x}px ${y}px` }} />
-        ))}
-      </svg>
+      </div>
     ),
   },
   {
