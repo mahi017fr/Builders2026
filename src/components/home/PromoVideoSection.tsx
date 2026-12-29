@@ -91,7 +91,6 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
             src={videoSrc}
             poster={posterSrc}
             controls
-            muted
             loop
             playsInline
             preload="metadata"
@@ -104,7 +103,13 @@ export function PromoVideoSection({ onNavigate }: PromoVideoSectionProps) {
               <button
                 type="button"
                 aria-label="Play video"
-                onClick={() => void videoRef.current?.play()}
+                onClick={() => {
+                  const v = videoRef.current;
+                  if (v) {
+                    v.muted = false;
+                    void v.play();
+                  }
+                }}
                 className="pointer-events-auto flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/40 backdrop-blur-sm transition hover:bg-black/75 hover:ring-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
               >
                 <Play className="ml-1 h-7 w-7 sm:h-9 sm:w-9 fill-current" />
