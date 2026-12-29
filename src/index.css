@@ -1534,3 +1534,8 @@ html.light .flow3d-center {
   animation: flow-vline-move 4.6s ease-in-out infinite;
 }
 .flow-anim .hero-text-shine { animation-duration: 3.2s; }
+
+.flow-anim .hero-box-glitch {
+  background-color: rgba(251, 191, 36, 0.12) !important;
+  border: 1px solid rgba(251, 191, 36, 0.55) !important;
+}

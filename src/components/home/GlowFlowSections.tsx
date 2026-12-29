@@ -80,41 +80,41 @@ export function GlowTaglineCta({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <div className="hero-box-glitch absolute top-[18%] left-[14%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" />
+        <div className="hero-box-glitch absolute top-[18%] left-[6%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" />
         <div
-          className="hero-box-glitch absolute top-[36%] left-[24%] w-[72px] h-[72px] bg-amber-400/[0.028] border border-amber-400/[0.08]"
+          className="hero-box-glitch absolute top-[36%] left-[16%] w-[72px] h-[72px] bg-amber-400/[0.028] border border-amber-400/[0.08]"
           style={{ animationDelay: '-2.2s' }}
         />
         <div
-          className="hero-box-glitch absolute top-[24%] right-[18%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]"
+          className="hero-box-glitch absolute top-[24%] right-[6%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]"
           style={{ animationDelay: '-3.8s' }}
         />
         <div
-          className="hero-box-glitch absolute top-[48%] right-[26%] w-[72px] h-[72px] bg-amber-400/[0.025] border border-amber-400/[0.07]"
+          className="hero-box-glitch absolute top-[48%] right-[16%] w-[72px] h-[72px] bg-amber-400/[0.025] border border-amber-400/[0.07]"
           style={{ animationDelay: '-1.3s' }}
         />
-        <div className="animate-bg-streak-a hero-line-shine absolute top-[28%] left-[10%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" />
+        <div className="animate-bg-streak-a hero-line-shine absolute top-[28%] left-[6%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" />
         <div
-          className="animate-bg-streak-b hero-line-shine absolute top-[54%] right-[12%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent"
+          className="animate-bg-streak-b hero-line-shine absolute top-[54%] right-[6%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent"
           style={{ animationDelay: '-1.8s' }}
         />
         <div
-          className="animate-line-v-glitch absolute top-[20%] left-[24%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent"
+          className="animate-line-v-glitch absolute top-[20%] left-[16%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent"
           style={{ animationDelay: '-1.1s' }}
         />
         <div
-          className="animate-line-v-glitch absolute top-[26%] right-[22%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent"
+          className="animate-line-v-glitch absolute top-[26%] right-[12%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent"
           style={{ animationDelay: '-3.9s' }}
         />
         {/* Extra boxes/streaks so the sides are not empty */}
-        <div className="hero-box-glitch absolute top-[58%] left-[8%] w-[72px] h-[72px] bg-amber-400/[0.03] border border-amber-400/[0.09]" style={{ animationDelay: '-0.7s' }} />
-        <div className="hero-box-glitch absolute top-[72%] left-[20%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" style={{ animationDelay: '-3.1s' }} />
-        <div className="hero-box-glitch absolute top-[64%] right-[10%] w-[72px] h-[72px] bg-amber-400/[0.03] border border-amber-400/[0.09]" style={{ animationDelay: '-1.9s' }} />
-        <div className="hero-box-glitch absolute top-[78%] right-[24%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" style={{ animationDelay: '-4.4s' }} />
-        <div className="animate-bg-streak-b hero-line-shine absolute top-[82%] left-[12%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" style={{ animationDelay: '-2.4s' }} />
-        <div className="animate-bg-streak-a hero-line-shine absolute top-[70%] right-[10%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent" style={{ animationDelay: '-0.9s' }} />
-        <div className="animate-line-v-glitch absolute top-[55%] left-[30%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent" style={{ animationDelay: '-2.8s' }} />
-        <div className="animate-line-v-glitch absolute top-[58%] right-[30%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent" style={{ animationDelay: '-1.5s' }} />
+        <div className="hero-box-glitch absolute top-[58%] left-[5%] w-[72px] h-[72px] bg-amber-400/[0.03] border border-amber-400/[0.09]" style={{ animationDelay: '-0.7s' }} />
+        <div className="hero-box-glitch absolute top-[72%] left-[14%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" style={{ animationDelay: '-3.1s' }} />
+        <div className="hero-box-glitch absolute top-[64%] right-[5%] w-[72px] h-[72px] bg-amber-400/[0.03] border border-amber-400/[0.09]" style={{ animationDelay: '-1.9s' }} />
+        <div className="hero-box-glitch absolute top-[78%] right-[14%] w-[72px] h-[72px] bg-white/[0.02] border border-white/[0.05]" style={{ animationDelay: '-4.4s' }} />
+        <div className="animate-bg-streak-b hero-line-shine absolute top-[82%] left-[7%] w-48 sm:w-72 h-px bg-gradient-to-r from-transparent via-amber-400/45 to-transparent" style={{ animationDelay: '-2.4s' }} />
+        <div className="animate-bg-streak-a hero-line-shine absolute top-[70%] right-[5%] w-44 sm:w-64 h-[1.5px] bg-gradient-to-r from-transparent via-white/30 to-transparent" style={{ animationDelay: '-0.9s' }} />
+        <div className="animate-line-v-glitch absolute top-[55%] left-[20%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-amber-300/35 to-transparent" style={{ animationDelay: '-2.8s' }} />
+        <div className="animate-line-v-glitch absolute top-[58%] right-[20%] w-px h-36 sm:h-48 bg-gradient-to-b from-transparent via-white/25 to-transparent" style={{ animationDelay: '-1.5s' }} />
       </div>
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:pt-8 sm:pb-24 text-center">
         {/* Bare icon row — NO tiles: the icons sit directly on the
