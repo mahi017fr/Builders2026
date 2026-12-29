@@ -1442,3 +1442,63 @@ html.light .creators-spotlight .spotlight-card {
   .engage-post { animation: none; transform: translate(-50%, -50%) rotateX(7deg) rotateY(-9deg); }
   .engage-spark { opacity: 0; }
 }
+
+/* Closing CTA redesign (2026-12-30) */
+.cta-paused .cta-ribbon, .cta-paused .cta-cloud, .cta-paused .cta-orbit-icon,
+.cta-paused .cta-flowing, .cta-paused .cta-primary::after { animation-play-state: paused; }
+.cta-ribbon {
+  stroke-dasharray: 180 140;
+  animation: cta-ribbon-flow linear infinite;
+}
+@keyframes cta-ribbon-flow { to { stroke-dashoffset: -640; } }
+.cta-cloud { animation: cta-cloud-float 5s ease-in-out infinite; }
+@keyframes cta-cloud-float {
+  0%, 100% { transform: translate(-50%, -54%); }
+  50% { transform: translate(-50%, -46%); }
+}
+.cta-orbit-icon {
+  offset-path: path('M 16 88 A 128 46 -14 1 1 272 88 A 128 46 -14 1 1 16 88');
+  offset-rotate: 0deg;
+  animation: cta-orbit 11s linear infinite;
+}
+.cta-orbit-growth { animation-delay: -5.5s; }
+@keyframes cta-orbit {
+  0% { offset-distance: 0%; z-index: 20; opacity: 1; }
+  25% { z-index: 20; }
+  26%, 74% { z-index: 0; opacity: 0.75; }
+  75%, 100% { z-index: 20; opacity: 1; }
+  100% { offset-distance: 100%; }
+}
+.cta-flowing {
+  background: linear-gradient(100deg, #f5b82e 20%, #fff7e0 42%, #ffffff 50%, #f5b82e 68%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: cta-shimmer 4.5s ease-in-out infinite;
+}
+@keyframes cta-shimmer {
+  0%, 100% { background-position: 110% 0; }
+  50% { background-position: -10% 0; }
+}
+.cta-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.65) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: cta-sweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes cta-sweep {
+  0%, 62% { transform: translateX(-130%); }
+  88%, 100% { transform: translateX(130%); }
+}
+html.light .cta-ribbon { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) {
+  .cta-ribbon, .cta-cloud, .cta-orbit-icon, .cta-flowing, .cta-primary::after { animation: none; }
+  .cta-cloud { transform: translate(-50%, -50%); }
+  .cta-orbit-users { offset-distance: 8%; }
+  .cta-orbit-growth { offset-distance: 58%; }
+  .cta-primary::after { display: none; }
+}

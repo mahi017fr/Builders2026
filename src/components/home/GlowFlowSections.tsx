@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { TrendingUp, Users } from 'lucide-react';
 import { AKATSUKI_CLOUD_SRC } from '../ui/BuildersBlockLogo';
 import type { AppRoute } from '../../types/builders';
@@ -59,69 +60,86 @@ export function GlowTaglineCta({
 }: {
   onNavigate: (route: AppRoute) => void;
 }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => setLive(entries.some((e) => e.isIntersecting)),
+      { threshold: 0.05 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
-    <section className="flow-anim relative overflow-hidden border-t border-white/[0.06]">
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 sm:pt-8 sm:pb-24 text-center">
-        {/* Bare icon row — NO tiles: the icons sit directly on the
-            section background (no bg, no padding, no border, no
-            glow). Flanking SVGs are white in dark mode / gold in
-            light; the centre cloud is the golden main logo in both
-            modes. Icons are sized up so they read clearly without
-            a tile around them (cloud biggest). */}
-        {/* 3D glowing icon tiles (Nexora-style, site gold): centre
-            cloud tile lit up, side tiles dimmer and tilted away. */}
-        <div className="flow3d-row" aria-hidden="true">
-          <span className="flow3d-tile flow3d-side flow3d-left">
-            <Users className="h-8 w-8 sm:h-10 sm:w-10" />
+    <section
+      ref={sectionRef}
+      className={`cta-flow relative overflow-hidden ${live ? 'cta-live' : 'cta-paused'}`}
+      style={{
+        maskImage: 'linear-gradient(to bottom, transparent, black 72px, black calc(100% - 72px), transparent)',
+        WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 72px, black calc(100% - 72px), transparent)',
+      }}
+    >
+      {/* Flowing light ribbons converging behind the logo */}
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1200 560" preserveAspectRatio="none">
+        {[
+          'M-40,470 C260,430 420,300 600,190 C780,80 960,60 1240,20',
+          'M-40,520 C300,480 460,340 600,215 C740,95 940,110 1240,80',
+          'M-40,120 C280,160 450,205 600,205 C760,205 950,160 1240,190',
+          'M-40,60 C300,90 460,170 600,180 C760,190 960,250 1240,300',
+          'M-40,300 C300,300 470,235 600,200 C740,165 960,300 1240,420',
+        ].map((d, i) => (
+          <path key={i} className="cta-ribbon" d={d} fill="none"
+            stroke={i % 2 ? 'rgba(245,184,46,0.20)' : 'rgba(244,244,245,0.16)'}
+            strokeWidth={i === 2 ? 2 : 1.4}
+            style={{ animationDuration: `${16 + i * 4}s`, animationDelay: `${i * -3}s` }} />
+        ))}
+      </svg>
+
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-24 sm:pt-24 sm:pb-28 text-center">
+        {/* Cloud logo with orbiting users / growth icons */}
+        <div className="relative mx-auto h-44 w-72 max-w-full" aria-hidden="true">
+          <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" width="288" height="176" viewBox="0 0 288 176">
+            <ellipse cx="144" cy="88" rx="128" ry="46" fill="none" stroke="rgba(245,184,46,0.4)" strokeWidth="1.2" transform="rotate(-14 144 88)" />
+          </svg>
+          <img
+            src={AKATSUKI_CLOUD_SRC}
+            alt=""
+            className="cta-cloud absolute left-1/2 top-1/2 z-10 h-24 w-24 sm:h-28 sm:w-28 object-contain"
+            style={{ filter: 'drop-shadow(0 6px 22px rgba(245,184,46,0.4))' }}
+          />
+          <span className="cta-orbit-icon cta-orbit-users absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.07] backdrop-blur-sm">
+            <Users className="h-5 w-5 text-amber-400 dark:text-white" />
           </span>
-          <span className="flow3d-tile flow3d-center">
-            <img
-              src={AKATSUKI_CLOUD_SRC}
-              alt=""
-              className="h-14 w-14 sm:h-20 sm:w-20 object-contain"
-            />
-          </span>
-          <span className="flow3d-tile flow3d-side flow3d-right">
-            <TrendingUp className="h-8 w-8 sm:h-10 sm:w-10" />
+          <span className="cta-orbit-icon cta-orbit-growth absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.07] backdrop-blur-sm">
+            <TrendingUp className="h-5 w-5 text-amber-400 dark:text-white" />
           </span>
         </div>
 
-        <div className="relative inline-block mt-8">
-          <h2
-            className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white"
-            style={{ textWrap: 'balance' }}
-          >
-            Stop chasing creators.
-            <br />
-            Start <span className="text-amber-400">flowing.</span>
-          </h2>
-          <span
-            aria-hidden="true"
-            className="hero-text-shine pointer-events-none select-none absolute inset-0 font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight"
-            style={{ textWrap: 'balance' }}
-          >
-            Stop chasing creators.
-            <br />
-            Start flowing.
-          </span>
-        </div>
+        <h2 className="font-display mt-8 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white text-balance">
+          Stop chasing creators.
+          <br />
+          Start <span className="cta-flowing">flowing.</span>
+        </h2>
         <p className="mx-auto mt-4 max-w-xl text-sm sm:text-base text-zinc-400 leading-relaxed">
           Verified creators, live tracking, USDC payouts — no switching
           tabs.
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-8 flex flex-col items-center justify-center gap-3 min-[480px]:flex-row">
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-zinc-900 shadow-[0_0_24px_rgba(250,204,21,0.35)] transition-colors hover:bg-amber-300 dark:bg-white dark:text-zinc-900 dark:shadow-[0_0_24px_rgba(255,255,255,0.35)] dark:hover:bg-zinc-200"
+            className="cta-primary relative w-56 overflow-hidden rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-zinc-900 shadow-[0_0_24px_rgba(250,204,21,0.35)] transition-colors hover:bg-amber-300 dark:bg-white dark:text-zinc-900 dark:shadow-[0_0_24px_rgba(255,255,255,0.35)] dark:hover:bg-zinc-200"
           >
             Join as Creator
           </button>
           <button
             type="button"
             onClick={() => onNavigate('partnership')}
-            className="rounded-full border-2 border-amber-400 px-6 py-3 text-sm font-semibold text-amber-600 transition-colors hover:bg-amber-400/10 dark:border-white dark:text-white dark:hover:bg-white/10"
+            className="w-56 rounded-full border-2 border-amber-400 px-6 py-3 text-sm font-semibold text-amber-600 transition-colors hover:bg-amber-400/10 dark:border-white dark:text-white dark:hover:bg-white/10"
           >
             Run Campaign
           </button>
