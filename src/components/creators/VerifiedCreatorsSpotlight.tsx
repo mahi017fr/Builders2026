@@ -62,8 +62,9 @@ function EarthGlobe() {
       dark: isLight() ? 0 : 1,
       diffuse: 1.2,
       mapSamples: 16000,
-      mapBrightness: 6,
-      baseColor: isLight() ? [0.92, 0.88, 0.8] : [0.16, 0.13, 0.07],
+      mapBrightness: 5,
+      mapBaseBrightness: 0.08,
+      baseColor: isLight() ? [0.85, 0.62, 0.2] : [0.98, 0.76, 0.32],
       markerColor: [1, 0.72, 0.18],
       glowColor: isLight() ? [0.98, 0.9, 0.75] : [0.45, 0.32, 0.1],
       arcColor: [1, 0.72, 0.18],
@@ -78,7 +79,7 @@ function EarthGlobe() {
       if (destroyed) return;
       globe.update({
         dark: isLight() ? 0 : 1,
-        baseColor: isLight() ? [0.92, 0.88, 0.8] : [0.16, 0.13, 0.07],
+        baseColor: isLight() ? [0.85, 0.62, 0.2] : [0.98, 0.76, 0.32],
         glowColor: isLight() ? [0.98, 0.9, 0.75] : [0.45, 0.32, 0.1],
       });
     });
