@@ -1489,3 +1489,20 @@ html.light .flow3d-center {
 .flow-anim .animate-bg-streak-a,
 .flow-anim .animate-bg-streak-b { animation-duration: 3.2s; }
 .flow-anim .animate-line-v-glitch { animation-duration: 3.4s; }
+
+/* Tagline headline shine: wider, brighter, more frequent. */
+.flow-anim .hero-text-shine {
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    transparent 34%,
+    rgba(255, 255, 255, 0.95) 47%,
+    rgba(253, 224, 71, 0.8) 52%,
+    transparent 66%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation-duration: 3.8s;
+}
