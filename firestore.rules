@@ -727,6 +727,9 @@ service cloud.firestore {
       allow list: if resource.data.status != 'draft' || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
         && hasPermission('campaigns.manage')
+        // Money on creation is owner/full-admin only too: a moderator
+        // may draft a zero-budget campaign, never set a reward pool.
+        && (isFullAdmin() || incoming().rewardPool == 0)
         && isValidCampaign(incoming(), campaignId)
         && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
         && incoming().createdAt == request.time
@@ -847,6 +850,9 @@ service cloud.firestore {
       allow list: if hasAnyPermission(['rewards.manage','overview.view']) || (isSignedIn() && resource.data.creatorUid == request.auth.uid);
       allow create: if isValidId(rewardId)
         && hasPermission('rewards.manage')
+        // A moderator cannot create an already-paid reward (fake paid
+        // record); paid status is owner/full-admin only.
+        && (isFullAdmin() || incoming().status != 'paid')
         && isValidReward(incoming(), rewardId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
