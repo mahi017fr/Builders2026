@@ -69,22 +69,22 @@ function EarthGlobe() {
     const draw = (t: number) => {
       const w = canvas.width, h = canvas.height;
       const cx = w / 2, cy = h / 2;
-      const R = Math.min(w, h) * 0.42;
+      const R = Math.min(w, h) * 0.355;
       const light = document.documentElement.classList.contains('light');
       ctx.clearRect(0, 0, w, h);
 
       const glow = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R * 1.55);
-      glow.addColorStop(0, light ? 'rgba(245,184,46,0.16)' : 'rgba(245,184,46,0.20)');
-      glow.addColorStop(1, 'rgba(245,158,11,0)');
+      glow.addColorStop(0, light ? 'rgba(245,220,180,0.10)' : 'rgba(255,240,215,0.07)');
+      glow.addColorStop(1, 'rgba(245,220,180,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
       // ocean disc
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.fillStyle = light ? 'rgba(250,243,225,0.9)' : 'rgba(24,19,9,0.92)';
+      ctx.fillStyle = light ? 'rgba(244,244,245,0.95)' : 'rgba(10,10,12,0.95)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(245,184,46,0.35)';
+      ctx.strokeStyle = light ? 'rgba(63,63,70,0.28)' : 'rgba(244,244,245,0.22)';
       ctx.lineWidth = Math.max(1, dpr);
       ctx.stroke();
 
@@ -106,8 +106,8 @@ function EarthGlobe() {
         ctx.beginPath();
         ctx.arc(p.sx, p.sy, (0.8 + front * 1.1) * dpr, 0, Math.PI * 2);
         ctx.fillStyle = light
-          ? `rgba(180,120,10,${0.25 + front * 0.7})`
-          : `rgba(245,${175 + Math.round(front * 45)},46,${0.2 + front * 0.8})`;
+          ? `rgba(63,63,70,${0.18 + front * 0.62})`
+          : `rgba(244,244,245,${0.14 + front * 0.72})`;
         ctx.fill();
       }
 
@@ -131,7 +131,7 @@ function EarthGlobe() {
           if (p.depth < -0.25) { started = false; continue; }
           if (!started) { ctx.moveTo(p.sx, p.sy); started = true; } else ctx.lineTo(p.sx, p.sy);
         }
-        ctx.strokeStyle = light ? 'rgba(217,140,10,0.45)' : 'rgba(245,184,46,0.4)';
+        ctx.strokeStyle = light ? 'rgba(82,82,91,0.32)' : 'rgba(244,244,245,0.28)';
         ctx.lineWidth = Math.max(1, dpr * 0.9);
         ctx.stroke();
         // travelling pulse head
@@ -208,9 +208,8 @@ function LeaderLabel({
   return (
     <div className={`pointer-events-none absolute z-10 flex items-center gap-0 ${flip ? 'flex-row-reverse' : ''} ${className}`} aria-hidden="true">
       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(245,184,46,0.9)]" />
-      <span className={`h-px w-6 sm:w-12 bg-amber-400/70 ${flip ? '' : ''}`} />
-      <span className={`h-4 w-px bg-amber-400/70 self-start ${flip ? '-ml-px' : '-ml-px'}`} style={{ transform: 'translateY(-100%)' }} />
-      <span className="whitespace-nowrap rounded-full border border-amber-400/40 bg-black/55 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-amber-200 backdrop-blur-sm">
+      <span className={`h-px w-6 sm:w-12 bg-white/35 ${flip ? '' : ''}`} />
+      <span className="whitespace-nowrap rounded-full border border-white/25 bg-black/55 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-zinc-100 backdrop-blur-sm">
         {text}
       </span>
     </div>
@@ -358,7 +357,7 @@ export function VerifiedCreatorsSpotlight(_props: VerifiedCreatorsSpotlightProps
         <p className="font-doto text-sm sm:text-base font-bold uppercase tracking-[0.35em] text-amber-400">
           The Akatsuki Network
         </p>
-        <h2 className="font-display mt-4 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent">
+        <h2 className="font-display mt-4 text-[2rem] sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.12] text-balance bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent">
           One network, creators in every corner
         </h2>
 
