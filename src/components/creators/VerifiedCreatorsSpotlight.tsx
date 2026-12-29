@@ -216,14 +216,34 @@ function LeaderLabel({
   );
 }
 
+const REACH_DOTS = [
+  [28, 18], [58, 12], [88, 24], [128, 14], [162, 26], [184, 48],
+  [150, 58], [112, 66], [72, 62], [36, 56], [16, 38], [100, 40],
+];
+const NETWORK_NODES: [number, number][] = [
+  [100, 42], [52, 22], [148, 20], [34, 58], [166, 56], [74, 68], [128, 70], [100, 14],
+];
+const NETWORK_EDGES: [number, number][] = [[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[1,7],[2,7],[3,5],[4,6]];
+const MOMENTUM_BARS = [22, 32, 28, 44, 40, 56, 68];
+
 const CARDS = [
   {
     title: 'Reach',
     body: 'Your project, seen across regions',
     chart: (
-      <svg viewBox="0 0 200 80" className="h-20 w-full" aria-hidden="true">
-        <path className="signal-chart-fill" d="M0,68 C35,62 55,48 85,42 C115,36 140,22 200,8 L200,80 L0,80 Z" fill="rgba(245,184,46,0.16)" />
-        <path className="signal-chart-line" d="M0,68 C35,62 55,48 85,42 C115,36 140,22 200,8" fill="none" stroke="#f5b82e" strokeWidth="2.5" strokeLinecap="round" />
+      <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <circle key={i} className="reach-ring" cx="100" cy="42" r="10" fill="none" stroke="#f5b82e" strokeWidth="1.6" style={{ animationDelay: `${i * 1.1}s` }} />
+        ))}
+        {REACH_DOTS.map(([x, y], i) => {
+          const dist = Math.hypot(x - 100, y - 42);
+          return (
+            <circle key={i} className="reach-dot" cx={x} cy={y} r="3" fill="#f5b82e"
+              style={{ animationDelay: `${(dist / 95) * 3.3}s` }} />
+          );
+        })}
+        <circle cx="100" cy="42" r="5" fill="#ffd977" />
+        <circle cx="100" cy="42" r="9" fill="none" stroke="rgba(245,184,46,0.5)" strokeWidth="1.4" />
       </svg>
     ),
   },
@@ -231,10 +251,25 @@ const CARDS = [
     title: 'Community',
     body: 'Creators bring their audiences in',
     chart: (
-      <svg viewBox="0 0 200 80" className="h-20 w-full" aria-hidden="true">
-        <path className="signal-chart-fill" d="M0,72 C30,70 50,58 80,52 C110,46 130,30 165,20 L200,12 L200,80 L0,80 Z" fill="rgba(249,115,22,0.15)" />
-        <path className="signal-chart-line" d="M0,72 C30,70 50,58 80,52 C110,46 130,30 165,20 L200,12" fill="none" stroke="#f97316" strokeWidth="2.5" strokeLinecap="round" />
-        <path className="signal-chart-line" d="M0,76 C40,74 70,66 105,58 C140,50 170,40 200,34" fill="none" stroke="rgba(253,224,171,0.7)" strokeWidth="1.8" strokeLinecap="round" />
+      <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
+        {NETWORK_EDGES.map(([a, b], i) => (
+          <line key={`e${i}`} className="net-edge" x1={NETWORK_NODES[a][0]} y1={NETWORK_NODES[a][1]}
+            x2={NETWORK_NODES[b][0]} y2={NETWORK_NODES[b][1]}
+            stroke={i % 2 ? 'rgba(249,115,22,0.75)' : 'rgba(245,184,46,0.75)'} strokeWidth="1.5"
+            style={{ animationDelay: `${0.35 + Math.max(a, b) * 0.42}s` }} />
+        ))}
+        {NETWORK_EDGES.slice(0, 7).map(([a, b], i) => (
+          <circle key={`p${i}`} className="net-pulse" r="2.6" fill="#ffe1a0"
+            style={{
+              offsetPath: `path('M ${NETWORK_NODES[a][0]} ${NETWORK_NODES[a][1]} L ${NETWORK_NODES[b][0]} ${NETWORK_NODES[b][1]}')`,
+              animationDelay: `${1 + i * 0.45}s`,
+            }} />
+        ))}
+        {NETWORK_NODES.map(([x, y], i) => (
+          <circle key={`n${i}`} className="net-node" cx={x} cy={y} r={i === 0 ? 6 : 4.2}
+            fill={i === 0 ? '#ffd977' : i % 2 ? '#f97316' : '#f5b82e'}
+            style={{ animationDelay: `${i * 0.42}s`, transformOrigin: `${x}px ${y}px` }} />
+        ))}
       </svg>
     ),
   },
@@ -242,20 +277,15 @@ const CARDS = [
     title: 'Momentum',
     body: 'Campaigns that keep building',
     chart: (
-      <svg viewBox="0 0 200 80" className="h-20 w-full" aria-hidden="true">
-        {[26, 36, 32, 48, 44, 60, 70].map((h, i) => (
-          <rect
-            key={i}
-            className="signal-chart-bar"
-            x={8 + i * 27}
-            y={80 - h}
-            width="16"
-            height={h}
-            rx="4"
+      <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
+        {MOMENTUM_BARS.map((h, i) => (
+          <rect key={i} className="mom-bar" x={10 + i * 27} y={84 - h} width="16" height={h} rx="4"
             fill={i === 6 ? '#f5b82e' : 'rgba(245,184,46,0.45)'}
-            style={{ transitionDelay: `${i * 90}ms` }}
-          />
+            style={{ animationDelay: `${i * 0.32}s` }} />
         ))}
+        <polyline className="mom-line" points="18,58 45,48 72,52 99,36 126,40 153,24 180,12"
+          fill="none" stroke="#ffe1a0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle className="mom-tip" r="4" fill="#fff3d6" style={{ offsetPath: "path('M 18 58 L 45 48 L 72 52 L 99 36 L 126 40 L 153 24 L 180 12')" }} />
       </svg>
     ),
   },
@@ -264,6 +294,7 @@ const CARDS = [
 export function VerifiedCreatorsSpotlight(_props: VerifiedCreatorsSpotlightProps) {
   const cardsRef = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(false);
+  const [cardsVisible, setCardsVisible] = useState(false);
 
   useEffect(() => {
     const el = cardsRef.current;
@@ -274,12 +305,11 @@ export function VerifiedCreatorsSpotlight(_props: VerifiedCreatorsSpotlightProps
     }
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setDrawn(true);
-          io.disconnect();
-        }
+        const visible = entries.some((e) => e.isIntersecting);
+        setCardsVisible(visible);
+        if (visible) setDrawn(true);
       },
-      { threshold: 0.25 },
+      { threshold: 0.15 },
     );
     io.observe(el);
     return () => io.disconnect();
@@ -303,7 +333,7 @@ export function VerifiedCreatorsSpotlight(_props: VerifiedCreatorsSpotlightProps
           The Akatsuki Network
         </p>
         <h2 className="font-display mt-4 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text text-transparent">
-          One network, every corner
+          One network, creators in every corner
         </h2>
 
         <div className="relative mx-auto mt-4 w-full max-w-[760px]">
@@ -315,12 +345,12 @@ export function VerifiedCreatorsSpotlight(_props: VerifiedCreatorsSpotlightProps
 
         <div
           ref={cardsRef}
-          className={`mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 text-left ${drawn ? 'signal-cards-drawn' : ''}`}
+          className={`mt-10 grid grid-cols-1 md:grid-cols-3 gap-6 text-left ${drawn ? 'signal-cards-drawn' : ''} ${cardsVisible ? 'signal-cards-live' : 'signal-cards-paused'}`}
         >
           {CARDS.map((card) => (
             <article
               key={card.title}
-              className="spotlight-card rounded-[20px] border border-white/[0.08] border-b-4 border-b-amber-400 bg-white/[0.04] p-6 shadow-[0_24px_50px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-transform duration-300 hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              className="spotlight-card rounded-[20px] border border-white/[0.1] bg-white/[0.04] p-6 shadow-[0_24px_50px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-transform duration-300 hover:-translate-y-1.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <h3 className="font-display text-xl font-bold text-white">{card.title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">{card.body}</p>
