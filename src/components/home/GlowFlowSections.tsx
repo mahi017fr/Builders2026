@@ -60,7 +60,7 @@ export function GlowTaglineCta({
   onNavigate: (route: AppRoute) => void;
 }) {
   return (
-    <section className="relative overflow-hidden border-t border-white/[0.06]">
+    <section className="flow-anim relative overflow-hidden border-t border-white/[0.06]">
       {/* Same backdrop animation as the hero above "Become a
           rewarded creator": grid, glitch boxes, line streaks. */}
       <div

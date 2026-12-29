@@ -1476,3 +1476,16 @@ html.light .flow3d-center {
 @media (prefers-reduced-motion: reduce) {
   .flow3d-tile { animation: none; }
 }
+
+/* Tagline section: same hero animation, but clearly visible —
+   brighter boxes/streaks so it does not look like it comes and goes. */
+.flow-anim .hero-box-glitch {
+  background-color: rgba(251, 191, 36, 0.07) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+  animation-duration: 4s;
+}
+.flow-anim .hero-box-glitch::after { animation-duration: 3.6s; }
+.flow-anim .hero-line-shine { opacity: 1; }
+.flow-anim .animate-bg-streak-a,
+.flow-anim .animate-bg-streak-b { animation-duration: 3.2s; }
+.flow-anim .animate-line-v-glitch { animation-duration: 3.4s; }
