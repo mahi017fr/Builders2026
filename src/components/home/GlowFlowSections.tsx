@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { TrendingUp, Users } from 'lucide-react';
 import { AKATSUKI_CLOUD_SRC } from '../ui/BuildersBlockLogo';
 import type { AppRoute } from '../../types/builders';
 
@@ -76,75 +75,83 @@ export function GlowTaglineCta({
   return (
     <section
       ref={sectionRef}
-      className={`cta-flow relative overflow-hidden ${live ? 'cta-live' : 'cta-paused'}`}
-      style={{
-        maskImage: 'linear-gradient(to bottom, transparent, black 72px, black calc(100% - 72px), transparent)',
-        WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 72px, black calc(100% - 72px), transparent)',
-      }}
+      className={`cta-horizon relative overflow-hidden ${live ? 'cta-live' : 'cta-paused'}`}
     >
-      {/* Flowing light ribbons converging behind the logo */}
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1200 560" preserveAspectRatio="none">
-        {[
-          'M-40,470 C260,430 420,300 600,190 C780,80 960,60 1240,20',
-          'M-40,520 C300,480 460,340 600,215 C740,95 940,110 1240,80',
-          'M-40,120 C280,160 450,205 600,205 C760,205 950,160 1240,190',
-          'M-40,60 C300,90 460,170 600,180 C760,190 960,250 1240,300',
-          'M-40,300 C300,300 470,235 600,200 C740,165 960,300 1240,420',
-        ].map((d, i) => (
-          <path key={i} className="cta-ribbon" d={d} fill="none"
-            stroke={i % 2 ? 'rgba(245,184,46,0.20)' : 'rgba(244,244,245,0.16)'}
-            strokeWidth={i === 2 ? 2 : 1.4}
-            style={{ animationDuration: `${16 + i * 4}s`, animationDelay: `${i * -3}s` }} />
-        ))}
-      </svg>
-
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-24 sm:pt-24 sm:pb-28 text-center">
-        {/* Cloud logo with orbiting users / growth icons */}
-        <div className="relative mx-auto h-44 w-72 max-w-full" aria-hidden="true">
-          <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" width="288" height="176" viewBox="0 0 288 176">
-            <ellipse cx="144" cy="88" rx="128" ry="46" fill="none" stroke="rgba(245,184,46,0.4)" strokeWidth="1.2" transform="rotate(-14 144 88)" />
-          </svg>
-          <img
-            src={AKATSUKI_CLOUD_SRC}
-            alt=""
-            className="cta-cloud absolute left-1/2 top-1/2 z-10 h-24 w-24 sm:h-28 sm:w-28 object-contain"
-            style={{ filter: 'drop-shadow(0 6px 22px rgba(245,184,46,0.4))' }}
+      {/* Sparse stars drifting upward */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        {Array.from({ length: 42 }).map((_, i) => (
+          <span
+            key={i}
+            className="cta-star"
+            style={{
+              left: `${(i * 37.7) % 100}%`,
+              top: `${(i * 23.3) % 78}%`,
+              width: i % 5 === 0 ? 2.5 : 1.5,
+              height: i % 5 === 0 ? 2.5 : 1.5,
+              animationDuration: `${14 + (i % 7) * 3}s`,
+              animationDelay: `${-(i % 11) * 1.7}s`,
+              opacity: 0.25 + (i % 4) * 0.15,
+            }}
           />
-          <span className="cta-orbit-icon cta-orbit-users absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.07] backdrop-blur-sm">
-            <Users className="h-5 w-5 text-amber-400 dark:text-white" />
-          </span>
-          <span className="cta-orbit-icon cta-orbit-growth absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.07] backdrop-blur-sm">
-            <TrendingUp className="h-5 w-5 text-amber-400 dark:text-white" />
-          </span>
-        </div>
+        ))}
+      </div>
 
-        <h2 className="font-display mt-8 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white text-balance">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-56 sm:pt-28 sm:pb-72 text-center">
+        <img
+          src={AKATSUKI_CLOUD_SRC}
+          alt=""
+          aria-hidden="true"
+          className="mx-auto h-12 w-12 object-contain"
+          style={{ filter: 'drop-shadow(0 4px 16px rgba(232,211,160,0.35))' }}
+        />
+        <h2 className="font-display mt-8 text-[2rem] leading-[1.12] sm:text-5xl lg:text-6xl font-bold tracking-tight text-white text-balance">
           Stop chasing creators.
           <br />
           Start <span className="cta-flowing">flowing.</span>
         </h2>
-        <p className="mx-auto mt-4 max-w-xl text-sm sm:text-base text-zinc-400 leading-relaxed">
+        <p className="mx-auto mt-5 max-w-xl text-sm sm:text-base text-zinc-400 leading-relaxed">
           Verified creators, live tracking, USDC payouts — no switching
           tabs.
         </p>
-
-        <div className="mt-8 flex flex-col items-center justify-center gap-3 min-[480px]:flex-row">
+        <div className="mt-9 flex flex-col items-center justify-center gap-3 min-[480px]:flex-row">
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="cta-primary relative w-56 overflow-hidden rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-zinc-900 shadow-[0_0_24px_rgba(250,204,21,0.35)] transition-colors hover:bg-amber-300 dark:bg-white dark:text-zinc-900 dark:shadow-[0_0_24px_rgba(255,255,255,0.35)] dark:hover:bg-zinc-200"
+            className="cta-primary relative w-56 overflow-hidden rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
           >
             Join as Creator
           </button>
           <button
             type="button"
             onClick={() => onNavigate('partnership')}
-            className="w-56 rounded-full border-2 border-amber-400 px-6 py-3 text-sm font-semibold text-amber-600 transition-colors hover:bg-amber-400/10 dark:border-white dark:text-white dark:hover:bg-white/10"
+            className="w-56 rounded-full border border-zinc-400 px-6 py-3 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-900/5 dark:border-white/60 dark:text-white dark:hover:bg-white/10"
           >
             Run Campaign
           </button>
         </div>
       </div>
+
+      {/* Planet horizon */}
+      <svg aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 w-[160%] max-w-none -translate-x-1/2 sm:w-[120%]" viewBox="0 0 1200 260" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="cta-rim" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#B8BCC6" stopOpacity="0" />
+            <stop offset="22%" stopColor="#B8BCC6" />
+            <stop offset="50%" stopColor="#F4F4F5" />
+            <stop offset="78%" stopColor="#B8BCC6" />
+            <stop offset="100%" stopColor="#B8BCC6" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="cta-planet" cx="50%" cy="0%" r="90%">
+            <stop offset="0%" stopColor="rgba(232,211,160,0.14)" />
+            <stop offset="45%" stopColor="rgba(184,188,198,0.05)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0)" />
+          </radialGradient>
+        </defs>
+        <path d="M-40,262 L-40,210 Q600,-60 1240,210 L1240,262 Z" fill="url(#cta-planet)" />
+        <path className="cta-horizon-glow" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="rgba(232,211,160,0.35)" strokeWidth="10" strokeLinecap="round" />
+        <path d="M-40,210 Q600,-60 1240,210" fill="none" stroke="url(#cta-rim)" strokeWidth="1.6" />
+        <path className="cta-horizon-travel" d="M-40,210 Q600,-60 1240,210" fill="none" stroke="#F4F4F5" strokeWidth="2.4" strokeLinecap="round" strokeDasharray="90 1150" />
+      </svg>
     </section>
   );
 }

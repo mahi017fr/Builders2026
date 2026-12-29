@@ -1533,3 +1533,32 @@ html.light .reach-grid-dot { fill: #52525b; }
 html.light .mom-bar { fill: rgba(82,82,91,0.4); }
 html.light .mom-line { stroke: #3f3f46; }
 html.light .mom-tip { fill: #3f3f46; }
+
+/* Closing CTA "Horizon" design (2026-12-30) */
+.cta-star { position: absolute; border-radius: 9999px; background: #F4F4F5; animation: cta-star-drift linear infinite; }
+html.light .cta-star { background: #71717a; }
+@keyframes cta-star-drift {
+  0% { transform: translateY(14px); }
+  50% { transform: translateY(-16px); }
+  100% { transform: translateY(14px); }
+}
+.cta-horizon-glow { filter: blur(9px); animation: cta-glow-breathe 7s ease-in-out infinite; }
+@keyframes cta-glow-breathe { 0%,100% { opacity: 0.45; } 50% { opacity: 0.85; } }
+.cta-horizon-travel { animation: cta-travel 9s linear infinite; filter: drop-shadow(0 0 6px rgba(244,244,245,0.9)); }
+@keyframes cta-travel { from { stroke-dashoffset: 1240; } to { stroke-dashoffset: 0; } }
+.cta-flowing {
+  background: linear-gradient(100deg, #F4F4F5 20%, #B8BCC6 42%, #E8D3A0 55%, #F4F4F5 75%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: cta-shimmer 6s ease-in-out infinite;
+}
+html.light .cta-flowing {
+  background: linear-gradient(100deg, #27272a 20%, #71717a 42%, #b08d3e 55%, #27272a 75%);
+  background-size: 220% 100%; -webkit-background-clip: text; background-clip: text;
+}
+@keyframes cta-shimmer { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.cta-paused .cta-star, .cta-paused .cta-horizon-glow, .cta-paused .cta-horizon-travel,
+.cta-paused .cta-flowing, .cta-paused .cta-primary::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .cta-star, .cta-horizon-glow, .cta-horizon-travel, .cta-flowing, .cta-primary::after { animation: none !important; }
+}
