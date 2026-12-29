@@ -233,12 +233,12 @@ const REACH_GRID: { x: number; y: number; delay: number; linger: boolean }[] = (
   return dots;
 })();
 const BUBBLES = [
-  { Icon: Heart, side: 'left', offset: '4%', delay: '0s', dur: '5s', layer: 2, color: 'text-amber-400', heart: true },
-  { Icon: MessageCircle, side: 'right', offset: '5%', delay: '1.1s', dur: '5.4s', layer: 1, color: 'text-orange-400', heart: false },
-  { Icon: Repeat2, side: 'left', offset: '13%', delay: '2.2s', dur: '4.8s', layer: 0, color: 'text-amber-300', heart: false },
-  { Icon: Bookmark, side: 'right', offset: '14%', delay: '3.1s', dur: '5.6s', layer: 2, color: 'text-orange-300', heart: false },
-  { Icon: Heart, side: 'right', offset: '3%', delay: '4s', dur: '5.2s', layer: 1, color: 'text-amber-400', heart: true },
-  { Icon: MessageCircle, side: 'left', offset: '6%', delay: '3.7s', dur: '5.8s', layer: 0, color: 'text-amber-300', heart: false },
+  { Icon: Heart, side: 'left', offset: '4%', delay: '0s', dur: '5s', layer: 2, color: 'text-[#E8D3A0]', heart: true },
+  { Icon: MessageCircle, side: 'right', offset: '5%', delay: '1.1s', dur: '5.4s', layer: 1, color: 'text-zinc-100', heart: false },
+  { Icon: Repeat2, side: 'left', offset: '13%', delay: '2.2s', dur: '4.8s', layer: 0, color: 'text-zinc-100', heart: false },
+  { Icon: Bookmark, side: 'right', offset: '14%', delay: '3.1s', dur: '5.6s', layer: 2, color: 'text-zinc-100', heart: false },
+  { Icon: Heart, side: 'right', offset: '3%', delay: '4s', dur: '5.2s', layer: 1, color: 'text-[#E8D3A0]', heart: true },
+  { Icon: MessageCircle, side: 'left', offset: '6%', delay: '3.7s', dur: '5.8s', layer: 0, color: 'text-zinc-100', heart: false },
 ];
 const MOMENTUM_BARS = [22, 32, 28, 44, 40, 56, 68];
 
@@ -251,12 +251,12 @@ const CARDS = [
         <svg viewBox="0 0 200 84" className="h-full w-full">
           {REACH_GRID.map((dot, i) => (
             <circle key={i} className={dot.linger ? 'reach-grid-dot reach-grid-linger' : 'reach-grid-dot'}
-              cx={dot.x} cy={dot.y} r="1.9" fill="#f5b82e"
+              cx={dot.x} cy={dot.y} r="1.9" fill="#B8BCC6"
               style={{ animationDelay: `${dot.delay}s`, transformOrigin: `${dot.x}px ${dot.y}px` }} />
           ))}
         </svg>
-        <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl border border-amber-300/60 bg-gradient-to-br from-amber-400/35 to-orange-500/20 shadow-[0_0_24px_rgba(245,184,46,0.45)] backdrop-blur-sm">
-          <Megaphone className="h-5 w-5 text-amber-300" />
+        <div className="absolute left-1/2 top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl border border-[#B8BCC6]/50 bg-gradient-to-br from-white/[0.12] to-white/[0.04] shadow-[0_0_18px_rgba(244,244,245,0.14)] backdrop-blur-sm">
+          <Megaphone className="h-5 w-5 text-zinc-100" />
         </div>
       </div>
     ),
@@ -267,18 +267,18 @@ const CARDS = [
     chart: (
       <div className="relative h-24 w-full px-4" aria-hidden="true" style={{ perspective: '600px' }}>
         <div className="engage-post absolute left-1/2 top-1/2 w-32 rounded-2xl p-[1px] shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
-          style={{ background: 'linear-gradient(135deg, rgba(245,184,46,0.75), rgba(249,115,22,0.25), rgba(245,184,46,0.5))' }}>
-          <div className="rounded-[15px] bg-[#12100c]/90 p-3 backdrop-blur-md">
+          style={{ background: 'linear-gradient(135deg, rgba(184,188,198,0.65), rgba(184,188,198,0.2), rgba(232,211,160,0.45))' }}>
+          <div className="rounded-[15px] bg-[#101013]/92 p-3 backdrop-blur-md">
             <div className="flex items-center gap-2">
-              <span className="h-4 w-4 rounded-full bg-gradient-to-br from-amber-300 to-orange-500" />
+              <span className="h-4 w-4 rounded-full bg-[#B8BCC6]" />
               <span className="h-1.5 w-12 rounded-full bg-zinc-400/70" />
             </div>
             <div className="mt-2.5 h-1.5 w-full rounded-full bg-zinc-500/50" />
             <div className="mt-1.5 h-1.5 w-4/5 rounded-full bg-zinc-500/40" />
             <div className="mt-1.5 h-1.5 w-3/5 rounded-full bg-zinc-500/30" />
             <div className="mt-2.5 flex gap-2">
-              <span className="engage-action engage-action-1 h-1.5 w-6 rounded-full bg-amber-400/50" />
-              <span className="engage-action engage-action-2 h-1.5 w-6 rounded-full bg-orange-400/50" />
+              <span className="engage-action engage-action-1 h-1.5 w-6 rounded-full bg-[#E8D3A0]/70" />
+              <span className="engage-action engage-action-2 h-1.5 w-6 rounded-full bg-zinc-300/60" />
               <span className="engage-action engage-action-3 h-1.5 w-6 rounded-full bg-zinc-500/50" />
               <span className="engage-action engage-action-4 h-1.5 w-6 rounded-full bg-zinc-500/40" />
             </div>
@@ -286,11 +286,11 @@ const CARDS = [
         </div>
         {BUBBLES.map(({ Icon, side, offset, delay, dur, layer, color, heart }, i) => (
           <span key={i}
-            className={`engage-bubble absolute bottom-0 flex items-center justify-center rounded-full border border-amber-300/40 bg-white/[0.09] shadow-[0_0_16px_rgba(245,184,46,0.35)] backdrop-blur-sm ${layer === 2 ? 'h-9 w-9' : layer === 1 ? 'h-7 w-7 opacity-80' : 'h-6 w-6 opacity-60 blur-[0.6px]'}`}
+            className={`engage-bubble absolute bottom-0 flex items-center justify-center rounded-full border border-[#B8BCC6]/45 bg-white/[0.07] shadow-[0_0_14px_rgba(244,244,245,0.12)] backdrop-blur-sm ${layer === 2 ? 'h-9 w-9' : layer === 1 ? 'h-7 w-7 opacity-80' : 'h-6 w-6 opacity-60 blur-[0.6px]'}`}
             style={{ [side]: offset, animationDelay: delay, animationDuration: dur } as React.CSSProperties}>
             <Icon className={`${layer === 2 ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} ${color}`} />
             {heart && [0, 1, 2, 3].map((k) => (
-              <span key={k} className={`engage-spark engage-spark-${k} absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-amber-300`}
+              <span key={k} className={`engage-spark engage-spark-${k} absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-[#E8D3A0]`}
                 style={{ animationDelay: delay, animationDuration: dur }} />
             ))}
           </span>
@@ -303,14 +303,20 @@ const CARDS = [
     body: 'Campaigns that keep building',
     chart: (
       <svg viewBox="0 0 200 84" className="h-24 w-full" aria-hidden="true">
+        <defs>
+          <linearGradient id="mom-last" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stopColor="#E8D3A0" />
+            <stop offset="100%" stopColor="#F4F4F5" />
+          </linearGradient>
+        </defs>
         {MOMENTUM_BARS.map((h, i) => (
           <rect key={i} className="mom-bar" x={10 + i * 27} y={84 - h} width="16" height={h} rx="4"
-            fill={i === 6 ? '#f5b82e' : 'rgba(245,184,46,0.45)'}
+            fill={i === 6 ? 'url(#mom-last)' : `rgba(184,188,198,${0.28 + i * 0.07})`}
             style={{ animationDelay: `${i * 0.32}s` }} />
         ))}
         <polyline className="mom-line" points="18,58 45,48 72,52 99,36 126,40 153,24 180,12"
-          fill="none" stroke="#ffe1a0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <circle className="mom-tip" r="4" fill="#fff3d6" style={{ offsetPath: "path('M 18 58 L 45 48 L 72 52 L 99 36 L 126 40 L 153 24 L 180 12')" }} />
+          fill="none" stroke="#F4F4F5" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <circle className="mom-tip" r="4" fill="#F4F4F5" style={{ offsetPath: "path('M 18 58 L 45 48 L 72 52 L 99 36 L 126 40 L 153 24 L 180 12')" }} />
       </svg>
     ),
   },

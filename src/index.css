@@ -1502,3 +1502,34 @@ html.light .cta-ribbon { opacity: 0.55; }
   .cta-orbit-growth { offset-distance: 58%; }
   .cta-primary::after { display: none; }
 }
+
+/* Reach/Engagement/Momentum white-silver-champagne palette (2026-12-30) */
+.reach-grid-dot { fill: #B8BCC6; }
+@keyframes reach-wave {
+  0%, 100% { opacity: 0.16; transform: scale(1); fill: #8a8f9c; }
+  14% { opacity: 1; transform: scale(1.65); fill: #F4F4F5; }
+  26% { opacity: 0.95; transform: scale(1.4); fill: #E8D3A0; }
+  40% { opacity: 0.7; transform: scale(1.2); fill: #B8BCC6; }
+  58% { opacity: 0.16; transform: scale(1); fill: #8a8f9c; }
+}
+@keyframes reach-wave-linger {
+  0%, 100% { opacity: 0.16; transform: scale(1); fill: #8a8f9c; }
+  14% { opacity: 1; transform: scale(1.7); fill: #F4F4F5; }
+  30%, 72% { opacity: 0.9; transform: scale(1.35); fill: #E8D3A0; }
+  88% { opacity: 0.16; transform: scale(1); fill: #8a8f9c; }
+}
+.engage-post { animation-name: engage-float-card-soft; }
+@keyframes engage-float-card-soft {
+  0%, 100% { transform: translate(-50%, -52%) rotateX(7deg) rotateY(-9deg); box-shadow: 0 18px 36px rgba(0,0,0,0.45), 0 0 0 rgba(244,244,245,0); }
+  50% { transform: translate(-50%, -47%) rotateX(5deg) rotateY(-6deg); box-shadow: 0 24px 42px rgba(0,0,0,0.5), 0 0 22px rgba(244,244,245,0.16); }
+}
+@keyframes engage-action-light {
+  0%, 100% { filter: brightness(1); box-shadow: none; }
+  12% { filter: brightness(1.9); box-shadow: 0 0 9px rgba(244,244,245,0.7); }
+  28% { filter: brightness(1); box-shadow: none; }
+}
+.mom-tip { filter: drop-shadow(0 0 6px rgba(244,244,245,0.8)); }
+html.light .reach-grid-dot { fill: #52525b; }
+html.light .mom-bar { fill: rgba(82,82,91,0.4); }
+html.light .mom-line { stroke: #3f3f46; }
+html.light .mom-tip { fill: #3f3f46; }
