@@ -1447,7 +1447,7 @@ html.light .creators-spotlight .spotlight-card {
 .cta-paused .cta-ribbon, .cta-paused .cta-cloud, .cta-paused .cta-orbit-icon,
 .cta-paused .cta-flowing, .cta-paused .cta-primary::after { animation-play-state: paused; }
 .cta-ribbon {
-  stroke-dasharray: 180 140;
+  stroke-dasharray: 520 340;
   animation: cta-ribbon-flow linear infinite;
 }
 @keyframes cta-ribbon-flow { to { stroke-dashoffset: -640; } }
