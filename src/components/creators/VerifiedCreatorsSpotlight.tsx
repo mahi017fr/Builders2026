@@ -150,33 +150,33 @@ export function VerifiedCreatorsSpotlight({
         </div>
       ) : (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-4 lg:divide-x lg:divide-white/[0.08]">
-            <div className="text-center sm:text-left sm:px-5 first:pl-0">
-              <BadgeCheck className="w-6 h-6 text-amber-400 mx-auto sm:mx-0" />
-              <p className="text-sm font-semibold text-zinc-100 mt-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-0 sm:gap-4 divide-y divide-white/[0.08] sm:divide-y-0 lg:divide-x lg:divide-white/[0.08]">
+            <div className="flex items-start gap-3.5 text-left py-4 first:pt-0 sm:block sm:py-0 sm:px-5 sm:first:pl-0">
+              <BadgeCheck className="w-6 h-6 text-amber-400 shrink-0" />
+              <div><p className="text-sm font-semibold text-zinc-100 sm:mt-3">
                 Manually verified creators
               </p>
               <p className="text-xs text-zinc-500 mt-1">
                 Portfolio, audience-authenticity and content review
-              </p>
+              </p></div>
             </div>
-            <div className="text-center sm:text-left sm:px-5">
-              <BarChart3 className="w-6 h-6 text-amber-400 mx-auto sm:mx-0" />
-              <p className="text-sm font-semibold text-zinc-100 mt-3">
+            <div className="flex items-start gap-3.5 text-left py-4 sm:block sm:py-0 sm:px-5">
+              <BarChart3 className="w-6 h-6 text-amber-400 shrink-0" />
+              <div><p className="text-sm font-semibold text-zinc-100 sm:mt-3">
                 Tracked X performance
               </p>
               <p className="text-xs text-zinc-500 mt-1">
                 Creator numbers checked fresh, never guessed
-              </p>
+              </p></div>
             </div>
-            <div className="text-center sm:text-left sm:px-5 last:pr-0">
-              <Coins className="w-6 h-6 text-amber-400 mx-auto sm:mx-0" />
-              <p className="text-sm font-semibold text-zinc-100 mt-3">
+            <div className="flex items-start gap-3.5 text-left py-4 last:pb-0 sm:block sm:py-0 sm:px-5 sm:last:pr-0">
+              <Coins className="w-6 h-6 text-amber-400 shrink-0" />
+              <div><p className="text-sm font-semibold text-zinc-100 sm:mt-3">
                 USDC campaign payouts
               </p>
               <p className="text-xs text-zinc-500 mt-1">
                 Creators paid in USDC for verified campaign work
-              </p>
+              </p></div>
             </div>
           </div>
         </div>
