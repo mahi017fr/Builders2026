@@ -1641,3 +1641,14 @@ html.light .wf-icon-tile, html.light .wf-lane-icon {
   font-size: 12px; font-weight: 600; box-shadow: none;
 }
 html.light .wf-btn { background: #18181b; color: #fafafa; border-color: rgba(0,0,0,0.2); }
+
+/* Workflow section: calmer, professional on mobile too. */
+@media (max-width: 1023px) {
+  .wf-connector { display: none; }
+  .wf-dot { display: none; }
+  .wf-card {
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .wf-icon-tile { width: 44px; height: 44px; border-radius: 13px; }
+  .wf-lane-icon { width: 48px; height: 48px; border-radius: 15px; transform: none; }
+}

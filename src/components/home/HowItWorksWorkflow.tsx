@@ -145,7 +145,7 @@ type StepDef = {
 
 function StepCard({ step }: { step: StepDef }) {
   return (
-    <div className="wf-card relative flex-1 rounded-3xl p-5 pt-6 flex flex-col">
+    <div className="wf-card relative flex-1 rounded-2xl lg:rounded-3xl p-4 pt-5 sm:p-5 sm:pt-6 flex flex-col">
       <span className="absolute -top-3 left-4 w-8 h-8 rounded-full text-zinc-900 text-xs font-bold flex items-center justify-center" style={{ backgroundColor: '#ffffff' }}>
         {step.num}
       </span>
@@ -183,7 +183,7 @@ function StepConnector() {
 function LaneFlow({ steps }: { steps: StepDef[] }) {
   return (
     <div className="pt-4">
-      <div className="flex flex-col lg:flex-row items-stretch gap-2.5 lg:gap-0">
+      <div className="flex flex-col lg:flex-row items-stretch gap-4 lg:gap-0">
         {steps.map((s, i) => (
           <div key={s.num} className="contents">
             <StepCard step={s} />
@@ -341,8 +341,8 @@ export function HowItWorksWorkflow({
     <section id="how-it-works" className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-t border-white/[0.06] overflow-hidden scroll-mt-24">
       {/* dotted canvas background, like the reference workflow board */}
       <div aria-hidden="true" className="workflow-dots pointer-events-none absolute inset-0" />
-      <div className="relative mb-10 text-center space-y-3">
-        <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
+      <div className="relative mb-7 lg:mb-10 text-center space-y-2 lg:space-y-3">
+        <h2 className="font-display text-[26px] leading-tight sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
           How AkatsukiLabs Works
         </h2>
         <p className="text-sm sm:text-base text-zinc-400">
