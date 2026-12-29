@@ -10,7 +10,6 @@ import {
   TrendingUp,
   Users,
   Wallet,
-  Zap,
 } from 'lucide-react';
 import type { CreatorProfile } from '../../types/builders';
 import { ResilientImage } from '../ui/Primitives';
@@ -343,11 +342,6 @@ export function HowItWorksWorkflow({
       {/* dotted canvas background, like the reference workflow board */}
       <div aria-hidden="true" className="workflow-dots pointer-events-none absolute inset-0" />
       <div className="relative mb-10 text-center space-y-3">
-        <span className="wf-pill">
-          <Zap className="w-3.5 h-3.5 text-amber-400" />
-          AkatsukiLabs Protocol
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-        </span>
         <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight">
           How AkatsukiLabs Works
         </h2>
