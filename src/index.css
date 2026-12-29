@@ -1209,3 +1209,32 @@ html.light .creators-spotlight .spotlight-card:hover {
 @media (prefers-reduced-motion: reduce) {
   .signal-radar-sweep, .signal-radar-dot, .signal-wave { animation: none; }
 }
+
+/* Signal Core cards draw-in (2026-12-30) */
+.signal-chart-line {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  transition: stroke-dashoffset 1.6s ease;
+}
+.signal-cards-drawn .signal-chart-line { stroke-dashoffset: 0; }
+.signal-chart-fill {
+  opacity: 0;
+  transition: opacity 1.2s ease 0.5s;
+}
+.signal-cards-drawn .signal-chart-fill { opacity: 1; }
+.signal-chart-bar {
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transform-box: fill-box;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.signal-cards-drawn .signal-chart-bar { transform: scaleY(1); }
+@media (prefers-reduced-motion: reduce) {
+  .signal-chart-line, .signal-chart-fill, .signal-chart-bar { transition: none; }
+  .signal-chart-line { stroke-dashoffset: 0; }
+  .signal-chart-fill { opacity: 1; }
+  .signal-chart-bar { transform: scaleY(1); }
+}
+html.light .creators-spotlight .spotlight-card {
+  box-shadow: 0 24px 50px rgba(120, 80, 0, 0.14);
+}
