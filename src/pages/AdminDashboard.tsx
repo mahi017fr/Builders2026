@@ -7,6 +7,7 @@ import {
   Briefcase,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Database,
   Download,
   FileText,
@@ -41,6 +42,7 @@ import {
   Campaign,
   CampaignApplication,
   CampaignStatus,
+  CampaignTask,
   CreatorApplication,
   CreatorProfile,
   MetricRecord,
@@ -66,6 +68,8 @@ import {
 import {
   adminDeleteCampaign,
   adminFetchCampaignAudience,
+  adminFetchCampaignTasks,
+  adminFetchWalletAddresses,
   adminFetchCollection,
   adminReviewCampaignApplication,
   adminReviewCreatorApplication,
@@ -84,6 +88,7 @@ import {
   adminDeleteCreator,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
+  makeCampaignTaskId,
 } from '../services/firestoreService';
 import {
   COMMON_COUNTRIES,
@@ -305,6 +310,29 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [campRuleNiches, setCampRuleNiches] = useState<string[]>([]);
   const [campMinFollowers, setCampMinFollowers] = useState('');
   const [campSendNotification, setCampSendNotification] = useState(false);
+  // Campaign tasks (private briefs in campaignTasks collection).
+  const [campaignTasks, setCampaignTasks] = useState<CampaignTask[]>([]);
+  const [campTasks, setCampTasks] = useState<
+    {
+      taskId: string;
+      title: string;
+      instructions: string;
+      hashtagsText: string;
+      mentionsText: string;
+      dos: string;
+      donts: string;
+      referenceLinksText: string;
+      deadline: string;
+      postsRequired: string;
+      rewardAmount: string;
+    }[]
+  >([]);
+  const [subCampaignFilter, setSubCampaignFilter] = useState('all');
+  const [subTaskFilter, setSubTaskFilter] = useState('all');
+  // Wallet addresses for submission review, read from profilePrivate
+  // at display time; only loaded with rewards.manage (rules enforce).
+  const [walletByUid, setWalletByUid] = useState<Record<string, string>>({});
+  const [copiedWalletUid, setCopiedWalletUid] = useState('');
 
   const [reviewSubTarget, setReviewSubTarget] = useState<Submission | null>(null);
   const [subDecision, setSubDecision] = useState<SubmissionStatus>('approved');
@@ -363,6 +391,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         subList,
         metList,
         rewList,
+        taskList,
         logList,
         cfg,
       ] = await Promise.all([
@@ -376,6 +405,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         fetchIf<Submission>(can('submissions.review') || can('analytics.view') || can('overview.view'), 'submissions'),
         fetchIf<MetricRecord>(can('submissions.review') || can('analytics.view'), 'metricRecords'),
         fetchIf<Reward>(can('rewards.manage') || can('overview.view'), 'rewards'),
+        can('campaigns.manage') || can('submissions.review')
+          ? adminFetchCampaignTasks().catch(() => [] as CampaignTask[])
+          : Promise.resolve([] as CampaignTask[]),
         fetchIf<AdminLog>(can('audit.view'), 'adminLogs'),
         fetchPlatformSettings(),
       ]);
@@ -389,6 +421,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setSubmissions(subList);
       setMetrics(metList);
       setRewards(rewList);
+      setCampaignTasks(taskList);
+      if (can('rewards.manage')) {
+        void adminFetchWalletAddresses(subList.map((sub) => sub.creatorUid))
+          .then(setWalletByUid)
+          .catch(() => setWalletByUid({}));
+      } else {
+        setWalletByUid({});
+      }
       setAuditLogs(
         logList.sort((a, b) => {
           const ta = a.createdAt?.toMillis?.() ?? 0;
@@ -919,6 +959,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     setCampRuleNiches([]);
     setCampMinFollowers('');
     setCampSendNotification(false);
+    setCampTasks([]);
   };
 
   const handleCampaignSave = async (e: React.FormEvent) => {
@@ -936,6 +977,49 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       showToast({ type: 'error', title: 'Select a valid partner project' });
       return;
     }
+    const invalidTask = campTasks.find(
+      (t) =>
+        !t.title.trim() ||
+        !t.instructions.trim() ||
+        !t.deadline ||
+        !(parseInt(t.postsRequired, 10) >= 1)
+    );
+    if (invalidTask) {
+      showToast({
+        type: 'error',
+        title: 'Each task needs a title, instructions, deadline and posts required',
+      });
+      return;
+    }
+    const tasksToSave: CampaignTask[] = campTasks.map((t) => ({
+      taskId: t.taskId,
+      campaignId: editingCamp?.campaignId || '',
+      title: t.title.trim(),
+      instructions: t.instructions.trim(),
+      hashtags: t.hashtagsText.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
+      mentions: t.mentionsText.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
+      dos: t.dos.trim() || undefined,
+      donts: t.donts.trim() || undefined,
+      referenceLinks: t.referenceLinksText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          const [label, url] = line.includes('|')
+            ? line.split('|').map((x) => x.trim())
+            : ['', line];
+          return { label: label || url, url };
+        }),
+      deadline: t.deadline,
+      postsRequired: Math.max(1, parseInt(t.postsRequired, 10) || 1),
+      rewardAmount: t.rewardAmount.trim()
+        ? Math.max(0, Number(t.rewardAmount) || 0)
+        : undefined,
+      rewardCurrency: parsed.data.currency,
+      createdBy: adminUid,
+      createdAt: null,
+      updatedAt: null,
+    }));
     setCampBusy(true);
     try {
       await adminSaveCampaign({
@@ -966,6 +1050,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           sendNotification: campSendNotification,
         },
         selectedCreatorIds: campSelectedIds,
+        tasks: tasksToSave,
         notifyCreatorIds: campEligibleCreators.map((c) => c.uid),
         adminUid,
         adminEmail,
@@ -1249,7 +1334,16 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const filteredProjectApps = sortRows(projectApps.filter(matchesSectionQuery));
   const filteredCampaigns = sortRows(sortedCampaigns.filter(matchesSectionQuery));
   const filteredCampaignApps = sortRows(campaignApps.filter(matchesSectionQuery));
-  const filteredSubmissions = sortRows(submissions.filter(matchesSectionQuery));
+  const filteredSubmissions = sortRows(
+    submissions
+      .filter(matchesSectionQuery)
+      .filter(
+        (sub) =>
+          (subCampaignFilter === 'all' || sub.campaignId === subCampaignFilter) &&
+          (subTaskFilter === 'all' ||
+            (subTaskFilter === 'none' ? !sub.taskId : sub.taskId === subTaskFilter))
+      )
+  );
   const filteredRewards = sortRows(rewards.filter(matchesSectionQuery));
   const filteredAuditLogs = sortRows(auditLogs.filter(matchesSectionQuery));
   const filteredModerators = sortRows(moderators.filter(matchesSectionQuery));
@@ -2953,6 +3047,183 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </span>
                       </label>
                     </div>
+                    {/* Campaign tasks — private briefs, approved participants only */}
+                    <div className="rounded-xl border border-white/[0.08] p-4 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="font-display text-sm font-semibold text-white">
+                            Tasks
+                          </h3>
+                          <p className="text-xs text-zinc-500 mt-0.5">
+                            Private briefs. Only creators with an approved
+                            application for this campaign can see them.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            setCampTasks([
+                              ...campTasks,
+                              {
+                                taskId: makeCampaignTaskId(),
+                                title: '',
+                                instructions: '',
+                                hashtagsText: '',
+                                mentionsText: '',
+                                dos: '',
+                                donts: '',
+                                referenceLinksText: '',
+                                deadline: campForm.endDate,
+                                postsRequired: '1',
+                                rewardAmount: '',
+                              },
+                            ])
+                          }
+                        >
+                          Add Task
+                        </Button>
+                      </div>
+                      {campTasks.length === 0 && (
+                        <p className="text-xs text-zinc-500">
+                          No tasks yet. Campaigns without tasks work as before.
+                        </p>
+                      )}
+                      {campTasks.map((task, idx) => {
+                        const patch = (fields: Partial<typeof task>) =>
+                          setCampTasks(
+                            campTasks.map((t, i) => (i === idx ? { ...t, ...fields } : t))
+                          );
+                        return (
+                          <div
+                            key={task.taskId}
+                            className="rounded-lg border border-white/[0.08] p-4 space-y-3"
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="text-xs font-semibold text-zinc-300">
+                                Task {idx + 1}
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="danger"
+                                onClick={() =>
+                                  setCampTasks(campTasks.filter((_, i) => i !== idx))
+                                }
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                            <FormField label="Task Title" required>
+                              <input
+                                type="text"
+                                value={task.title}
+                                onChange={(e) => patch({ title: e.target.value })}
+                                placeholder="e.g. Launch announcement post"
+                                className={inputBaseClass}
+                              />
+                            </FormField>
+                            <FormField label="Instructions (how to post)" required>
+                              <textarea
+                                rows={3}
+                                value={task.instructions}
+                                onChange={(e) => patch({ instructions: e.target.value })}
+                                className={inputBaseClass}
+                              />
+                            </FormField>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <FormField label="Required Hashtags" hint="Space or comma separated.">
+                                <input
+                                  type="text"
+                                  value={task.hashtagsText}
+                                  onChange={(e) => patch({ hashtagsText: e.target.value })}
+                                  placeholder="#AkatsukiLabs #Web3"
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                              <FormField label="Required Mentions" hint="Space or comma separated.">
+                                <input
+                                  type="text"
+                                  value={task.mentionsText}
+                                  onChange={(e) => patch({ mentionsText: e.target.value })}
+                                  placeholder="@project"
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                              <FormField label="Dos">
+                                <textarea
+                                  rows={2}
+                                  value={task.dos}
+                                  onChange={(e) => patch({ dos: e.target.value })}
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                              <FormField label="Don'ts">
+                                <textarea
+                                  rows={2}
+                                  value={task.donts}
+                                  onChange={(e) => patch({ donts: e.target.value })}
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                            </div>
+                            <FormField
+                              label="Reference Documents / Links"
+                              hint="One per line. Optional label: Label | https://..."
+                            >
+                              <textarea
+                                rows={2}
+                                value={task.referenceLinksText}
+                                onChange={(e) =>
+                                  patch({ referenceLinksText: e.target.value })
+                                }
+                                placeholder="Brand kit | https://..."
+                                className={inputBaseClass}
+                              />
+                            </FormField>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <FormField label="Deadline" required>
+                                <input
+                                  type="date"
+                                  value={task.deadline}
+                                  onChange={(e) => patch({ deadline: e.target.value })}
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                              <FormField label="Posts Required" required>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={50}
+                                  value={task.postsRequired}
+                                  onChange={(e) =>
+                                    patch({ postsRequired: e.target.value })
+                                  }
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                              <FormField
+                                label="Task Reward (optional)"
+                                hint={!isAdmin ? 'Full admins only' : undefined}
+                              >
+                                <input
+                                  type="number"
+                                  min={0}
+                                  disabled={!isAdmin}
+                                  value={task.rewardAmount}
+                                  onChange={(e) =>
+                                    patch({ rewardAmount: e.target.value })
+                                  }
+                                  placeholder="USDC"
+                                  className={inputBaseClass}
+                                />
+                              </FormField>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                     <div className="flex justify-end">
                       <Button type="submit" disabled={campBusy}>
                         {campBusy
@@ -3044,6 +3315,28 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                         : ''
                                     );
                                     setCampSendNotification(Boolean(c.sendNotification));
+                                    setCampTasks(
+                                      campaignTasks
+                                        .filter((t) => t.campaignId === c.campaignId)
+                                        .map((t) => ({
+                                          taskId: t.taskId,
+                                          title: t.title,
+                                          instructions: t.instructions,
+                                          hashtagsText: (t.hashtags || []).join(' '),
+                                          mentionsText: (t.mentions || []).join(' '),
+                                          dos: t.dos || '',
+                                          donts: t.donts || '',
+                                          referenceLinksText: (t.referenceLinks || [])
+                                            .map((l) => (l.label && l.label !== l.url ? `${l.label} | ${l.url}` : l.url))
+                                            .join('\n'),
+                                          deadline: t.deadline,
+                                          postsRequired: String(t.postsRequired || 1),
+                                          rewardAmount:
+                                            t.rewardAmount === undefined
+                                              ? ''
+                                              : String(t.rewardAmount),
+                                        }))
+                                    );
                                     setCampSelectedIds(
                                       c.audienceType === 'selected'
                                         ? await adminFetchCampaignAudience(c.campaignId).catch(() => [])
@@ -3217,6 +3510,44 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                   <h1 className="font-display text-2xl font-bold text-white">
                     Submission Review & Metric Verification
                   </h1>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select
+                      value={subCampaignFilter}
+                      onChange={(e) => {
+                        setSubCampaignFilter(e.target.value);
+                        setSubTaskFilter('all');
+                      }}
+                      aria-label="Filter submissions by campaign"
+                      className={inputBaseClass}
+                    >
+                      <option value="all">All campaigns</option>
+                      {campaigns.map((c) => (
+                        <option key={c.campaignId} value={c.campaignId}>
+                          {c.title}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={subTaskFilter}
+                      onChange={(e) => setSubTaskFilter(e.target.value)}
+                      aria-label="Filter submissions by task"
+                      className={inputBaseClass}
+                    >
+                      <option value="all">All tasks</option>
+                      <option value="none">No task (legacy)</option>
+                      {campaignTasks
+                        .filter(
+                          (t) =>
+                            subCampaignFilter === 'all' ||
+                            t.campaignId === subCampaignFilter
+                        )
+                        .map((t) => (
+                          <option key={t.taskId} value={t.taskId}>
+                            {t.title}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
                   {filteredSubmissions.length === 0 ? (
                     <EmptyState
                       title="No Submissions Yet"
@@ -3228,11 +3559,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <thead>
                           <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
                             <th className="py-3 px-4 font-medium">Creator</th>
-                            <th className="py-3 px-4 font-medium">Campaign & Link</th>
+                            <th className="py-3 px-4 font-medium">Campaign / Task & Link</th>
                             <th className="py-3 px-4 font-medium">Status</th>
-                            <th className="py-3 px-4 font-medium text-right">
-                              Verified Views
-                            </th>
+                            <th className="py-3 px-4 font-medium">Metrics</th>
+                            <th className="py-3 px-4 font-medium">Submitted</th>
+                            <th className="py-3 px-4 font-medium">Wallet</th>
                             <th className="py-3 px-4 font-medium text-right">Action</th>
                           </tr>
                         </thead>
@@ -3247,6 +3578,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               </td>
                               <td className="py-3.5 px-4">
                                 <p className="text-zinc-200">{sub.campaignTitle}</p>
+                                {sub.taskTitle && (
+                                  <p className="text-xs text-zinc-400">
+                                    Task: {sub.taskTitle}
+                                  </p>
+                                )}
                                 <a
                                   href={sub.postUrl}
                                   target="_blank"
@@ -3258,9 +3594,64 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               </td>
                               <td className="py-3.5 px-4">
                                 <StatusLabel status={sub.status} />
+                                {sub.adminFeedback && (
+                                  <p className="text-xs text-zinc-500 mt-1 max-w-[180px]">
+                                    {sub.adminFeedback}
+                                  </p>
+                                )}
                               </td>
-                              <td className="py-3.5 px-4 text-right font-mono text-zinc-300 tabular-nums">
-                                {sub.verifiedViews.toLocaleString()}
+                              <td className="py-3.5 px-4 text-xs font-mono text-zinc-300 tabular-nums">
+                                <p>{sub.verifiedViews.toLocaleString()} views</p>
+                                <p className="text-zinc-500">
+                                  {sub.verifiedLikes.toLocaleString()} likes ·{' '}
+                                  {sub.verifiedComments.toLocaleString()} replies ·{' '}
+                                  {sub.verifiedShares.toLocaleString()} reposts
+                                </p>
+                              </td>
+                              <td className="py-3.5 px-4 text-xs text-zinc-400 whitespace-nowrap">
+                                {formatRelativeTime(sub.createdAt?.toDate ? sub.createdAt.toDate().toISOString() : sub.createdAt) || '—'}
+                              </td>
+                              <td className="py-3.5 px-4">
+                                {can('rewards.manage') ? (
+                                  walletByUid[sub.creatorUid] ? (
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className="font-mono text-xs text-zinc-300"
+                                        title={walletByUid[sub.creatorUid]}
+                                      >
+                                        {walletByUid[sub.creatorUid].slice(0, 6)}…
+                                        {walletByUid[sub.creatorUid].slice(-4)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        aria-label="Copy wallet address"
+                                        title="Copy wallet address"
+                                        className="text-zinc-400 hover:text-white"
+                                        onClick={async () => {
+                                          await navigator.clipboard
+                                            .writeText(walletByUid[sub.creatorUid])
+                                            .catch(() => undefined);
+                                          setCopiedWalletUid(sub.creatorUid);
+                                        }}
+                                      >
+                                        <Copy className="w-3.5 h-3.5" />
+                                      </button>
+                                      {copiedWalletUid === sub.creatorUid && (
+                                        <span className="text-[11px] text-zinc-500">
+                                          Copied
+                                        </span>
+                                      )}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-zinc-500">
+                                      No wallet
+                                    </span>
+                                  )
+                                ) : (
+                                  <span className="text-xs text-zinc-500">
+                                    Hidden — rewards permission required
+                                  </span>
+                                )}
                               </td>
                               <td className="py-3.5 px-4 text-right">
                                 <Button

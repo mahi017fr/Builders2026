@@ -27,6 +27,7 @@ import {
   CampaignAudienceType,
   CampaignEligibilityRules,
   CampaignStatus,
+  CampaignTask,
   CompletedCampaign,
   CreatorApplication,
   CreatorProfile,
@@ -777,6 +778,12 @@ export async function adminReviewCreatorApplication(params: {
   const profileRef = doc(db, 'profiles', application.uid);
 
   try {
+    // Idempotent: approving an already-approved creator (double
+    // click, two admins) must not send the notification twice.
+    const currentSnap = await getDoc(appRef);
+    if (currentSnap.exists() && currentSnap.data()?.status === decision) {
+      return;
+    }
     const batch = writeBatch(db);
     batch.update(
       appRef,
@@ -1257,6 +1264,10 @@ export async function adminSaveCampaign(params: {
    *  Notified when data.sendNotification is on and the campaign is
    *  saved as active/upcoming. */
   notifyCreatorIds?: string[];
+  /** Campaign tasks to sync into the private campaignTasks
+   *  collection. Undefined = leave existing tasks untouched;
+   *  an array (possibly empty) replaces the campaign's task set. */
+  tasks?: CampaignTask[];
   adminUid: string;
   adminEmail: string;
 }): Promise<string> {
@@ -1295,6 +1306,13 @@ export async function adminSaveCampaign(params: {
       updatedBy: params.adminUid,
       updatedAt: serverTimestamp(),
     });
+    if (params.tasks !== undefined) {
+      await adminSyncCampaignTasks({
+        campaignId,
+        tasks: params.tasks,
+        adminUid: params.adminUid,
+      });
+    }
     await writeNotificationAndLog({
       actorUid: params.adminUid,
       actorEmail: params.adminEmail,
@@ -1335,6 +1353,120 @@ export async function adminSaveCampaign(params: {
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `campaigns/${campaignId}`);
   }
+}
+
+
+// ---------- CAMPAIGN TASKS (private briefs) ----------
+
+/**
+ * Tasks for one campaign. Rules allow this read only for staff and
+ * creators with an approved application for the campaign.
+ */
+export async function fetchCampaignTasks(
+  campaignId: string
+): Promise<CampaignTask[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'campaignTasks'), where('campaignId', '==', campaignId), limit(100))
+    );
+    return snap.docs
+      .map((d) => d.data() as CampaignTask)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'campaignTasks');
+  }
+}
+
+/** Staff: every task (admin campaign form + submissions filter). */
+export async function adminFetchCampaignTasks(): Promise<CampaignTask[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'campaignTasks'), limit(500)));
+    return snap.docs
+      .map((d) => d.data() as CampaignTask)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'campaignTasks');
+  }
+}
+
+/**
+ * Replace a campaign's task set: upsert the given tasks, delete ones
+ * removed in the form. Task reward money is full-admin only in
+ * firestore.rules (moderators keep the existing amount).
+ */
+export async function adminSyncCampaignTasks(params: {
+  campaignId: string;
+  tasks: CampaignTask[];
+  adminUid: string;
+}): Promise<void> {
+  const existingSnap = await getDocs(
+    query(collection(db, 'campaignTasks'), where('campaignId', '==', params.campaignId))
+  );
+  const keepIds = new Set(params.tasks.map((t) => t.taskId));
+  const batch = writeBatch(db);
+  existingSnap.docs.forEach((d) => {
+    if (!keepIds.has(d.id)) batch.delete(d.ref);
+  });
+  params.tasks.forEach((task, i) => {
+    const existing = existingSnap.docs.find((d) => d.id === task.taskId);
+    batch.set(
+      doc(db, 'campaignTasks', task.taskId),
+      cleanOptional({
+        taskId: task.taskId,
+        campaignId: params.campaignId,
+        title: task.title,
+        instructions: task.instructions,
+        hashtags: task.hashtags?.length ? task.hashtags : undefined,
+        mentions: task.mentions?.length ? task.mentions : undefined,
+        dos: task.dos || undefined,
+        donts: task.donts || undefined,
+        referenceLinks: task.referenceLinks?.length ? task.referenceLinks : undefined,
+        deadline: task.deadline,
+        postsRequired: task.postsRequired,
+        rewardAmount: task.rewardAmount,
+        rewardCurrency: task.rewardCurrency || undefined,
+        sortOrder: i,
+        createdBy: existing
+          ? ((existing.data() as CampaignTask).createdBy || params.adminUid)
+          : params.adminUid,
+        createdAt: existing
+          ? ((existing.data() as CampaignTask).createdAt || serverTimestamp())
+          : serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+  await batch.commit();
+}
+
+export function makeCampaignTaskId(): string {
+  return makeId('task');
+}
+
+/**
+ * Wallet addresses for admin submission review, read at display time
+ * from profilePrivate (never stored on submission docs). Rules allow
+ * this read only for the owner and staff with rewards.manage — call
+ * only when the signed-in staff member has that permission.
+ */
+export async function adminFetchWalletAddresses(
+  uids: string[]
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  await Promise.all(
+    [...new Set(uids)].map(async (uid) => {
+      try {
+        const snap = await getDoc(doc(db, 'profilePrivate', uid));
+        const wallet = snap.exists()
+          ? (snap.data() as { walletAddress?: unknown }).walletAddress
+          : undefined;
+        if (typeof wallet === 'string' && wallet) out[uid] = wallet;
+      } catch {
+        // No permission / no doc: wallet stays hidden.
+      }
+    })
+  );
+  return out;
 }
 
 /** Staff-only read of the private selected-creator list. */
@@ -1446,6 +1578,13 @@ export async function adminDeleteCampaign(params: {
       )
     );
     appsSnap.docs.forEach((d) => batch.delete(d.ref));
+    const tasksSnap = await getDocs(
+      query(
+        collection(db, 'campaignTasks'),
+        where('campaignId', '==', params.campaignId)
+      )
+    );
+    tasksSnap.docs.forEach((d) => batch.delete(d.ref));
     await batch.commit();
     await writeNotificationAndLog({
       actorUid: params.adminUid,

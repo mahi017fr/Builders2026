@@ -242,23 +242,7 @@ service cloud.firestore {
         && data.isPublic is bool
         && data.verificationStatus in ['approved', 'suspended']
         && data.updatedAt is timestamp
-        && (!('pinned' in data) || data.pinned is bool)
-        && (!('audienceType' in data) || data.audienceType in ['all', 'selected'])
-        && (!('sendNotification' in data) || data.sendNotification is bool)
-        && (!('eligibilityRules' in data) || (
-            data.eligibilityRules is map
-            && data.eligibilityRules.keys().hasOnly(['countries', 'niches', 'minFollowers'])
-            && (!('countries' in data.eligibilityRules)
-                || (data.eligibilityRules.countries is list
-                    && data.eligibilityRules.countries.size() <= 60))
-            && (!('niches' in data.eligibilityRules)
-                || (data.eligibilityRules.niches is list
-                    && data.eligibilityRules.niches.size() <= 30))
-            && (!('minFollowers' in data.eligibilityRules)
-                || (data.eligibilityRules.minFollowers is number
-                    && data.eligibilityRules.minFollowers >= 0
-                    && data.eligibilityRules.minFollowers <= 100000000))
-          ));
+        && (!('pinned' in data) || data.pinned is bool);
     }
 
     function isValidCreatorApplication(data, uid) {
@@ -268,7 +252,7 @@ service cloud.firestore {
           'status', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country', 'niche', 'niche',
+          'uid', 'email', 'fullName', 'displayName', 'username', 'avatarUrl', 'country', 'niche',
           'bio', 'xUsername', 'xUrl', 'discord', 'telegram', 'youtubeUrl', 'portfolioUrl',
           'audienceSummary', 'estimatedFollowers', 'experience', 'portfolioLinks',
           'reason', 'status', 'adminFeedback', 'reviewedBy', 'createdAt', 'updatedAt'
@@ -286,6 +270,8 @@ service cloud.firestore {
         && isOptionalString(data, 'bio', 1000)
         && isOptionalString(data, 'xUsername', 80)
         && isValidString(data.xUrl, 8, 300)
+        && isOptionalString(data, 'discord', 80)
+        && isOptionalString(data, 'telegram', 80)
         && isOptionalString(data, 'youtubeUrl', 300)
         && isOptionalString(data, 'portfolioUrl', 300)
         && isValidString(data.audienceSummary, 3, 400)
@@ -454,6 +440,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'submissionId', 'campaignId', 'campaignTitle', 'creatorUid', 'creatorName',
           'creatorUsername', 'postUrl', 'platform', 'caption', 'evidenceUrl', 'status',
+          'taskId', 'taskTitle',
           'adminFeedback', 'statusHistory', 'verifiedViews', 'verifiedLikes',
           'verifiedComments', 'verifiedShares', 'verifiedClicks', 'verifiedEngagement',
           'createdAt', 'updatedAt'
@@ -471,6 +458,8 @@ service cloud.firestore {
         && isOptionalString(data, 'evidenceUrl', 500)
         && data.status in ['pending_review', 'approved', 'rejected', 'revision_requested']
         && isOptionalString(data, 'adminFeedback', 1000)
+        && isOptionalString(data, 'taskId', 128)
+        && isOptionalString(data, 'taskTitle', 200)
         && data.statusHistory is list && data.statusHistory.size() <= 20
         && (data.statusHistory.size() == 0 || data.statusHistory[0] is map)
         && data.verifiedViews is number && data.verifiedViews >= 0
@@ -547,6 +536,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'payoutId', 'creatorUid', 'creatorName', 'amount', 'currency',
           'walletAddress', 'status', 'txReference', 'adminFeedback',
+          'coveredRewardIds', 'rewardAllocations',
           'createdAt', 'updatedAt'
         ])
         && data.payoutId == payoutId
@@ -559,6 +549,51 @@ service cloud.firestore {
         && data.status in ['pending', 'approved', 'paid', 'rejected', 'cancelled']
         && isOptionalString(data, 'txReference', 200)
         && isOptionalString(data, 'adminFeedback', 500)
+        && (!('coveredRewardIds' in data)
+            || (data.coveredRewardIds is list && data.coveredRewardIds.size() <= 500))
+        && (!('rewardAllocations' in data)
+            || (data.rewardAllocations is list && data.rewardAllocations.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+
+    function isApprovedParticipant(campaignId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/campaignApplications/$(campaignId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/campaignApplications/$(campaignId + '_' + request.auth.uid)).data.status == 'approved';
+    }
+
+    function isValidCampaignTask(data, taskId) {
+      return data.keys().hasAll([
+          'taskId', 'campaignId', 'title', 'instructions', 'deadline',
+          'postsRequired', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'taskId', 'campaignId', 'title', 'instructions', 'hashtags',
+          'mentions', 'dos', 'donts', 'referenceLinks', 'deadline',
+          'postsRequired', 'rewardAmount', 'rewardCurrency', 'sortOrder',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.taskId == taskId
+        && isValidId(data.taskId)
+        && isValidId(data.campaignId)
+        && isValidString(data.title, 2, 200)
+        && isValidString(data.instructions, 2, 4000)
+        && (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 30))
+        && (!('mentions' in data) || (data.mentions is list && data.mentions.size() <= 30))
+        && isOptionalString(data, 'dos', 2000)
+        && isOptionalString(data, 'donts', 2000)
+        && (!('referenceLinks' in data)
+            || (data.referenceLinks is list && data.referenceLinks.size() <= 20))
+        && isValidString(data.deadline, 4, 40)
+        && data.postsRequired is number
+        && data.postsRequired >= 1 && data.postsRequired <= 50
+        && (!('rewardAmount' in data)
+            || (data.rewardAmount is number && data.rewardAmount >= 0))
+        && isOptionalString(data, 'rewardCurrency', 20)
+        && (!('sortOrder' in data) || data.sortOrder is number)
+        && isValidString(data.createdBy, 1, 128)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -688,9 +723,13 @@ service cloud.firestore {
     // Private creator fields (telegram/discord/walletAddress) — owner
     // or staff only, never public. Moved out of profiles 2026-12-30.
     match /profilePrivate/{uid} {
+      // Wallet address lives here: readable only by the owner and
+      // staff with rewards.manage (Firestore has no field-level read,
+      // so telegram/discord in the same doc follow the same rule;
+      // staff write paths for contact handles are unchanged below).
       allow get: if isValidId(uid) && (isOwner(uid)
-        || hasAnyPermission(['overview.view','creator_apps.review','creators.manage','rewards.manage']));
-      allow list: if hasAnyPermission(['overview.view','creator_apps.review','creators.manage','rewards.manage']);
+        || hasPermission('rewards.manage'));
+      allow list: if hasPermission('rewards.manage');
       allow create, update: if isValidId(uid) && isEmailVerified()
         && (isOwner(uid) || hasAnyPermission(['creator_apps.review','creators.manage']))
         && incoming().keys().hasOnly(['uid','telegram','discord','walletAddress','updatedAt'])
@@ -777,16 +816,18 @@ service cloud.firestore {
       allow delete: if isValidId(applicationId) && hasPermission('project_apps.review');
     }
 
-    // Campaigns: completed = public results; every non-completed
-    // campaign is visible only to signed-in approved creators + staff.
+    // Campaigns: completed = public results; active/upcoming are
+    // visible to signed-in approved creators + staff. Draft, paused
+    // and cancelled campaigns are staff-only — approved creators must
+    // never read drafts.
     match /campaigns/{campaignId} {
       allow get: if isValidId(campaignId) && (
         existing().status == 'completed'
-        || isApprovedCreator()
+        || (existing().status in ['active', 'upcoming'] && isApprovedCreator())
         || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view'])
       );
       allow list: if resource.data.status == 'completed'
-        || isApprovedCreator()
+        || (resource.data.status in ['active', 'upcoming'] && isApprovedCreator())
         || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
         && hasPermission('campaigns.manage')
@@ -825,6 +866,38 @@ service cloud.firestore {
         && incoming().selectedCreatorIds.size() <= 2000
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(campaignId) && hasPermission('campaigns.manage');
+    }
+
+    // Campaign tasks: private briefs/documents. Readable only by
+    // staff and creators with an APPROVED application for that
+    // campaign — never public, never other creators.
+    match /campaignTasks/{taskId} {
+      allow get: if isValidId(taskId) && (
+        hasAnyPermission(['campaigns.manage','submissions.review'])
+        || isApprovedParticipant(existing().campaignId)
+      );
+      allow list: if hasAnyPermission(['campaigns.manage','submissions.review'])
+        || isApprovedParticipant(resource.data.campaignId);
+      allow create: if isValidId(taskId)
+        && hasPermission('campaigns.manage')
+        && isValidCampaignTask(incoming(), taskId)
+        // Task reward money is full-admin only, like the reward pool:
+        // a moderator may create tasks with no/zero reward.
+        && (isFullAdmin() || !('rewardAmount' in incoming()) || incoming().rewardAmount == 0)
+        && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(taskId)
+        && hasPermission('campaigns.manage')
+        && isValidCampaignTask(incoming(), taskId)
+        && incoming().taskId == existing().taskId
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isFullAdmin()
+            || ((!('rewardAmount' in incoming()) && !('rewardAmount' in existing()))
+                || incoming().rewardAmount == existing().rewardAmount));
+      allow delete: if isValidId(taskId) && hasPermission('campaigns.manage');
     }
 
     // Campaign Applications (ID format: campaignId_creatorUid)
@@ -868,6 +941,10 @@ service cloud.firestore {
         && isValidSubmission(incoming(), submissionId)
         && incoming().creatorUid == request.auth.uid
         && incoming().status == 'pending_review'
+        // Task submissions are created ONLY by
+        // api/submit-campaign-post.ts (service account), which
+        // enforces task/deadline/authorship/wallet checks server-side.
+        && !('taskId' in incoming())
         && incoming().verifiedViews == 0
         && incoming().verifiedLikes == 0
         && incoming().verifiedComments == 0
@@ -890,6 +967,8 @@ service cloud.firestore {
         && (
           hasPermission('submissions.review') || (
             isOwner(existing().creatorUid)
+            // Task submissions resubmit through the server API only.
+            && !('taskId' in existing())
             && existing().status in ['pending_review', 'revision_requested']
             && incoming().status == 'pending_review'
             && incoming().diff(existing()).affectedKeys().hasOnly(['postUrl', 'platform', 'caption', 'evidenceUrl', 'status', 'statusHistory', 'updatedAt'])

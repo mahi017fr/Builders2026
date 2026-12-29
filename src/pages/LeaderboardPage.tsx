@@ -12,7 +12,9 @@ import {
 import {
   DEFAULT_PLATFORM_SETTINGS,
   formatNumberCompact,
+  resolveLeaderboardIdentity,
 } from '../lib/validation';
+import { getCreators, type CreatorDoc } from '../lib/creatorData';
 import { LoadingRows, ResilientImage } from '../components/ui/Primitives';
 
 interface LeaderboardPageProps {
@@ -22,6 +24,7 @@ interface LeaderboardPageProps {
 export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
   const [period, setPeriod] = useState<LeaderboardPeriod>('all_time');
   const [profiles, setProfiles] = useState<CreatorProfile[]>([]);
+  const [creatorDocsByUid, setCreatorDocsByUid] = useState<Record<string, CreatorDoc>>({});
   const [settings, setSettings] = useState<PlatformSettings>({
     ...DEFAULT_PLATFORM_SETTINGS,
     updatedBy: 'default',
@@ -41,13 +44,20 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
           ? 'monthlyScore'
           : 'creatorScore';
       try {
-        const [profRes, cfg] = await Promise.all([
+        const [profRes, cfg, creatorDocs] = await Promise.all([
           fetchPublicProfiles({ pageSize: 50, sortBy: sortField }),
           fetchPlatformSettings(),
+          getCreators(),
         ]);
         if (!mounted) return;
+        const docsMap: Record<string, CreatorDoc> = {};
+        for (const docItem of creatorDocs) {
+          docsMap[docItem.uid] = docItem;
+        }
+        setCreatorDocsByUid(docsMap);
         setSettings(cfg);
         if (profRes.items.length === 0) {
+          // No sample creators in production: show the empty state.
           setProfiles([]);
           setIsSample(false);
         } else {
@@ -85,11 +95,6 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
           <p className="text-sm text-zinc-400">
             Rankings computed strictly from approved submissions and admin-audited metrics.
           </p>
-          {isSample && (
-            <p className="text-xs text-amber-400">
-              Showing sample leaderboard data until verified campaign records are published.
-            </p>
-          )}
         </div>
 
         <div className="flex items-center gap-1 p-1 bg-[#111115] border border-white/[0.08] rounded-lg w-fit">
@@ -150,7 +155,11 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06] text-sm">
-              {profiles.map((creator, idx) => (
+              {profiles.map((creator, idx) => {
+                const identity = resolveLeaderboardIdentity(creator, {
+                  creatorDoc: creatorDocsByUid[creator.uid],
+                });
+                return (
                 <tr
                   key={creator.uid}
                   onClick={() => onSelectCreator(creator)}
@@ -162,20 +171,20 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
                   <td className="py-4 px-5">
                     <div className="flex items-center gap-3">
                       <ResilientImage
-                        src={creator.avatarUrl}
-                        alt={creator.displayName}
+                        src={identity.avatarUrl}
+                        alt={identity.displayName}
                         className="w-9 h-9 rounded-full object-cover shrink-0 ring-1 ring-amber-400/50"
-                        fallbackTitle={creator.displayName[0]}
+                        fallbackTitle={identity.displayName[0]}
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-medium text-white truncate">
-                            {creator.displayName}
+                            {identity.displayName}
                           </span>
                           <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                         </div>
                         <p className="text-xs text-zinc-500 truncate">
-                          @{creator.username}
+                          @{identity.xHandle}
                         </p>
                       </div>
                     </div>
@@ -193,7 +202,8 @@ export function LeaderboardPage({ onSelectCreator }: LeaderboardPageProps) {
                     {getPeriodScore(creator).toLocaleString()}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

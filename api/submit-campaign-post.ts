@@ -3,6 +3,7 @@ import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from 'jose';
 import {
   checkCampaignEligibility,
   decodeFields,
+  encodeFields,
   loadEligibilitySubject,
 } from './_lib/campaign.js';
 
@@ -34,6 +35,16 @@ import {
  *      campaignPosts/{campaignId}_{tweetId} doc is written (status
  *      "submitted") with the service account. Metrics are written only
  *      here, server-side — there is no client-writable metrics path.
+ *
+ * Task submissions (body.taskId): same endpoint/flow, additionally
+ * verifies the task belongs to the campaign, the deadline has not
+ * passed, the creator has a wallet in profilePrivate, the post URL
+ * is not a duplicate, and the postsRequired count is not exceeded;
+ * then creates/updates the submissions doc (taskId/taskTitle set,
+ * status pending_review) that admin review already uses.
+ * Resubmission is allowed only for a revision_requested submission
+ * (body.submissionId, or the same post URL) and updates that doc.
+ * Wallet addresses are never copied onto submission docs.
  *
  * Env vars (Vercel, never in code):
  *   FIREBASE_SERVICE_ACCOUNT — the Firebase service-account JSON
@@ -107,6 +118,42 @@ async function readDoc(
   if (!res.ok) return null;
   const data = (await res.json()) as { fields?: Record<string, unknown> };
   return (data.fields as Record<string, unknown>) || null;
+}
+
+async function queryByCreatorUid(
+  accessToken: string,
+  projectId: string,
+  collectionId: string,
+  uid: string,
+): Promise<{ id: string; fields: Record<string, unknown> }[]> {
+  const res = await fetch(`${firestoreBase(projectId)}:runQuery`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'creatorUid' },
+            op: 'EQUAL',
+            value: { stringValue: uid },
+          },
+        },
+        limit: 500,
+      },
+    }),
+  });
+  if (!res.ok) return [];
+  const rows = (await res.json().catch(() => [])) as any[];
+  return rows
+    .filter((r) => r.document)
+    .map((r) => ({
+      id: String(r.document.name || '').split('/').pop() || '',
+      fields: r.document.fields || {},
+    }));
 }
 
 function stringField(fields: Record<string, unknown> | null, name: string): string {
@@ -290,6 +337,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const campaignId = typeof body?.campaignId === 'string' ? body.campaignId.trim() : '';
+    const taskId = typeof body?.taskId === 'string' ? body.taskId.trim() : '';
+    const resubmitId =
+      typeof body?.submissionId === 'string' ? body.submissionId.trim() : '';
     const url = typeof body?.url === 'string' ? body.url.trim() : '';
     if (!campaignId || !url) {
       return res.status(400).json({ error: 'A campaign and an X post URL are required.' });
@@ -347,6 +397,87 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         reason: eligibility.reason,
       });
     }
+    // Task submission checks (all server-side): task exists and
+    // belongs to this campaign, deadline open, wallet on file,
+    // no duplicate URL, postsRequired not exceeded. Resubmission
+    // only for a revision_requested submission.
+    let task: Record<string, any> | null = null;
+    let taskSubmissions: { id: string; data: Record<string, any> }[] = [];
+    let revisionTarget: { id: string; data: Record<string, any> } | null = null;
+    if (taskId) {
+      const [taskFields, privateFields, mySubs] = await Promise.all([
+        readDoc(accessToken, projectId, `campaignTasks/${encodeURIComponent(taskId)}`),
+        readDoc(accessToken, projectId, `profilePrivate/${encodeURIComponent(uid)}`),
+        queryByCreatorUid(accessToken, projectId, 'submissions', uid),
+      ]);
+      if (!taskFields) {
+        return res.status(404).json({ error: 'That campaign task was not found.' });
+      }
+      task = decodeFields(taskFields);
+      if (task.campaignId !== campaignId) {
+        return res.status(400).json({ error: 'That task does not belong to this campaign.' });
+      }
+      const deadlineRaw = typeof task.deadline === 'string' ? task.deadline : '';
+      const deadlineMs = /^\d{4}-\d{2}-\d{2}$/.test(deadlineRaw)
+        ? Date.parse(`${deadlineRaw}T23:59:59.999Z`)
+        : Date.parse(deadlineRaw);
+      if (!Number.isFinite(deadlineMs) || Date.now() > deadlineMs) {
+        return res.status(400).json({ error: 'The deadline for this task has passed.' });
+      }
+      if (!stringField(privateFields, 'walletAddress').trim()) {
+        return res.status(400).json({
+          error: 'Add your USDC wallet address in your profile before submitting.',
+          code: 'WALLET_REQUIRED',
+        });
+      }
+      taskSubmissions = mySubs
+        .map((d) => ({ id: d.id, data: decodeFields(d.fields as any) }))
+        .filter((d) => d.data.taskId === taskId && d.data.campaignId === campaignId);
+      const canonicalUrl = (u: unknown) =>
+        typeof u === 'string' ? u.trim().toLowerCase().replace(/\/$/, '') : '';
+      const tweetOf = (u: unknown) => {
+        const m = canonicalUrl(u).match(/\/status\/(\d+)/);
+        return m ? m[1] : '';
+      };
+      if (resubmitId) {
+        revisionTarget =
+          taskSubmissions.find((d) => d.id === resubmitId) || null;
+        if (!revisionTarget || revisionTarget.data.status !== 'revision_requested') {
+          return res.status(400).json({
+            error: 'Only a submission with revision requested can be resubmitted.',
+          });
+        }
+      }
+      const duplicate = taskSubmissions.find(
+        (d) =>
+          tweetOf(d.data.postUrl) === parsed.tweetId &&
+          d.id !== revisionTarget?.id,
+      );
+      if (duplicate) {
+        if (duplicate.data.status === 'revision_requested' && !revisionTarget) {
+          revisionTarget = duplicate;
+        } else {
+          return res.status(409).json({
+            error: 'You already submitted this post for this task.',
+          });
+        }
+      }
+      if (!revisionTarget) {
+        const postsRequired =
+          typeof task.postsRequired === 'number' && task.postsRequired >= 1
+            ? Math.floor(task.postsRequired)
+            : 1;
+        const activeCount = taskSubmissions.filter(
+          (d) => d.data.status !== 'rejected',
+        ).length;
+        if (activeCount >= postsRequired) {
+          return res.status(400).json({
+            error: `This task requires ${postsRequired} post${postsRequired === 1 ? '' : 's'} and you have already submitted ${activeCount}.`,
+          });
+        }
+      }
+    }
+
     // The connected handle comes from the server-written creators doc
     // first (set from a verified X login, never client-editable); the
     // profile/user fields are self-editable and only a fallback.
@@ -366,7 +497,121 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: NOT_YOUR_POST });
     }
 
-    // 4. Write the campaignPosts doc with the service account. Metrics
+    // 4a. Task submissions also create/update the submissions doc
+    //     (the existing review flow). Deterministic ID per task+post
+    //     prevents duplicate-URL races; revision resubmits update the
+    //     same doc back to pending_review with history appended.
+    let submissionResult: { id: string; status: string; taskId: string } | null =
+      null;
+    if (taskId && task) {
+      const now = new Date();
+      const historyEntry = {
+        status: 'pending_review',
+        timestamp: now.toISOString(),
+        actor: connectedHandle,
+        note: revisionTarget ? 'Revised and resubmitted by creator' : 'Initial submission',
+      };
+      const metricsFields = {
+        verifiedViews: fetched.tweet.views ?? 0,
+        verifiedLikes: fetched.tweet.likes ?? 0,
+        verifiedComments: fetched.tweet.replies ?? 0,
+        verifiedShares: fetched.tweet.reposts ?? 0,
+        verifiedClicks: 0,
+        verifiedEngagement:
+          (fetched.tweet.likes ?? 0) +
+          (fetched.tweet.replies ?? 0) +
+          (fetched.tweet.reposts ?? 0),
+      };
+      const postUrl = `https://x.com/${fetched.tweet.authorHandle}/status/${parsed.tweetId}`;
+      if (revisionTarget) {
+        const prevHistory = Array.isArray(revisionTarget.data.statusHistory)
+          ? revisionTarget.data.statusHistory.slice(-18)
+          : [];
+        const patch = {
+          postUrl,
+          status: 'pending_review',
+          adminFeedback: '',
+          statusHistory: [...prevHistory, historyEntry],
+          ...metricsFields,
+          updatedAt: now,
+        };
+        const mask = Object.keys(patch)
+          .map((k) => `updateMask.fieldPaths=${encodeURIComponent(k)}`)
+          .join('&');
+        const patchRes = await fetch(
+          `${firestoreBase(projectId)}/submissions/${encodeURIComponent(revisionTarget.id)}?${mask}`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ fields: encodeFields(patch) }),
+          },
+        );
+        if (!patchRes.ok) {
+          return res.status(502).json({ error: 'Could not save the submission. Try again.' });
+        }
+        submissionResult = {
+          id: revisionTarget.id,
+          status: 'pending_review',
+          taskId,
+        };
+      } else {
+        const submissionId = `sub_${taskId}_${parsed.tweetId}`.replace(
+          /[^A-Za-z0-9_-]/g,
+          '_',
+        );
+        const campaign = decodeFields(campaignFields);
+        const profile = decodeFields(profileFields);
+        const doc = {
+          submissionId,
+          campaignId,
+          campaignTitle:
+            typeof campaign.title === 'string' ? campaign.title : campaignId,
+          taskId,
+          taskTitle: typeof task.title === 'string' ? task.title : '',
+          creatorUid: uid,
+          creatorName:
+            typeof profile.displayName === 'string' && profile.displayName
+              ? profile.displayName
+              : connectedHandle,
+          creatorUsername:
+            typeof profile.username === 'string' && profile.username
+              ? profile.username
+              : connectedHandle,
+          postUrl,
+          platform: 'X',
+          status: 'pending_review',
+          statusHistory: [historyEntry],
+          ...metricsFields,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const createSubRes = await fetch(
+          `${firestoreBase(projectId)}/submissions?documentId=${encodeURIComponent(submissionId)}`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ fields: encodeFields(doc) }),
+          },
+        );
+        if (createSubRes.status === 409) {
+          return res.status(409).json({
+            error: 'You already submitted this post for this task.',
+          });
+        }
+        if (!createSubRes.ok) {
+          return res.status(502).json({ error: 'Could not save the submission. Try again.' });
+        }
+        submissionResult = { id: submissionId, status: 'pending_review', taskId };
+      }
+    }
+
+    // 4b. Write the campaignPosts doc with the service account. Metrics
     //    come only from the mirror response above — the browser sends
     //    no metrics, and there is no client-writable metrics path.
     const docId = `${campaignId}_${parsed.tweetId}`.replace(/[^A-Za-z0-9_-]/g, '_');
@@ -377,6 +622,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       tweetId: firestoreValue(parsed.tweetId),
       url: firestoreValue(`https://x.com/${fetched.tweet.authorHandle}/status/${parsed.tweetId}`),
       status: firestoreValue('submitted'),
+      ...(taskId ? { taskId: firestoreValue(taskId) } : {}),
       metrics: {
         mapValue: {
           fields: {
@@ -423,6 +669,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
       const existingStatus = stringField(existingFields, 'status') || 'submitted';
       return res.status(200).json({
+        submission: submissionResult,
         post: {
           id: docId,
           campaignId,
@@ -445,6 +692,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     return res.status(200).json({
+      submission: submissionResult,
       post: {
         id: docId,
         campaignId,
