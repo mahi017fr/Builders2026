@@ -1838,6 +1838,118 @@ export async function adminReviewSubmissionAndMetrics(params: {
   }
 }
 
+export async function adminDeleteSubmission(params: {
+  submission: Submission;
+  settings: PlatformSettings;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const { submission, settings, adminUid, adminEmail } = params;
+  try {
+    // Money integrity: rewards are recorded per campaign + creator (no
+    // submissionId link), so an approved submission with any reward record
+    // for the same campaign + creator must not be deleted out from under
+    // that money record. Admin removes/voids the reward first.
+    if (submission.status === 'approved') {
+      let rewardSnap;
+      try {
+        rewardSnap = await getDocs(
+          query(
+            collection(db, 'rewards'),
+            where('campaignId', '==', submission.campaignId),
+            where('creatorUid', '==', submission.creatorUid)
+          )
+        );
+      } catch {
+        throw new Error(
+          'Could not verify reward records for this approved submission (rewards permission required). Ask a full admin to delete it.'
+        );
+      }
+      if (!rewardSnap.empty) {
+        throw new Error(
+          'This approved submission has a reward record for the same campaign and creator. Remove or void that reward first, then delete the submission.'
+        );
+      }
+    }
+
+    const metricSnap = await getDocs(
+      query(
+        collection(db, 'metricRecords'),
+        where('submissionId', '==', submission.submissionId)
+      )
+    );
+
+    const batch = writeBatch(db);
+    metricSnap.docs.forEach((d) => batch.delete(d.ref));
+    batch.delete(doc(db, 'submissions', submission.submissionId));
+    const logId = makeId('log');
+    batch.set(
+      doc(db, 'adminLogs', logId),
+      cleanOptional({
+        logId,
+        actorUid: adminUid,
+        actorEmail: adminEmail,
+        action: 'SUBMISSION_DELETED',
+        targetCollection: 'submissions',
+        targetId: submission.submissionId,
+        reason: `Deleted ${submission.status} submission by @${submission.creatorUsername} for ${submission.campaignTitle} (${submission.postUrl})`.slice(0, 500),
+        createdAt: serverTimestamp(),
+      })
+    );
+    await batch.commit();
+
+    // Approved submissions feed verified profile aggregates; recalculate
+    // from the remaining approved submissions so totals never keep
+    // counting a deleted post.
+    if (submission.status === 'approved') {
+      const approvedSubs = await fetchApprovedSubmissionsForCampaignOrCreator({
+        creatorUid: submission.creatorUid,
+      });
+      const totals = approvedSubs.reduce(
+        (acc, s) => {
+          acc.views += s.verifiedViews;
+          acc.likes += s.verifiedLikes;
+          acc.comments += s.verifiedComments;
+          acc.shares += s.verifiedShares;
+          acc.engagement += s.verifiedEngagement;
+          acc.campaigns.add(s.campaignId);
+          return acc;
+        },
+        {
+          views: 0,
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          engagement: 0,
+          campaigns: new Set<string>(),
+        }
+      );
+      const score = computeCreatorScore(
+        {
+          views: totals.views,
+          likes: totals.likes,
+          comments: totals.comments,
+          shares: totals.shares,
+          completedCampaigns: totals.campaigns.size,
+        },
+        settings
+      );
+      await updateDoc(doc(db, 'profiles', submission.creatorUid), {
+        verifiedViews: totals.views,
+        verifiedEngagement: totals.engagement,
+        completedCampaigns: totals.campaigns.size,
+        creatorScore: score,
+        weeklyScore: Math.round(score * 0.25),
+        monthlyScore: Math.round(score * 0.65),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('reward record')) throw err;
+    handleFirestoreError(err, OperationType.DELETE, `submissions/${submission.submissionId}`);
+  }
+}
+
 export async function adminSaveReward(params: {
   existingReward?: Reward;
   data: {

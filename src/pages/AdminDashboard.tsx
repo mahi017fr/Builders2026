@@ -86,6 +86,7 @@ import {
   adminToggleCreatorSuspension,
   adminUpdateCreatorCountryNiche,
   adminDeleteCreator,
+  adminDeleteSubmission,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
   makeCampaignTaskId,
@@ -347,6 +348,8 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     notes: '',
   });
   const [subReviewBusy, setSubReviewBusy] = useState(false);
+  const [deleteSubTarget, setDeleteSubTarget] = useState<Submission | null>(null);
+  const [deleteSubBusy, setDeleteSubBusy] = useState(false);
 
   const [rewardForm, setRewardForm] = useState({
     campaignId: '',
@@ -3659,6 +3662,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 )}
                               </td>
                               <td className="py-3.5 px-4 text-right">
+                                <div className="flex items-center justify-end gap-2">
                                 <Button
                                   size="sm"
                                   variant="secondary"
@@ -3679,6 +3683,16 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 >
                                   Review & Verify
                                 </Button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete submission by @${sub.creatorUsername}`}
+                                  title="Delete submission"
+                                  onClick={() => setDeleteSubTarget(sub)}
+                                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 transition hover:bg-red-500/20 hover:text-red-300"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -3686,6 +3700,54 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </table>
                     </div>
                   )}
+
+                  <ConfirmDialog
+                    open={Boolean(deleteSubTarget)}
+                    title="Delete Submission?"
+                    description={
+                      deleteSubTarget
+                        ? `Permanently delete the ${deleteSubTarget.status.replace('_', ' ')} submission by ${deleteSubTarget.creatorName} (@${deleteSubTarget.creatorUsername}) for "${deleteSubTarget.campaignTitle}"${deleteSubTarget.taskTitle ? `, task "${deleteSubTarget.taskTitle}"` : ''} (${deleteSubTarget.postUrl}). Its metric records are deleted too and verified totals are recalculated. This cannot be undone. If a reward record exists for this campaign and creator, deletion is blocked until that reward is removed.`
+                        : ''
+                    }
+                    confirmLabel="Delete submission"
+                    variant="danger"
+                    isBusy={deleteSubBusy}
+                    onConfirm={async () => {
+                      if (!deleteSubTarget || deleteSubBusy) return;
+                      setDeleteSubBusy(true);
+                      try {
+                        await adminDeleteSubmission({
+                          submission: deleteSubTarget,
+                          settings,
+                          adminUid,
+                          adminEmail,
+                        });
+                        setSubmissions((prev) =>
+                          prev.filter((x) => x.submissionId !== deleteSubTarget.submissionId)
+                        );
+                        showToast({
+                          type: 'success',
+                          title: 'Submission deleted',
+                          description: `@${deleteSubTarget.creatorUsername} submission for ${deleteSubTarget.campaignTitle} was removed.`,
+                        });
+                        setDeleteSubTarget(null);
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Delete failed',
+                          description: err?.message?.includes('reward')
+                            ? err.message
+                            : friendlyFirestoreError(err),
+                        });
+                      } finally {
+                        setDeleteSubBusy(false);
+                      }
+                    }}
+                    onCancel={() => {
+                      if (!deleteSubBusy) setDeleteSubTarget(null);
+                    }}
+                  />
 
                   {reviewSubTarget && (
                     <div
