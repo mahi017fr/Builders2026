@@ -795,10 +795,9 @@ export function CreatorDashboard({
   const [sendDest, setSendDest] = useState('');
   const [sendErrors, setSendErrors] = useState<{ amount?: string; dest?: string }>({});
   const [sendBusy, setSendBusy] = useState(false);
-  // Selected wallet token (Base only): drives the wallet card balance,
-  // the Payout button label and the whole payout modal.
+  // Payout token (Base only): chosen inside the payout modal at payout
+  // time. The wallet card itself always shows the USDC balance.
   const [selectedToken, setSelectedToken] = useState<'USDC' | 'ETH'>('USDC');
-  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
   const [tokenSheetOpen, setTokenSheetOpen] = useState(false);
   // Mobile-only: hide the balance amount behind the eye toggle.
   const [balanceHidden, setBalanceHidden] = useState(false);
@@ -1993,6 +1992,7 @@ export function CreatorDashboard({
     setSendAmount('');
     setSendDest('');
     setSendErrors({});
+    setSelectedToken('USDC');
     setSendStep(1);
     setTokenSheetOpen(false);
     setSendOpen(true);
@@ -2466,37 +2466,20 @@ export function CreatorDashboard({
               </div>
 
               {/* Balance card — desktop: halftone + Doto + gauge + square
-                  actions. Mobile: wallet card (USDC selector, week badge,
-                  Doto balance, eye, Receive/Send pills, More). */}
+                  actions. Mobile: wallet card (week badge, Doto USDC
+                  balance, eye, Receive/Payout pills, More). Token choice
+                  lives in the payout modal, not on this card. */}
               <div className="relative overflow-hidden rounded-[26px] lg:rounded-[26px] border border-[#262626] bg-[#121212] p-[22px] sm:p-[30px_32px]">
                 <div aria-hidden="true" className="cd-halftone absolute inset-y-0 right-0 w-[58%] pointer-events-none" />
                 <div className="relative">
-                  {/* Mobile top row: USDC selector + week badge */}
-                  <div className="lg:hidden flex items-center justify-between gap-2 mb-5">
-                    <span className="relative">
-                      <button type="button" onClick={() => setWalletMenuOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={walletMenuOpen} className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13px] font-semibold text-[#f4f4f4] min-h-[40px]">
-                        <span className={`w-[9px] h-[9px] rounded-full ${selectedToken === 'USDC' ? 'bg-[#F5B82E] dark:bg-white' : 'bg-[#627EEA]'}`} />
-                        {selectedToken} Wallet
-                        <span aria-hidden="true" className="text-[#a5a5a5]">▾</span>
-                      </button>
-                      {walletMenuOpen && (
-                        <span role="listbox" className="absolute left-0 top-[calc(100%+6px)] z-20 block w-44 rounded-2xl border border-[#262626] bg-[#171717] p-1.5 shadow-2xl">
-                          {(['USDC', 'ETH'] as const).map((t) => (
-                            <button key={t} type="button" role="option" aria-selected={selectedToken === t} onClick={() => { setSelectedToken(t); setWalletMenuOpen(false); }} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold ${selectedToken === t ? 'bg-white/[0.08] text-[#f4f4f4]' : 'text-[#a5a5a5]'}`}>
-                              <span className={`w-[9px] h-[9px] rounded-full ${t === 'USDC' ? 'bg-[#F5B82E]' : 'bg-[#627EEA]'}`} />
-                              {t} Wallet
-                              <span className="ml-auto text-[11px] text-[#a5a5a5]">Base</span>
-                            </button>
-                          ))}
-                        </span>
-                      )}
-                    </span>
-                    {weekEarnings > 0 && (
+                  {/* Mobile top row: week badge only, when there is one */}
+                  {weekEarnings > 0 && (
+                    <div className="lg:hidden flex items-center justify-end mb-5">
                       <span className="rounded-full border border-[#5fe08a]/40 bg-[#5fe08a]/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#5fe08a] whitespace-nowrap">
                         +{weekEarnings.toFixed(2)} this week
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  )}
                   <div className="grid gap-[30px] lg:grid-cols-[minmax(0,1fr)_auto]">
                     <div className="min-w-0">
                       <p className="cd-label text-[#F5B82E] dark:text-white">Total Balance</p>
@@ -2505,10 +2488,10 @@ export function CreatorDashboard({
                           {balanceHidden ? (
                             '••.••'
                           ) : (
-                            <>{selectedToken === 'USDC' ? (walletBalance ?? '—') : (ethBalance ?? '—')}</>
+                            <>{walletBalance ?? '—'}</>
                           )}
                           <span className="font-display font-bold text-[24px] text-[#f4f4f4] ml-3.5">
-                            {selectedToken}
+                            USDC
                           </span>
                         </p>
                         <button
@@ -2597,7 +2580,7 @@ export function CreatorDashboard({
                             Payout
                           </span>
                           <span className="block text-[11.5px] text-[#a5a5a5]">
-                            Withdraw {selectedToken}
+                            Withdraw USDC or ETH
                           </span>
                         </span>
                       </button>
