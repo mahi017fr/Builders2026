@@ -566,6 +566,18 @@ export async function createCampaignSubmission(params: {
       'You already have a submission for this campaign. Edit your existing submission instead.'
     );
   }
+  // The same post link can never be submitted twice, in any campaign.
+  const sameLink = ownSnap.docs.some((d) => {
+    const data = d.data();
+    const m =
+      typeof data.postUrl === 'string'
+        ? data.postUrl.match(/\/status\/(\d+)/)
+        : null;
+    return m ? m[1] === urlKey : data.postUrl === params.postUrl;
+  });
+  if (sameLink) {
+    throw new Error('This post link was already submitted.');
+  }
   const historyEntry: SubmissionHistoryEntry = {
     status: 'pending_review',
     timestamp: new Date().toISOString(),
