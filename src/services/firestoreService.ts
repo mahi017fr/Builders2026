@@ -1609,6 +1609,7 @@ export async function adminReviewCampaignApplication(params: {
   const appRef = doc(db, 'campaignApplications', params.application.appId);
   const campRef = doc(db, 'campaigns', params.application.campaignId);
 
+  let alreadyDecided = false;
   try {
     await runTransaction(db, async (tx) => {
       const appSnap = await tx.get(appRef);
@@ -1617,6 +1618,12 @@ export async function adminReviewCampaignApplication(params: {
         throw new Error('Application or campaign not found.');
       }
       const currentApp = appSnap.data() as CampaignApplication;
+      // Idempotent: same decision again (double click, two admins)
+      // must not send the notification twice.
+      if (currentApp.status === params.decision) {
+        alreadyDecided = true;
+        return;
+      }
       const currentCamp = campSnap.data() as Campaign;
 
       if (params.decision === 'approved' && currentApp.status !== 'approved') {
@@ -1645,6 +1652,7 @@ export async function adminReviewCampaignApplication(params: {
       );
     });
 
+    if (alreadyDecided) return;
     await writeNotificationAndLog({
       actorUid: params.adminUid,
       actorEmail: params.adminEmail,
