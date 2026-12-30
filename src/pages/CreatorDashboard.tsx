@@ -168,15 +168,15 @@ const TAB_META: Record<CreatorTab, { title: string; subtitle: string }> = {
   },
   programs: {
     title: 'Campaigns',
-    subtitle: 'Explore campaigns, track applications and open your briefs.',
+    subtitle: 'Apply, post and earn USDC',
   },
   applications: {
     title: 'Campaigns',
-    subtitle: 'Explore campaigns, track applications and open your briefs.',
+    subtitle: 'Apply, post and earn USDC',
   },
   campaigns: {
     title: 'Campaigns',
-    subtitle: 'Explore campaigns, track applications and open your briefs.',
+    subtitle: 'Apply, post and earn USDC',
   },
   submissions: {
     title: 'My Submissions',
