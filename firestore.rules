@@ -842,7 +842,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && true; // campaigns.manage staff may edit budget fields too (Shihab, 2026-12-30).
-      allow delete: if isValidId(campaignId) && isFullAdmin();
+      allow delete: if isValidId(campaignId) && hasPermission('campaigns.manage');
     }
 
     // Private selected-creator list per campaign. Staff only — a
