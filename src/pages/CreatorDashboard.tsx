@@ -1863,7 +1863,7 @@ export function CreatorDashboard({
               52×52 icon buttons, active = gold fill / dark ink. */}
           <nav
             aria-label="Creator dashboard navigation"
-            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-8 self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0"
+            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-8 self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0 relative z-40"
           >
             {/* Home — gold Akatsuki cloud. The site navbar is hidden on
                 the dashboard, so this is the way back to the public site. */}
@@ -1879,7 +1879,7 @@ export function CreatorDashboard({
                 aria-hidden="true"
                 className="w-[34px] h-[22px] object-contain"
               />
-              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
+              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
                 Home
               </span>
             </button>
@@ -1906,7 +1906,7 @@ export function CreatorDashboard({
                       {pendingApplications.length}
                     </span>
                   )}
-                  <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
+                  <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
                     {item.label}
                   </span>
                 </button>
@@ -1939,7 +1939,7 @@ export function CreatorDashboard({
               className="group relative w-[52px] h-[52px] rounded-full flex items-center justify-center text-[#a5a5a5] hover:text-[#f4f4f4] hover:bg-white/[0.06] transition-colors"
             >
               <LogOut className="w-[22px] h-[22px] shrink-0" />
-              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
+              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
                 Sign Out
               </span>
             </button>
