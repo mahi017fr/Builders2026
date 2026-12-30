@@ -257,15 +257,19 @@ function formatFeeUsd(wei: bigint, ethPriceUsd: number | null): string | null {
   return `$${usd.toFixed(usd < 1 ? 4 : 2)}`;
 }
 
-/** Official-style token icons as inline SVG (no external hotlink):
- * USDC blue circle with white $, ETH diamond, plus a small Base badge. */
+/** Token icons as inline SVG (no external hotlink): the real USDC logo
+ * (blue circle, white dollar with arc strokes; path from the CC0
+ * Cryptocurrency Color Icons set), ETH diamond, plus a small Base badge. */
 function TokenIcon({ token, size = 28, baseBadge = false }: { token: 'USDC' | 'ETH'; size?: number; baseBadge?: boolean }) {
   return (
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       {token === 'USDC' ? (
-        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+        <svg width={size} height={size} viewBox="0 0 32 32" role="img" aria-label="USDC logo">
           <circle cx="16" cy="16" r="16" fill="#2775CA" />
-          <text x="16" y="22.5" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">$</text>
+          <g fill="#fff">
+            <path d="M20.022 18.124c0-2.124-1.28-2.852-3.84-3.156c-1.828-.243-2.193-.728-2.193-1.578s.61-1.396 1.828-1.396c1.097 0 1.707.364 2.011 1.275a.46.46 0 0 0 .427.303h.975a.416.416 0 0 0 .427-.425v-.06a3.04 3.04 0 0 0-2.743-2.489V9.142c0-.243-.183-.425-.487-.486h-.915c-.243 0-.426.182-.487.486v1.396c-1.829.242-2.986 1.456-2.986 2.974c0 2.002 1.218 2.791 3.778 3.095c1.707.303 2.255.668 2.255 1.639c0 .97-.853 1.638-2.011 1.638c-1.585 0-2.133-.667-2.316-1.578c-.06-.242-.244-.364-.427-.364h-1.036a.416.416 0 0 0-.426.425v.06c.243 1.518 1.219 2.61 3.23 2.914v1.457c0 .242.183.425.487.485h.915c.243 0 .426-.182.487-.485V21.34c1.829-.303 3.047-1.578 3.047-3.217z" />
+            <path d="M12.892 24.497c-4.754-1.7-7.192-6.98-5.424-11.653c.914-2.55 2.925-4.491 5.424-5.402c.244-.121.365-.303.365-.607v-.85c0-.242-.121-.424-.365-.485c-.061 0-.183 0-.244.06a10.895 10.895 0 0 0-7.13 13.717c1.096 3.4 3.717 6.01 7.13 7.102c.244.121.488 0 .548-.243c.061-.06.061-.122.061-.243v-.85c0-.182-.182-.424-.365-.546m6.46-18.936c-.244-.122-.488 0-.548.242c-.061.061-.061.122-.061.243v.85c0 .243.182.485.365.607c4.754 1.7 7.192 6.98 5.424 11.653c-.914 2.55-2.925 4.491-5.424 5.402c-.244.121-.365.303-.365.607v.85c0 .242.121.424.365.485c.061 0 .183 0 .244-.06a10.895 10.895 0 0 0 7.13-13.717c-1.096-3.46-3.778-6.07-7.13-7.162" />
+          </g>
         </svg>
       ) : (
         <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
@@ -277,8 +281,8 @@ function TokenIcon({ token, size = 28, baseBadge = false }: { token: 'USDC' | 'E
         </svg>
       )}
       {baseBadge && (
-        <span className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-[#0052FF] ring-2 ring-[#1c1c1c]" style={{ width: Math.max(12, size * 0.42), height: Math.max(12, size * 0.42) }} aria-hidden="true">
-          <span className="block bg-white rounded-[1px]" style={{ width: '55%', height: '18%' }} />
+        <span className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-[#0052FF] ring-2 ring-[#121212]" style={{ width: Math.max(12, size * 0.42), height: Math.max(12, size * 0.42) }} aria-label="Base network">
+          <span className="block bg-white rounded-full" style={{ width: '58%', height: '20%' }} />
         </span>
       )}
     </span>
