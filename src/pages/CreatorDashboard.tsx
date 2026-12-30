@@ -9,6 +9,7 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   Copy,
@@ -257,6 +258,34 @@ function formatFeeUsd(wei: bigint, ethPriceUsd: number | null): string | null {
   const usd = (Number(wei) / 1e18) * ethPriceUsd;
   if (usd > 0 && usd < 0.01) return '< $0.01';
   return `$${usd.toFixed(usd < 1 ? 4 : 2)}`;
+}
+
+/** Official-style token icons as inline SVG (no external hotlink):
+ * USDC blue circle with white $, ETH diamond, plus a small Base badge. */
+function TokenIcon({ token, size = 28, baseBadge = false }: { token: 'USDC' | 'ETH'; size?: number; baseBadge?: boolean }) {
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      {token === 'USDC' ? (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="16" fill="#2775CA" />
+          <text x="16" y="22.5" textAnchor="middle" fontSize="17" fontWeight="700" fill="#fff" fontFamily="Arial, sans-serif">$</text>
+        </svg>
+      ) : (
+        <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="16" fill="#627EEA" />
+          <polygon points="16,5 16,13.2 23,16.6" fill="#C0CBF6" />
+          <polygon points="16,5 9,16.6 16,13.2" fill="#fff" />
+          <polygon points="16,19.4 23,17.8 16,27" fill="#C0CBF6" />
+          <polygon points="16,19.4 9,17.8 16,27" fill="#fff" />
+        </svg>
+      )}
+      {baseBadge && (
+        <span className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full bg-[#0052FF] ring-2 ring-[#1c1c1c]" style={{ width: Math.max(12, size * 0.42), height: Math.max(12, size * 0.42) }} aria-hidden="true">
+          <span className="block bg-white rounded-[1px]" style={{ width: '55%', height: '18%' }} />
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Robustly turn a Firestore Timestamp / string / number into a Date. */
@@ -752,6 +781,7 @@ export function CreatorDashboard({
   // the Payout button label and the whole payout modal.
   const [selectedToken, setSelectedToken] = useState<'USDC' | 'ETH'>('USDC');
   const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+  const [tokenSheetOpen, setTokenSheetOpen] = useState(false);
   // Mobile-only: hide the balance amount behind the eye toggle.
   const [balanceHidden, setBalanceHidden] = useState(false);
   // Three-dot wallet options sheet (recovery phrase reveal + address).
@@ -760,17 +790,18 @@ export function CreatorDashboard({
 
   // Esc closes any open modal / sheet.
   useEffect(() => {
-    if (!receiveOpen && !sendOpen && !walletOptionsOpen) return;
+    if (!receiveOpen && !sendOpen && !walletOptionsOpen && !tokenSheetOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setReceiveOpen(false);
+        setTokenSheetOpen(false);
         setSendOpen(false);
         setWalletOptionsOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [receiveOpen, sendOpen, walletOptionsOpen]);
+  }, [receiveOpen, sendOpen, walletOptionsOpen, tokenSheetOpen]);
 
   const loadDashboardData = async () => {
     // X users (Privy) have no real email, so emailVerified is false for
@@ -1178,6 +1209,51 @@ export function CreatorDashboard({
     (selectedToken === 'USDC'
       ? embeddedEthWei < gasFeeWei
       : sendAmountWei !== null && sendAmountWei > 0n && sendAmountWei + gasFeeWei > embeddedEthWei);
+
+  // --- Payout modal UI labels (display only; sending logic unchanged) ---
+  const sendAmountRaw = selectedToken === 'USDC' ? usdcToRaw(sendAmount) : null;
+  const amountParsed = selectedToken === 'ETH' ? sendAmountWei : sendAmountRaw;
+  const amountEmpty = amountParsed === null || amountParsed <= 0n;
+  const insufficientBalance =
+    !amountEmpty &&
+    (selectedToken === 'ETH'
+      ? embeddedEthWei !== null && sendAmountWei !== null && sendAmountWei > embeddedEthWei
+      : embeddedUsdcRaw !== null && sendAmountRaw !== null && sendAmountRaw > embeddedUsdcRaw);
+  const destValid = /^0x[0-9a-fA-F]{40}$/.test(sendDest.trim());
+  const sendButtonLabel = amountEmpty
+    ? 'Enter amount'
+    : insufficientBalance
+      ? 'Insufficient balance'
+      : gasInsufficient
+        ? 'Not enough ETH for gas'
+        : !destValid
+          ? 'Enter destination'
+          : 'Review';
+  const sendButtonDisabled =
+    amountEmpty || insufficientBalance || gasInsufficient || !destValid || !embeddedAddress || savedWalletMismatch;
+  const tokenBalanceLabel = (t: 'USDC' | 'ETH') =>
+    t === 'USDC'
+      ? embeddedUsdcRaw === null ? '—' : (Number(embeddedUsdcRaw) / 1e6).toFixed(2)
+      : embeddedEthWei === null ? '—' : formatEth(embeddedEthWei);
+  const tokenBalanceUsd = (t: 'USDC' | 'ETH') => {
+    if (t === 'USDC') return embeddedUsdcRaw === null ? '—' : `$${(Number(embeddedUsdcRaw) / 1e6).toFixed(2)}`;
+    if (embeddedEthWei === null || ethPriceUsd === null) return '—';
+    return `$${((Number(embeddedEthWei) / 1e18) * ethPriceUsd).toFixed(2)}`;
+  };
+  const amountUsdLabel = (() => {
+    if (amountEmpty) return '$0.00';
+    if (selectedToken === 'USDC') return `$${(Number(sendAmountRaw) / 1e6).toFixed(2)}`;
+    if (ethPriceUsd === null || sendAmountWei === null) return '—';
+    const usd = (Number(sendAmountWei) / 1e18) * ethPriceUsd;
+    return usd > 0 && usd < 0.01 ? '< $0.01' : `$${usd.toFixed(2)}`;
+  })();
+  const feeLineLabel = (() => {
+    if (gasLoading) return 'Network: Base · Fee …';
+    if (gasFailed || gasFeeWei === null) return 'Network: Base · Fee unavailable';
+    if (ethPriceUsd === null) return 'Network: Base · Fee price unavailable';
+    const usd = (Number(gasFeeWei) / 1e18) * ethPriceUsd;
+    return `Network: Base · Fee ${usd < 0.01 ? '< $0.01' : `$${usd.toFixed(2)}`}`;
+  })();
 
   // Privy: send a transaction from the creator's embedded wallet.
   // MUST live up here (before the early returns below) — a Hook placed
@@ -1828,6 +1904,7 @@ export function CreatorDashboard({
     setSendDest('');
     setSendErrors({});
     setSendStep(1);
+    setTokenSheetOpen(false);
     setSendOpen(true);
   };
 
@@ -1883,6 +1960,18 @@ export function CreatorDashboard({
       setSendAmount(frac ? `${whole}.${frac}` : whole.toString());
     }
     setSendErrors((prev) => ({ ...prev, amount: undefined }));
+  };
+
+  const handlePasteDest = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) {
+        setSendDest(text.trim());
+        setSendErrors((prev) => ({ ...prev, dest: undefined }));
+      }
+    } catch {
+      setSendErrors((prev) => ({ ...prev, dest: 'Paste not allowed here — long-press the field and tap Paste.' }));
+    }
   };
 
   /** Step 2 Done — sends the USDC DIRECTLY on-chain from the creator's
@@ -4254,26 +4343,8 @@ export function CreatorDashboard({
             <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
               {sendStep === 1 ? 'Withdraw to wallet' : 'Check the details'}
             </h3>
-            <p className="text-sm text-[#a5a5a5] mt-1">
-              {sendStep === 1
-                ? `Send ${selectedToken} straight from your wallet on Base — no waiting, no approval. You just need a little Base ETH for the gas fee.`
-                : `Review the transfer. Confirming sends the ${selectedToken} on-chain right away.`}
-            </p>
             {sendStep === 1 ? (
               <>
-                <div className="mt-4 space-y-2" role="listbox" aria-label="Select token">
-                  {(['USDC', 'ETH'] as const).map((t) => (
-                    <button key={t} type="button" role="option" aria-selected={selectedToken === t} onClick={() => setSelectedToken(t)} className={`flex w-full items-center gap-2.5 rounded-[14px] border px-[15px] py-3 text-left ${selectedToken === t ? 'border-[#F5B82E] bg-[#F5B82E]/10' : 'border-[#262626] bg-[#171717]'}`}>
-                      <span className={`w-2.5 h-2.5 rounded-full ${t === 'USDC' ? 'bg-[#F5B82E]' : 'bg-[#627EEA]'}`} />
-                      <span className="text-sm font-bold text-[#f4f4f4]">{t} · Base</span>
-                      <span className="ml-auto font-mono text-[13px] text-[#a5a5a5]">
-                        {t === 'USDC'
-                          ? embeddedUsdcRaw === null ? '—' : `${(Number(embeddedUsdcRaw) / 1e6).toFixed(2)} USDC`
-                          : embeddedEthWei === null ? '—' : `${formatEth(embeddedEthWei)} ETH`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
                 {(!embeddedAddress || savedWalletMismatch) && (
                   <p className="text-[13px] text-[#ff8a7a] mt-3">
                     {!embeddedAddress
@@ -4281,87 +4352,84 @@ export function CreatorDashboard({
                       : 'Your saved payout address is different from your embedded wallet, so sending is disabled. Only the embedded wallet can send.'}
                   </p>
                 )}
-                <div className={`mt-3 rounded-[14px] border px-[15px] py-3 text-[13px] ${gasInsufficient ? 'border-[#ff8a7a]/50 bg-[#ff8a7a]/10 text-[#ff8a7a]' : 'border-[#262626] bg-[#171717] text-[#a5a5a5]'}`}>
-                  {gasLoading ? 'Estimating network fee…' : gasFailed || gasFeeWei === null
-                    ? 'Could not estimate the network fee right now. A small amount of Base ETH is needed to send.'
-                    : gasInsufficient
-                      ? <>You need about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH for the gas fee. Your balance: {ethBalEth ?? '0'} ETH. Add at least about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH to send.
-                          <button type="button" onClick={() => { setSendOpen(false); openReceive(); }} className="mt-2 block rounded-full bg-[#F5B82E] text-[#1a1200] text-[13px] font-bold px-4 py-2">Receive ETH</button></>
-                      : <>Network fee ≈ {feeUsdLabel ?? (priceFailed ? 'price unavailable' : '…')} ({gasFeeEth} ETH), paid in Base ETH. Your ETH: {ethBalEth ?? '—'} ETH.</>}
-                </div>
-                <div className="mt-4 space-y-4">
-                  <div>
-                    <label
-                      htmlFor="send-amount-input"
-                      className="cd-label block mb-2 text-[#a5a5a5]"
-                    >
-                      Amount · Balance{' '}
-                      {selectedToken === 'USDC'
-                        ? `${embeddedUsdcRaw === null ? (walletBalance ?? '—') : (Number(embeddedUsdcRaw) / 1e6).toFixed(2)} USDC`
-                        : `${embeddedEthWei === null ? '—' : formatEth(embeddedEthWei)} ETH`}
-                      <button type="button" onClick={handleSendMax} className="ml-2 rounded-full border border-[#262626] px-2 py-0.5 text-[11px] font-bold text-[#F5B82E]">Max</button>
-                    </label>
+                {/* Amount card — swap style */}
+                <div className="mt-4 rounded-[20px] border border-[#262626] bg-[#171717] px-4 py-3.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="send-amount-input" className="text-[13px] font-semibold text-[#a5a5a5]">You send</label>
+                    <button type="button" onClick={handleSendMax} className="text-[13px] font-bold text-[#F5B82E]">Max</button>
+                  </div>
+                  <div className="mt-1 flex items-center gap-3">
                     <input
                       id="send-amount-input"
-                      type="number"
-                      min={0}
-                      max={selectedToken === 'USDC' ? Number(walletBalance ?? '0') : undefined}
-                      step="any"
+                      type="text"
                       value={sendAmount}
                       onChange={(e) => {
-                        setSendAmount(e.target.value);
-                        if (sendErrors.amount) setSendErrors((p) => ({ ...p, amount: undefined }));
+                        const v = e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+                        setSendAmount(v);
+                        if (sendErrors.amount) setSendErrors((prev) => ({ ...prev, amount: undefined }));
                       }}
-                      placeholder="0.00"
+                      placeholder="0"
                       inputMode="decimal"
-                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E] dark:focus:ring-white"
-                    />
-                    {sendErrors.amount && (
-                      <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.amount}</p>
-                    )}
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="send-dest-input"
-                      className="cd-label block mb-2 text-[#a5a5a5]"
-                    >
-                      Destination wallet
-                    </label>
-                    <input
-                      id="send-dest-input"
-                      type="text"
-                      value={sendDest}
-                      onChange={(e) => {
-                        setSendDest(e.target.value);
-                        if (sendErrors.dest) setSendErrors((p) => ({ ...p, dest: undefined }));
-                      }}
-                      placeholder="0x…"
                       autoComplete="off"
-                      spellCheck={false}
-                      className="w-full rounded-[14px] border border-[#262626] bg-[#171717] px-[15px] py-[13px] font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] min-h-[52px] focus:outline-none focus:ring-2 focus:ring-[#F5B82E] dark:focus:ring-white"
+                      className="min-w-0 flex-1 bg-transparent font-display text-[34px] font-bold leading-tight text-[#f4f4f4] placeholder:text-[#555] focus:outline-none"
                     />
-                    {sendErrors.dest && (
-                      <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.dest}</p>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTokenSheetOpen(true)}
+                      aria-haspopup="dialog"
+                      className="flex shrink-0 items-center gap-2 rounded-full border border-[#2b2b2b] bg-[#1c1c1c] py-1.5 pl-1.5 pr-2.5"
+                    >
+                      <TokenIcon token={selectedToken} size={26} baseBadge />
+                      <span className="text-[15px] font-bold text-[#f4f4f4]">{selectedToken}</span>
+                      <ChevronDown className="h-4 w-4 text-[#a5a5a5]" />
+                    </button>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[13px] text-[#a5a5a5]">
+                    <span>{amountUsdLabel}</span>
+                    <span>Balance: {tokenBalanceLabel(selectedToken)}</span>
                   </div>
                 </div>
-                <div className="mt-[22px] flex gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setSendOpen(false)}
-                    className="flex-1 rounded-full bg-[#171717] border border-[#262626] text-[#f4f4f4] text-sm font-bold min-h-[46px]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSendNext}
-                    disabled={gasInsufficient || !embeddedAddress || savedWalletMismatch}
-                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
-                  >
-                    Continue
-                  </button>
+                {sendErrors.amount && (
+                  <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.amount}</p>
+                )}
+                {/* Destination card */}
+                <div className="mt-3 rounded-[20px] border border-[#262626] bg-[#171717] px-4 py-3.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="send-dest-input" className="text-[13px] font-semibold text-[#a5a5a5]">To</label>
+                    <button type="button" onClick={() => void handlePasteDest()} className="text-[13px] font-bold text-[#F5B82E]">Paste</button>
+                  </div>
+                  <input
+                    id="send-dest-input"
+                    type="text"
+                    value={sendDest}
+                    onChange={(e) => {
+                      setSendDest(e.target.value);
+                      if (sendErrors.dest) setSendErrors((prev) => ({ ...prev, dest: undefined }));
+                    }}
+                    placeholder="0x…"
+                    autoComplete="off"
+                    spellCheck={false}
+                    className="mt-1 w-full min-w-0 bg-transparent font-mono text-[15px] text-[#f4f4f4] placeholder:text-[#555] focus:outline-none"
+                  />
                 </div>
+                {sendErrors.dest && (
+                  <p className="text-[13px] text-[#ff8a7a] mt-2">{sendErrors.dest}</p>
+                )}
+                <p className="mt-3 text-[13px] text-[#a5a5a5]">{feeLineLabel}</p>
+                {gasInsufficient && (
+                  <p className="mt-1.5 text-[13px] font-semibold text-[#ff8a7a]">
+                    Not enough ETH for gas{' '}
+                    <button type="button" onClick={() => { setSendOpen(false); openReceive(); }} className="font-bold text-[#F5B82E] underline underline-offset-2">Receive ETH</button>
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSendNext}
+                  disabled={sendButtonDisabled}
+                  className="mt-5 w-full rounded-full bg-[#F5B82E] text-[#1a1200] text-[15px] font-bold min-h-[52px] disabled:opacity-40"
+                >
+                  {sendButtonLabel}
+                </button>
               </>
             ) : (
               <>
@@ -4384,7 +4452,7 @@ export function CreatorDashboard({
                       {gasLoading
                         ? 'Estimating…'
                         : gasFeeEth
-                          ? `≈ ${feeUsdLabel ?? ''} (${gasFeeEth} ETH)`
+                          ? `${feeUsdLabel && feeUsdLabel.startsWith('<') ? feeUsdLabel : `≈ ${feeUsdLabel ?? ''}`} (${gasFeeEth} ETH)`
                           : '—'}
                     </span>
                   </div>
@@ -4395,14 +4463,12 @@ export function CreatorDashboard({
                     </span>
                   </div>
                 </div>
-                <div className={`mt-4 rounded-[14px] border px-[15px] py-3 text-[13px] ${gasInsufficient ? 'border-[#ff8a7a]/50 bg-[#ff8a7a]/10 text-[#ff8a7a]' : 'border-[#262626] bg-[#171717] text-[#a5a5a5]'}`}>
-                  {gasLoading ? 'Estimating network fee…' : gasFailed || gasFeeWei === null
-                    ? 'Could not estimate the network fee right now. A small amount of Base ETH is needed to send.'
-                    : gasInsufficient
-                      ? <>You need about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH for the gas fee. Your balance: {ethBalEth ?? '0'} ETH. Add at least about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH to send.
-                          <button type="button" onClick={() => { setSendOpen(false); openReceive(); }} className="mt-2 block rounded-full bg-[#F5B82E] text-[#1a1200] text-[13px] font-bold px-4 py-2">Receive ETH</button></>
-                      : <>Network fee ≈ {feeUsdLabel ?? (priceFailed ? 'price unavailable' : '…')} ({gasFeeEth} ETH), paid in Base ETH. Your ETH: {ethBalEth ?? '—'} ETH.</>}
-                </div>
+                {gasInsufficient && (
+                  <p className="mt-3 text-[13px] font-semibold text-[#ff8a7a]">
+                    Not enough ETH for gas{' '}
+                    <button type="button" onClick={() => { setSendOpen(false); openReceive(); }} className="font-bold text-[#F5B82E] underline underline-offset-2">Receive ETH</button>
+                  </p>
+                )}
                 <p className="text-[13px] text-[#a5a5a5] mt-4">
                   This sends {selectedToken} directly on-chain from your wallet. You will
                   confirm the transaction in the Privy prompt.
@@ -4426,6 +4492,50 @@ export function CreatorDashboard({
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Select token bottom sheet */}
+      {sendOpen && tokenSheetOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end lg:items-center justify-center bg-black/70 backdrop-blur-sm lg:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select token"
+          onClick={(e) => { if (e.target === e.currentTarget) setTokenSheetOpen(false); }}
+        >
+          <div className="w-full max-w-[420px] rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] shadow-2xl">
+            <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-[18px] font-bold text-[#f4f4f4]">Select token</h3>
+              <button type="button" aria-label="Close" onClick={() => setTokenSheetOpen(false)} className="rounded-full bg-[#171717] border border-[#262626] p-1.5 text-[#a5a5a5]">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-1" role="listbox" aria-label="Select token">
+              {(['USDC', 'ETH'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="option"
+                  aria-selected={selectedToken === t}
+                  onClick={() => { setSelectedToken(t); setTokenSheetOpen(false); setSendErrors((prev) => ({ ...prev, amount: undefined })); }}
+                  className={`flex w-full items-center gap-3 rounded-[16px] px-3 py-3 text-left ${selectedToken === t ? 'bg-[#F5B82E]/10' : ''}`}
+                >
+                  <TokenIcon token={t} size={36} baseBadge />
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-bold text-[#f4f4f4]">{t === 'USDC' ? 'USD Coin' : 'Ethereum'}</span>
+                    <span className="block text-[13px] text-[#a5a5a5]">Base</span>
+                  </span>
+                  <span className="ml-auto text-right">
+                    <span className="block font-mono text-[14px] font-semibold text-[#f4f4f4]">{tokenBalanceLabel(t)}</span>
+                    <span className="block text-[13px] text-[#a5a5a5]">{tokenBalanceUsd(t)}</span>
+                  </span>
+                  {selectedToken === t && <Check className="h-5 w-5 shrink-0 text-[#F5B82E]" />}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
