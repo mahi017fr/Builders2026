@@ -873,9 +873,6 @@ service cloud.firestore {
       allow create: if isValidId(taskId)
         && hasPermission('campaigns.manage')
         && isValidCampaignTask(incoming(), taskId)
-        // Task reward money is full-admin only, like the reward pool:
-        // a moderator may create tasks with no/zero reward.
-        && (isFullAdmin() || !('rewardAmount' in incoming()) || incoming().rewardAmount == 0)
         && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -886,9 +883,7 @@ service cloud.firestore {
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (isFullAdmin()
-            || ((!('rewardAmount' in incoming()) && !('rewardAmount' in existing()))
-                || incoming().rewardAmount == existing().rewardAmount));
+        && true; // campaigns.manage staff may edit task reward too (Shihab, 2026-12-30).
       allow delete: if isValidId(taskId) && hasPermission('campaigns.manage');
     }
 
