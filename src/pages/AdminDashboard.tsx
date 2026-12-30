@@ -2671,9 +2671,10 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         />
                       </FormField>
                       <div className="grid grid-cols-3 gap-2">
-                        <FormField label="Reward Pool" required >
+                        <FormField label="Reward Pool" required hint={!isAdmin ? 'Full admins only' : undefined}>
                           <input
                             type="number"
+                            disabled={!isAdmin}
                             value={campForm.rewardPool}
                             onChange={(e) =>
                               setCampForm({ ...campForm, rewardPool: e.target.value })
@@ -2684,6 +2685,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Currency" required>
                           <input
                             type="text"
+                            disabled={!isAdmin}
                             value={campForm.currency}
                             onChange={(e) =>
                               setCampForm({ ...campForm, currency: e.target.value })
@@ -2694,6 +2696,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Max Slots" required>
                           <input
                             type="number"
+                            disabled={!isAdmin}
                             value={campForm.maxSlots}
                             onChange={(e) =>
                               setCampForm({ ...campForm, maxSlots: e.target.value })
@@ -3202,12 +3205,13 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               </FormField>
                               <FormField
                                 label="Task Reward (optional)"
-                                
+                                hint={!isAdmin ? 'Full admins only' : undefined}
                               >
                                 <input
                                   type="number"
                                   min={0}
-                                        value={task.rewardAmount}
+                                  disabled={!isAdmin}
+                                  value={task.rewardAmount}
                                   onChange={(e) =>
                                     patch({ rewardAmount: e.target.value })
                                   }
@@ -3436,6 +3440,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 <p className="font-medium text-white">{app.creatorName}</p>
                                 <p className="text-xs text-zinc-500">
                                   @{app.creatorUsername}
+                                </p>
+                                <p className="text-xs text-zinc-500 tabular-nums">
+                                  {creatorDocsByUid[app.creatorUid]?.profile.followers != null
+                                    ? `${creatorDocsByUid[app.creatorUid].profile.followers!.toLocaleString()} followers`
+                                    : '— followers'}
                                 </p>
                               </td>
                               <td className="py-3.5 px-4 text-zinc-300">

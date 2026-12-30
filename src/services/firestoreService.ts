@@ -533,51 +533,7 @@ export async function createCampaignSubmission(params: {
   caption?: string;
   evidenceUrl?: string;
 }): Promise<string> {
-  // Deterministic ID per campaign + creator + post, so submitting
-  // the same post again (double click, retry) can never create a
-  // second submission. Tweet ID when the URL has one, otherwise a
-  // normalized-URL hash.
-  const tweetMatch = params.postUrl.match(/\/status\/(\d+)/);
-  const urlKey = tweetMatch
-    ? tweetMatch[1]
-    : params.postUrl.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(-60);
-  const submissionId =
-    `sub_${params.campaignId}_${params.profile.uid}_${urlKey}`.replace(
-      /[^A-Za-z0-9_-]/g,
-      '_'
-    );
-  // Check own submissions for the same post (also catches older
-  // duplicates created before deterministic IDs). A direct getDoc
-  // on a not-yet-existing submission is denied by the rules, so
-  // list own docs instead.
-  const ownSnap = await getDocs(
-    query(
-      collection(db, 'submissions'),
-      where('creatorUid', '==', params.profile.uid)
-    )
-  );
-  // One submission per creator per campaign, total. To change it,
-  // the creator edits/revises the existing submission.
-  const already = ownSnap.docs.some(
-    (d) => d.data().campaignId === params.campaignId && !d.data().taskId
-  );
-  if (already) {
-    throw new Error(
-      'You already have a submission for this campaign. Edit your existing submission instead.'
-    );
-  }
-  // The same post link can never be submitted twice, in any campaign.
-  const sameLink = ownSnap.docs.some((d) => {
-    const data = d.data();
-    const m =
-      typeof data.postUrl === 'string'
-        ? data.postUrl.match(/\/status\/(\d+)/)
-        : null;
-    return m ? m[1] === urlKey : data.postUrl === params.postUrl;
-  });
-  if (sameLink) {
-    throw new Error('This post link was already submitted.');
-  }
+  const submissionId = makeId('sub');
   const historyEntry: SubmissionHistoryEntry = {
     status: 'pending_review',
     timestamp: new Date().toISOString(),
@@ -610,12 +566,6 @@ export async function createCampaignSubmission(params: {
     await setDoc(doc(db, 'submissions', submissionId), payload);
     return submissionId;
   } catch (err) {
-    if (
-      err instanceof Error &&
-      (err.message.includes('permission') || err.message.includes('PERMISSION'))
-    ) {
-      throw new Error('You already have a submission for this campaign. Edit your existing submission instead.');
-    }
     handleFirestoreError(err, OperationType.CREATE, `submissions/${submissionId}`);
   }
 }
@@ -1323,7 +1273,6 @@ export async function adminSaveCampaign(params: {
 }): Promise<string> {
   const campaignId = params.existingCampaign?.campaignId || makeId('camp');
   const ref = doc(db, 'campaigns', campaignId);
-  let step = 'campaign';
   try {
     if (params.existingCampaign) {
       await updateDoc(
@@ -1346,7 +1295,6 @@ export async function adminSaveCampaign(params: {
         })
       );
     }
-    step = 'audience';
     // Selected list: private staff-only doc. Written on every save so
     // switching back to "all" clears the previous selection.
     await setDoc(doc(db, 'campaignAudience', campaignId), {
@@ -1358,7 +1306,6 @@ export async function adminSaveCampaign(params: {
       updatedBy: params.adminUid,
       updatedAt: serverTimestamp(),
     });
-    step = 'tasks';
     if (params.tasks !== undefined) {
       await adminSyncCampaignTasks({
         campaignId,
@@ -1366,7 +1313,6 @@ export async function adminSaveCampaign(params: {
         adminUid: params.adminUid,
       });
     }
-    step = 'log';
     await writeNotificationAndLog({
       actorUid: params.adminUid,
       actorEmail: params.adminEmail,
@@ -1405,10 +1351,6 @@ export async function adminSaveCampaign(params: {
     }
     return campaignId;
   } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (/permission|insufficient/i.test(raw)) {
-      throw new Error(`Permission denied at step: ${step}.`);
-    }
     handleFirestoreError(err, OperationType.WRITE, `campaigns/${campaignId}`);
   }
 }
@@ -1667,7 +1609,6 @@ export async function adminReviewCampaignApplication(params: {
   const appRef = doc(db, 'campaignApplications', params.application.appId);
   const campRef = doc(db, 'campaigns', params.application.campaignId);
 
-  let alreadyDecided = false;
   try {
     await runTransaction(db, async (tx) => {
       const appSnap = await tx.get(appRef);
@@ -1676,12 +1617,6 @@ export async function adminReviewCampaignApplication(params: {
         throw new Error('Application or campaign not found.');
       }
       const currentApp = appSnap.data() as CampaignApplication;
-      // Idempotent: same decision again (double click, two admins)
-      // must not send the notification twice.
-      if (currentApp.status === params.decision) {
-        alreadyDecided = true;
-        return;
-      }
       const currentCamp = campSnap.data() as Campaign;
 
       if (params.decision === 'approved' && currentApp.status !== 'approved') {
@@ -1710,7 +1645,6 @@ export async function adminReviewCampaignApplication(params: {
       );
     });
 
-    if (alreadyDecided) return;
     await writeNotificationAndLog({
       actorUid: params.adminUid,
       actorEmail: params.adminEmail,
@@ -1722,14 +1656,21 @@ export async function adminReviewCampaignApplication(params: {
         recipientUid: params.application.creatorUid,
         title:
           params.decision === 'approved'
-            ? `Approved for ${params.application.campaignTitle}`
+            ? `You're selected for ${params.application.campaignTitle}`.slice(0, 140)
             : `Application Update: ${params.application.campaignTitle}`,
         message:
           params.decision === 'approved'
-            ? 'You can now submit deliverables for this campaign.'
+            ? 'Open your campaign brief to see the task and submit your post.'
             : params.feedback || 'Your campaign application was not selected.',
         category: 'campaign',
-        linkView: 'dashboard',
+        // Deep-link into the private brief; the dashboard checks the
+        // approved application before rendering anything. linkView is
+        // capped at 80 chars in firestore.rules.
+        linkView:
+          params.decision === 'approved' &&
+          `campaign-brief:${params.application.campaignId}`.length <= 80
+            ? `campaign-brief:${params.application.campaignId}`
+            : 'dashboard',
       },
     });
   } catch (err) {

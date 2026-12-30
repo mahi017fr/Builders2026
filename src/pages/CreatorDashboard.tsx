@@ -104,6 +104,10 @@ import {
 import { CreatorOnboardingForm } from '../components/auth/CreatorOnboardingForm';
 import { PrivyXButton } from '../components/auth/PrivyXButton';
 import { UnderReviewGate } from '../components/dashboard/ReviewCountdownGate';
+import {
+  CampaignsSection,
+  type CampaignFilter,
+} from '../components/dashboard/CampaignsSection';
 import { FullPageLoader } from '../components/ui/FullPageLoader';
 import { findEmbeddedWallet, isPrivyXUser, PRIVY_X_ENABLED } from '../lib/privy';
 
@@ -163,16 +167,16 @@ const TAB_META: Record<CreatorTab, { title: string; subtitle: string }> = {
     subtitle: 'Control your public creator card.',
   },
   programs: {
-    title: 'Explore Programs',
-    subtitle: 'Apply directly to open AkatsukiLabs campaigns.',
+    title: 'Campaigns',
+    subtitle: 'Explore campaigns, track applications and open your briefs.',
   },
   applications: {
-    title: 'My Applications',
-    subtitle: 'Track review status or withdraw pending applications.',
+    title: 'Campaigns',
+    subtitle: 'Explore campaigns, track applications and open your briefs.',
   },
   campaigns: {
-    title: 'My Campaigns',
-    subtitle: 'Campaigns where your participation has been approved.',
+    title: 'Campaigns',
+    subtitle: 'Explore campaigns, track applications and open your briefs.',
   },
   submissions: {
     title: 'My Submissions',
@@ -202,13 +206,6 @@ const SECTION_MENUS: {
   { id: 'campaigns', label: 'Campaigns', icon: Briefcase, defaultTab: 'programs' },
   { id: 'rewards', label: 'Rewards', icon: Award, defaultTab: 'rewards' },
   { id: 'profile', label: 'Profile', icon: UserCheck, defaultTab: 'profile' },
-];
-
-const CAMPAIGN_SUB_TABS: { id: CreatorTab; label: string }[] = [
-  { id: 'programs', label: 'Explore Programs' },
-  { id: 'applications', label: 'My Applications' },
-  { id: 'campaigns', label: 'My Campaigns' },
-  { id: 'submissions', label: 'My Submissions' },
 ];
 
 const PROFILE_SUB_TABS: { id: CreatorTab; label: string }[] = [
@@ -677,7 +674,12 @@ export function CreatorDashboard({
     ) ||
     undefined;
 
-  const [tab, setTab] = useState<CreatorTab>('overview');
+  const [tab, setTab] = useState<CreatorTab>(() =>
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('brief')
+      ? 'campaigns'
+      : 'overview'
+  );
   const [loadingData, setLoadingData] = useState(true);
 
   const [applications, setApplications] = useState<CampaignApplication[]>([]);
@@ -763,6 +765,22 @@ export function CreatorDashboard({
   const [taskPostUrls, setTaskPostUrls] = useState<Record<string, string>>({});
   const [taskBusyId, setTaskBusyId] = useState('');
   const [taskErrors, setTaskErrors] = useState<Record<string, string>>({});
+  // Campaigns section: Explore / Applied / Selected filter + the open
+  // brief (synced to ?brief=<campaignId> so notifications can deep-link
+  // and a shared/refreshed URL reopens the same brief — approval is
+  // still checked before anything private renders).
+  const [campaignFilter, setCampaignFilter] = useState<CampaignFilter>(() =>
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('brief')
+      ? 'selected'
+      : 'explore'
+  );
+  const [briefCampaignId, setBriefCampaignId] = useState<string | null>(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('brief')
+      : null
+  );
+  const [applyingCampaignId, setApplyingCampaignId] = useState('');
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
 
   // Receive / Send (withdraw) modals.
@@ -857,6 +875,24 @@ export function CreatorDashboard({
   useEffect(() => {
     void loadDashboardData();
   }, [firebaseUser?.uid, firebaseUser?.emailVerified]);
+
+  // Legacy tab ids map onto the Campaigns segmented control.
+  useEffect(() => {
+    if (tab === 'programs') setCampaignFilter('explore');
+    else if (tab === 'applications') setCampaignFilter('applied');
+    else if (tab === 'campaigns') setCampaignFilter('selected');
+  }, [tab]);
+
+  // Browser back/forward for the brief URL (?brief=<campaignId>).
+  useEffect(() => {
+    const onPopState = () => {
+      const brief = new URLSearchParams(window.location.search).get('brief');
+      setBriefCampaignId(brief);
+      if (brief) setTab('campaigns');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // The signed-in creator's X profile data (creators doc + daily
   // snapshots) and their own tracked campaign posts. Loads once; a
@@ -1538,14 +1574,14 @@ export function CreatorDashboard({
     task: CampaignTask,
     revisionSub?: Submission,
     urlOverride?: string
-  ) => {
+  ): Promise<boolean> => {
     const url = (urlOverride ?? taskPostUrls[task.taskId] ?? '').trim();
     if (!url) {
       setTaskErrors((prev) => ({
         ...prev,
         [task.taskId]: 'Paste your X post link first.',
       }));
-      return;
+      return false;
     }
     if (!creatorProfile?.walletAddress) {
       setTaskErrors((prev) => ({
@@ -1553,7 +1589,7 @@ export function CreatorDashboard({
         [task.taskId]:
           'Add your USDC wallet address before submitting.',
       }));
-      return;
+      return false;
     }
     setTaskBusyId(task.taskId);
     setTaskErrors((prev) => ({ ...prev, [task.taskId]: '' }));
@@ -1583,16 +1619,18 @@ export function CreatorDashboard({
               ? data.error
               : 'Could not submit this post. Please try again.',
         }));
-        return;
+        return false;
       }
       setTaskPostUrls((prev) => ({ ...prev, [task.taskId]: '' }));
       showToast({ type: 'success', title: 'Task post submitted for review' });
       await loadDashboardData();
+      return true;
     } catch {
       setTaskErrors((prev) => ({
         ...prev,
         [task.taskId]: 'Could not submit this post. Please try again.',
       }));
+      return false;
     } finally {
       setTaskBusyId('');
     }
@@ -1809,6 +1847,58 @@ export function CreatorDashboard({
       showToast({ type: 'error', title: 'Failed to withdraw', description: err?.message });
     } finally {
       setWithdrawBusy(false);
+    }
+  };
+
+  // ---- Campaigns section navigation + apply ----
+  const openCampaignBrief = (campaignId: string) => {
+    setBriefCampaignId(campaignId);
+    setCampaignFilter('selected');
+    setTab('campaigns');
+    window.history.pushState(
+      null,
+      '',
+      `${window.location.pathname}?brief=${encodeURIComponent(campaignId)}`
+    );
+    window.scrollTo({ top: 0 });
+  };
+
+  const closeCampaignBrief = () => {
+    setBriefCampaignId(null);
+    window.history.pushState(null, '', window.location.pathname);
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleSectionNav = (item: (typeof SECTION_MENUS)[number]) => {
+    if (item.id === 'campaigns') {
+      setBriefCampaignId(null);
+      setCampaignFilter('explore');
+      if (new URLSearchParams(window.location.search).get('brief')) {
+        window.history.pushState(null, '', window.location.pathname);
+      }
+    }
+    setTab(item.defaultTab);
+  };
+
+  const handleApplyCampaign = async (campaign: Campaign) => {
+    if (!creatorProfile || applyingCampaignId) return;
+    setApplyingCampaignId(campaign.campaignId);
+    try {
+      await applyToCampaign({ campaign, profile: creatorProfile });
+      showToast({
+        type: 'success',
+        title: 'Application submitted',
+        description: 'The team will review it and notify you if you are selected.',
+      });
+      await loadDashboardData();
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Cannot apply',
+        description: err?.message,
+      });
+    } finally {
+      setApplyingCampaignId('');
     }
   };
 
@@ -2072,7 +2162,7 @@ export function CreatorDashboard({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.defaultTab)}
+                  onClick={() => handleSectionNav(item)}
                   aria-label={item.label}
                   aria-current={active ? 'page' : undefined}
                   className={`group relative w-[52px] h-[52px] rounded-full flex items-center justify-center transition-colors ${
@@ -2214,7 +2304,7 @@ export function CreatorDashboard({
                 <h1 className="font-display text-[26px] font-extrabold text-[#f4f4f4] tracking-[-0.02em] leading-tight truncate">
                   {TAB_META[tab].title}
                 </h1>
-                <p className="text-[13px] text-[#a5a5a5] mt-0.5 truncate">
+                <p className="text-[13px] leading-snug text-[#a5a5a5] mt-0.5">
                   {TAB_META[tab].subtitle}
                 </p>
               </div>
@@ -2248,27 +2338,8 @@ export function CreatorDashboard({
             </div>
           )}
 
-          {/* Sub-tabs inside the Campaigns / Profile sections */}
-          {currentSection === 'campaigns' && (
-            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Campaigns">
-              {CAMPAIGN_SUB_TABS.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === s.id}
-                  onClick={() => setTab(s.id)}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors border ${
-                    tab === s.id
-                      ? 'bg-amber-400 text-zinc-900 border-amber-400'
-                      : 'bg-white/[0.03] text-zinc-300 border-white/[0.08] hover:text-white hover:bg-white/[0.06]'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
+          {/* Sub-tabs inside the Profile section (Campaigns uses its
+              own Explore / Applied / Selected segmented control) */}
           {currentSection === 'profile' && (
             <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Profile">
               {PROFILE_SUB_TABS.map((s) => (
@@ -3160,529 +3231,32 @@ export function CreatorDashboard({
             </div>
           )}
 
-          {tab === 'programs' && (
-            <div className="space-y-6">
-              <div className="flex justify-end">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onNavigate('programs')}
-                >
-                  Open Full Directory
-                </Button>
-              </div>
-
-              {activeCampaigns.length === 0 ? (
-                <EmptyState
-                  title="No Active or Upcoming Campaigns"
-                  description="Check back soon or ask an administrator to publish new programs."
-                />
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {activeCampaigns.map((camp) => {
-                    const existingApp = applications.find(
-                      (a) => a.campaignId === camp.campaignId
-                    );
-                    const remaining = Math.max(0, camp.maxSlots - camp.filledSlots);
-                    const eligibility = campaignEligibility[camp.campaignId];
-                    const notEligible =
-                      isApprovedCreator && eligibility && !eligibility.eligible;
-                    return (
-                      <div
-                        key={camp.campaignId}
-                        className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 flex flex-col justify-between space-y-4"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between text-xs text-zinc-400">
-                            <span>
-                              {camp.projectName} · {camp.platforms.join(' / ')}
-                              {camp.status === 'upcoming' ? ' · Upcoming' : ''}
-                            </span>
-                            <span className="font-mono tabular-nums">
-                              {remaining}/{camp.maxSlots} slots
-                            </span>
-                          </div>
-                          <h2 className="font-display text-base font-semibold text-white">
-                            {camp.title}
-                          </h2>
-                          <p className="text-sm text-zinc-400 line-clamp-2">
-                            {camp.summary}
-                          </p>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-                          <span className="font-mono text-sm font-semibold text-white tabular-nums">
-                            {camp.rewardPool.toLocaleString()} {camp.currency}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            {existingApp ? (
-                              <StatusLabel status={existingApp.status} />
-                            ) : notEligible ? (
-                              <span className="text-right">
-                                <span className="block text-xs font-semibold text-zinc-300">
-                                  Not eligible
-                                </span>
-                                {eligibility?.reason && (
-                                  <span className="block text-[11px] text-zinc-500">
-                                    {eligibility.reason}
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              <Button
-                                size="sm"
-                                disabled={!isApprovedCreator || remaining === 0}
-                                onClick={async () => {
-                                  if (!creatorProfile) return;
-                                  try {
-                                    await applyToCampaign({
-                                      campaign: camp,
-                                      profile: creatorProfile,
-                                    });
-                                    showToast({
-                                      type: 'success',
-                                      title: 'Application submitted',
-                                    });
-                                    await loadDashboardData();
-                                  } catch (err: any) {
-                                    showToast({
-                                      type: 'error',
-                                      title: 'Cannot apply',
-                                      description: err?.message,
-                                    });
-                                  }
-                                }}
-                              >
-                                Apply
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {tab === 'applications' && (
-            <div className="space-y-6">
-              {applications.length === 0 ? (
-                <EmptyState
-                  title="No Applications Yet"
-                  description="Explore open creator programs and submit your first campaign application."
-                  actionLabel="Explore Programs"
-                  onAction={() => setTab('programs')}
-                />
-              ) : (
-                <div className="rounded-xl bg-[#111115] border border-white/[0.08] overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
-                        <th className="py-3 px-4 font-medium">Campaign</th>
-                        <th className="py-3 px-4 font-medium">Status</th>
-                        <th className="py-3 px-4 font-medium">Feedback</th>
-                        <th className="py-3 px-4 font-medium text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/[0.06] text-sm">
-                      {applications.map((app) => (
-                        <tr key={app.appId}>
-                          <td className="py-3.5 px-4 font-medium text-white">
-                            {app.campaignTitle}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <StatusLabel status={app.status} />
-                          </td>
-                          <td className="py-3.5 px-4 text-xs text-zinc-400">
-                            {app.adminFeedback || '—'}
-                          </td>
-                          <td className="py-3.5 px-4 text-right">
-                            {app.status === 'pending' ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setWithdrawTarget(app)}
-                              >
-                                Withdraw
-                              </Button>
-                            ) : app.status === 'approved' ? (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => {
-                                  setSubForm((p) => ({
-                                    ...p,
-                                    campaignId: app.campaignId,
-                                  }));
-                                  setTab('submissions');
-                                }}
-                              >
-                                Submit Work
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-zinc-500">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-
-          {tab === 'campaigns' && (
-            <div className="space-y-6">
-              {approvedApplications.length === 0 ? (
-                <EmptyState
-                  title="No Approved Campaigns Yet"
-                  description="Once an admin approves one of your campaign applications, it will appear here for deliverable submission."
-                  actionLabel="Explore Programs"
-                  onAction={() => setTab('programs')}
-                />
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {approvedApplications.map((app) => (
-                    <div
-                      key={app.appId}
-                      className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 flex flex-col justify-between space-y-4"
-                    >
-                      <div className="space-y-1.5">
-                        <StatusLabel status={app.status} />
-                        <h2 className="font-display text-base font-semibold text-white">
-                          {app.campaignTitle}
-                        </h2>
-                        <p className="text-xs text-zinc-400">
-                          Approved participant · @{app.creatorUsername}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setSubForm((p) => ({ ...p, campaignId: app.campaignId }));
-                          setTab('submissions');
-                        }}
-                      >
-                        Submit Campaign Deliverable
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {/* Campaign tasks — private briefs for approved
-                  participants only (rules + API enforce). */}
-              {approvedApplications.length > 0 && (
-                <div className="space-y-4">
-                  <h2 className="font-display text-lg font-semibold text-white">
-                    Campaign Tasks
-                  </h2>
-                  {campaignTasks.length === 0 ? (
-                    <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 text-sm text-zinc-400">
-                      No tasks for your approved campaigns yet.
-                    </div>
-                  ) : (
-                    campaignTasks.map((task) => {
-                      const app = approvedApplications.find(
-                        (a) => a.campaignId === task.campaignId
-                      );
-                      const taskSubs = submissions.filter(
-                        (sub) => sub.taskId === task.taskId
-                      );
-                      const activeCount = taskSubs.filter(
-                        (sub) => sub.status !== 'rejected'
-                      ).length;
-                      const approvedCount = taskSubs.filter(
-                        (sub) => sub.status === 'approved'
-                      ).length;
-                      const revisionSub = taskSubs.find(
-                        (sub) => sub.status === 'revision_requested'
-                      );
-                      const deadlineMs = /^\d{4}-\d{2}-\d{2}$/.test(task.deadline)
-                        ? Date.parse(`${task.deadline}T23:59:59.999Z`)
-                        : Date.parse(task.deadline);
-                      const deadlinePassed =
-                        Number.isFinite(deadlineMs) && Date.now() > deadlineMs;
-                      const canSubmit =
-                        !deadlinePassed &&
-                        (Boolean(revisionSub) || activeCount < task.postsRequired);
-                      const taskStatus =
-                        approvedCount >= task.postsRequired
-                          ? 'approved'
-                          : revisionSub
-                            ? 'revision_requested'
-                            : taskSubs.some((sub) => sub.status === 'pending_review')
-                              ? 'pending_review'
-                              : taskSubs.length > 0 &&
-                                  taskSubs.every((sub) => sub.status === 'rejected')
-                                ? 'rejected'
-                                : null;
-                      return (
-                        <div
-                          key={task.taskId}
-                          className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-3"
-                        >
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="space-y-1 min-w-0">
-                              <p className="text-xs text-zinc-500">
-                                {app?.campaignTitle || 'Campaign'}
-                              </p>
-                              <h3 className="font-display text-base font-semibold text-white">
-                                {task.title}
-                              </h3>
-                              <p className="text-xs text-zinc-400">
-                                Deadline: {task.deadline}
-                                {deadlinePassed ? ' (passed)' : ''} ·{' '}
-                                {approvedCount}/{task.postsRequired} posts approved
-                                {task.rewardAmount
-                                  ? ` · Reward ${task.rewardAmount} ${task.rewardCurrency || 'USDC'}`
-                                  : ''}
-                              </p>
-                            </div>
-                            {taskStatus ? (
-                              <StatusLabel status={taskStatus} />
-                            ) : (
-                              <span className="text-xs font-semibold text-zinc-300">
-                                Not submitted
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm text-zinc-300 whitespace-pre-line">
-                            {task.instructions}
-                          </p>
-                          {(task.hashtags?.length || task.mentions?.length) ? (
-                            <p className="text-xs text-zinc-400">
-                              {task.hashtags?.length
-                                ? `Hashtags: ${task.hashtags.join(' ')}`
-                                : ''}
-                              {task.hashtags?.length && task.mentions?.length
-                                ? ' · '
-                                : ''}
-                              {task.mentions?.length
-                                ? `Mentions: ${task.mentions.join(' ')}`
-                                : ''}
-                            </p>
-                          ) : null}
-                          {task.dos && (
-                            <p className="text-xs text-zinc-400 whitespace-pre-line">
-                              <span className="font-semibold text-zinc-200">Dos:</span>{' '}
-                              {task.dos}
-                            </p>
-                          )}
-                          {task.donts && (
-                            <p className="text-xs text-zinc-400 whitespace-pre-line">
-                              <span className="font-semibold text-zinc-200">
-                                Don&apos;ts:
-                              </span>{' '}
-                              {task.donts}
-                            </p>
-                          )}
-                          {task.referenceLinks && task.referenceLinks.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                              {task.referenceLinks.map((link, i) => (
-                                <a
-                                  key={`${link.url}-${i}`}
-                                  href={link.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-xs text-amber-400 hover:underline"
-                                >
-                                  {link.label || link.url}
-                                </a>
-                              ))}
-                            </div>
-                          )}
-                          {taskSubs.length > 0 && (
-                            <div className="space-y-1.5 border-t border-white/[0.06] pt-3">
-                              {taskSubs.map((sub) => (
-                                <div
-                                  key={sub.submissionId}
-                                  className="flex flex-wrap items-center gap-2 text-xs"
-                                >
-                                  <StatusLabel status={sub.status} />
-                                  <a
-                                    href={sub.postUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-amber-400 hover:underline truncate"
-                                  >
-                                    {sub.postUrl}
-                                  </a>
-                                  {sub.adminFeedback && (
-                                    <span className="text-amber-300">
-                                      Reviewer note: {sub.adminFeedback}
-                                    </span>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          {!creatorProfile?.walletAddress && (
-                            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2">
-                              <p className="text-xs text-amber-200">
-                                Add your USDC wallet address before submitting
-                                task posts.
-                              </p>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => setReceiveOpen(true)}
-                              >
-                                Add Wallet
-                              </Button>
-                            </div>
-                          )}
-                          {canSubmit && (
-                            <div className="space-y-2">
-                              <div className="flex flex-col sm:flex-row gap-2">
-                                <input
-                                  type="url"
-                                  value={taskPostUrls[task.taskId] || ''}
-                                  onChange={(e) =>
-                                    setTaskPostUrls((prev) => ({
-                                      ...prev,
-                                      [task.taskId]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="https://x.com/username/status/..."
-                                  aria-label={`Submit post link for ${task.title}`}
-                                  className={`${inputBaseClass} flex-1`}
-                                />
-                                <Button
-                                  size="sm"
-                                  disabled={taskBusyId === task.taskId}
-                                  onClick={() =>
-                                    void handleTaskSubmit(task, revisionSub)
-                                  }
-                                >
-                                  {taskBusyId === task.taskId
-                                    ? 'Submitting...'
-                                    : revisionSub
-                                      ? 'Resubmit Post Link'
-                                      : 'Submit Post Link'}
-                                </Button>
-                              </div>
-                              {taskErrors[task.taskId] && (
-                                <p className="text-sm text-rose-400">
-                                  {taskErrors[task.taskId]}
-                                </p>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-              {/* My campaign posts — the creator's own tracked posts
-                  (campaignPosts, filtered by their UID). Each row links
-                  to the X post and shows its status + tracked metrics;
-                  missing metrics show "—". Submit a new post URL below —
-                  the server verifies it belongs to the connected X
-                  account. */}
-              <div className="space-y-4">
-                <h2 className="font-display text-lg font-semibold text-white">
-                  My campaign posts
-                </h2>
-                {approvedApplications.length > 0 && (
-                  <form
-                    onSubmit={handleCampaignPostSubmit}
-                    className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-4"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField label="Approved Campaign" required>
-                        <select
-                          value={postCampaignId}
-                          onChange={(e) => setPostCampaignId(e.target.value)}
-                          className={inputBaseClass}
-                        >
-                          <option value="">Select campaign...</option>
-                          {approvedApplications.map((a) => (
-                            <option key={a.appId} value={a.campaignId}>
-                              {a.campaignTitle}
-                            </option>
-                          ))}
-                        </select>
-                      </FormField>
-                      <FormField label="X Post URL" required>
-                        <input
-                          type="url"
-                          value={postUrl}
-                          onChange={(e) => setPostUrl(e.target.value)}
-                          placeholder="https://x.com/username/status/..."
-                          className={inputBaseClass}
-                        />
-                      </FormField>
-                    </div>
-                    {postError && (
-                      <p className="text-sm text-rose-400">{postError}</p>
-                    )}
-                    <Button type="submit" disabled={postBusy}>
-                      {postBusy ? 'Submitting...' : 'Submit Post for Tracking'}
-                    </Button>
-                  </form>
-                )}
-                {myCampaignPosts.length === 0 ? (
-                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 text-sm text-zinc-400">
-                    No campaign posts tracked yet. Submit an X post URL above
-                    to start tracking it.
-                  </div>
-                ) : (
-                  <div className="rounded-xl bg-[#111115] border border-white/[0.08] divide-y divide-white/[0.06]">
-                    {myCampaignPosts.map((post) => (
-                      <div
-                        key={post.id}
-                        className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-white truncate">
-                            <a
-                              href={post.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-amber-400 hover:underline"
-                            >
-                              View post on X
-                            </a>
-                          </p>
-                          <p className="text-xs text-zinc-400 mt-0.5">
-                            Status: {post.status}
-                            {post.metrics?.fetchedAt
-                              ? ` · Updated ${formatRelativeTime(post.metrics.fetchedAt) ?? '—'}`
-                              : ''}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-5 text-xs font-mono tabular-nums text-zinc-300 shrink-0">
-                          <span>
-                            {post.metrics?.views != null
-                              ? `${formatNumberCompact(post.metrics.views)} views`
-                              : '— views'}
-                          </span>
-                          <span>
-                            {post.metrics?.likes != null
-                              ? `${formatNumberCompact(post.metrics.likes)} likes`
-                              : '— likes'}
-                          </span>
-                          <span>
-                            {post.metrics?.replies != null
-                              ? `${formatNumberCompact(post.metrics.replies)} replies`
-                              : '— replies'}
-                          </span>
-                          <span>
-                            {post.metrics?.reposts != null
-                              ? `${formatNumberCompact(post.metrics.reposts)} reposts`
-                              : '— reposts'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
+          {(tab === 'programs' || tab === 'applications' || tab === 'campaigns') && (
+            <CampaignsSection
+              campaigns={activeCampaigns}
+              applications={applications}
+              eligibility={campaignEligibility}
+              tasks={campaignTasks}
+              submissions={submissions}
+              rewards={rewards}
+              campaignPosts={myCampaignPosts}
+              isApprovedCreator={isApprovedCreator}
+              hasWallet={Boolean(creatorProfile?.walletAddress)}
+              loading={loadingData}
+              filter={campaignFilter}
+              onFilterChange={setCampaignFilter}
+              briefCampaignId={briefCampaignId}
+              onOpenBrief={openCampaignBrief}
+              onCloseBrief={closeCampaignBrief}
+              onApply={handleApplyCampaign}
+              applyingId={applyingCampaignId}
+              onWithdraw={setWithdrawTarget}
+              onSubmitTask={handleTaskSubmit}
+              taskBusyId={taskBusyId}
+              taskErrors={taskErrors}
+              onAddWallet={openReceive}
+              onOpenDirectory={() => onNavigate('programs')}
+            />
           )}
 
           {tab === 'submissions' && (
@@ -4013,15 +3587,30 @@ export function CreatorDashboard({
                           {n.message}
                         </p>
                       </div>
-                      {!n.isRead && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => void markNotificationRead(n.notificationId)}
-                        >
-                          Mark Read
-                        </Button>
-                      )}
+                      <div className="flex shrink-0 flex-col items-end gap-1.5">
+                        {n.linkView?.startsWith('campaign-brief:') && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              void markNotificationRead(n.notificationId);
+                              openCampaignBrief(
+                                n.linkView!.slice('campaign-brief:'.length)
+                              );
+                            }}
+                          >
+                            View Brief
+                          </Button>
+                        )}
+                        {!n.isRead && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void markNotificationRead(n.notificationId)}
+                          >
+                            Mark Read
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -4077,7 +3666,7 @@ export function CreatorDashboard({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.defaultTab)}
+                onClick={() => handleSectionNav(item)}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex items-center gap-2 rounded-full transition-colors min-h-[46px] ${

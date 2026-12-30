@@ -1564,3 +1564,24 @@ html.light .cta-flowing {
 }
 .cta-horizon-glow { filter: none; }
 .cta-horizon-travel { filter: drop-shadow(0 0 7px rgba(250,204,21,0.95)); }
+
+/* Selected campaign card: animated gold border + soft glow. */
+@keyframes campaign-selected-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(245, 184, 46, 0.55), 0 0 22px rgba(245, 184, 46, 0.14); }
+  50% { box-shadow: 0 0 0 1px rgba(245, 184, 46, 0.95), 0 0 38px rgba(245, 184, 46, 0.28); }
+}
+.campaign-selected-card {
+  border: 1px solid rgba(245, 184, 46, 0.75);
+  background-image: linear-gradient(160deg, rgba(245, 184, 46, 0.09), rgba(245, 184, 46, 0) 55%);
+  animation: campaign-selected-glow 2.6s ease-in-out infinite;
+}
+.campaign-gold-btn {
+  background-color: #f5b82e !important;
+  color: #1a1200 !important;
+}
+.campaign-gold-btn:hover:not(:disabled) {
+  background-color: #ffc94d !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .campaign-selected-card { animation: none; }
+}
