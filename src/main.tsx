@@ -3,6 +3,7 @@ import { PrivyProvider } from '@privy-io/react-auth';
 import App from './App.tsx';
 import './index.css';
 import { PRIVY_APP_ID, PRIVY_X_ENABLED } from './lib/privy';
+import { base } from 'viem/chains';
 
 // X sign-in runs through Privy (no Twitter Developer App needed).
 // Until the Privy App ID is set, the app renders exactly as before
@@ -16,6 +17,8 @@ const root = (
       appId={PRIVY_APP_ID}
       config={{
         loginMethods: ['twitter', 'google'],
+        defaultChain: base,
+        supportedChains: [base],
         appearance: { theme: 'dark', accentColor: '#f59e0b' },
         embeddedWallets: {
           // Auto-create an EVM wallet for users without one. NOTE: this

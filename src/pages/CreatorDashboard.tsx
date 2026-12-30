@@ -230,12 +230,33 @@ function usdcToRaw(amountStr: string): bigint | null {
   return BigInt(whole || '0') * 1000000n + BigInt((frac + '000000').slice(0, 6) || '0');
 }
 
-/** Raw wei -> readable ETH string (up to 6 decimals, no trailing zeros). */
+/** Raw wei -> readable ETH string. Adaptive decimals (up to 12) so a
+ * tiny gas fee never truncates to "0" — e.g. 4200000000 wei shows
+ * "0.0000042", not "0". A positive amount below 1e-12 ETH shows as
+ * "<0.000000000001" rather than 0. */
 function formatEth(wei: bigint): string {
+  if (wei === 0n) return '0';
   const whole = wei / 1000000000000000000n;
   const frac = wei % 1000000000000000000n;
-  const fracStr = frac.toString().padStart(18, '0').slice(0, 6).replace(/0+$/, '');
+  const fracStr = frac.toString().padStart(18, '0').slice(0, 12).replace(/0+$/, '');
+  if (!fracStr && whole === 0n) return '<0.000000000001';
   return fracStr ? `${whole.toString()}.${fracStr}` : whole.toString();
+}
+
+/** ETH decimal string -> wei (18 decimals), exact via BigInt, never float. */
+function ethToWei(amountStr: string): bigint | null {
+  const s = amountStr.trim();
+  if (!/^\d+(\.\d{1,18})?$/.test(s)) return null;
+  const [whole = '0', frac = ''] = s.split('.');
+  return BigInt(whole || '0') * 1000000000000000000n + BigInt((frac + '000000000000000000').slice(0, 18) || '0');
+}
+
+/** USD value of a wei amount at a live ETH price. "< $0.01" under a cent. */
+function formatFeeUsd(wei: bigint, ethPriceUsd: number | null): string | null {
+  if (ethPriceUsd === null || !(ethPriceUsd > 0)) return null;
+  const usd = (Number(wei) / 1e18) * ethPriceUsd;
+  if (usd > 0 && usd < 0.01) return '< $0.01';
+  return `$${usd.toFixed(usd < 1 ? 4 : 2)}`;
 }
 
 /** Robustly turn a Firestore Timestamp / string / number into a Date. */
@@ -727,6 +748,10 @@ export function CreatorDashboard({
   const [sendDest, setSendDest] = useState('');
   const [sendErrors, setSendErrors] = useState<{ amount?: string; dest?: string }>({});
   const [sendBusy, setSendBusy] = useState(false);
+  // Selected wallet token (Base only): drives the wallet card balance,
+  // the Payout button label and the whole payout modal.
+  const [selectedToken, setSelectedToken] = useState<'USDC' | 'ETH'>('USDC');
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
   // Mobile-only: hide the balance amount behind the eye toggle.
   const [balanceHidden, setBalanceHidden] = useState(false);
   // Three-dot wallet options sheet (recovery phrase reveal + address).
@@ -989,6 +1014,7 @@ export function CreatorDashboard({
   // to Paid/Pending) and in the My Wallet card, so the creator always
   // sees how much ETH they have for fees without opening Payout.
   const [ethBalance, setEthBalance] = useState<string | null>(null);
+  const [ethBalanceWei, setEthBalanceWei] = useState<bigint | null>(null);
   const [ethBalanceLoading, setEthBalanceLoading] = useState(true);
 
   useEffect(() => {
@@ -1023,7 +1049,7 @@ export function CreatorDashboard({
           if (!res.ok) continue;
           const body = (await res.json()) as { result?: unknown };
           if (typeof body.result === 'string' && /^0x[0-9a-fA-F]+$/.test(body.result)) {
-            if (!cancelled) setEthBalance(formatEth(BigInt(body.result)));
+            if (!cancelled) { setEthBalanceWei(BigInt(body.result)); setEthBalance(formatEth(BigInt(body.result))); }
             return;
           }
         } catch {
@@ -1048,17 +1074,24 @@ export function CreatorDashboard({
   // via a Base RPC, multiplies by the live gas price, and also reads
   // the wallet's ETH balance so we can warn when it cannot cover gas.
   // A 20% buffer is added to the estimate (actual gas varies slightly).
-  const [gasFeeEth, setGasFeeEth] = useState<string | null>(null);
+  const [gasFeeWei, setGasFeeWei] = useState<bigint | null>(null);
   const [gasLoading, setGasLoading] = useState(false);
-  const [ethBalEth, setEthBalEth] = useState<string | null>(null);
+  const [gasFailed, setGasFailed] = useState(false);
+  const [ethPriceUsd, setEthPriceUsd] = useState<number | null>(null);
+  const [priceFailed, setPriceFailed] = useState(false);
+  // Embedded-wallet balances (the only wallet that can send).
+  const [embeddedEthWei, setEmbeddedEthWei] = useState<bigint | null>(null);
+  const [embeddedUsdcRaw, setEmbeddedUsdcRaw] = useState<bigint | null>(null);
+  const embeddedAddress = findEmbeddedWallet(wallets)?.address || '';
+  const savedWalletMismatch =
+    Boolean(walletAddress) && Boolean(embeddedAddress) &&
+    walletAddress.toLowerCase() !== embeddedAddress.toLowerCase();
 
   useEffect(() => {
-    if (sendStep !== 2 || !sendOpen) return;
-    const rawAmount = usdcToRaw(sendAmount);
-    const dest = sendDest.trim();
-    if (!walletAddress || rawAmount === null || rawAmount <= 0n || !dest) return;
+    if (!sendOpen || !embeddedAddress) return;
     let cancelled = false;
     setGasLoading(true);
+    setGasFailed(false);
     const rpcs = [
       'https://mainnet.base.org',
       'https://base.publicnode.com',
@@ -1067,10 +1100,15 @@ export function CreatorDashboard({
       'https://base.drpc.org',
     ];
     const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
-    const data =
-      '0xa9059cbb' +
-      dest.slice(2).toLowerCase().padStart(64, '0') +
-      rawAmount.toString(16).padStart(64, '0');
+    const dest = /^0x[0-9a-fA-F]{40}$/.test(sendDest.trim()) ? sendDest.trim() : embeddedAddress;
+    const isEth = selectedToken === 'ETH';
+    const rawAmount = isEth ? (ethToWei(sendAmount) ?? 0n) : (usdcToRaw(sendAmount) ?? 0n);
+    const data = isEth
+      ? '0x'
+      : '0xa9059cbb' + dest.slice(2).toLowerCase().padStart(64, '0') + rawAmount.toString(16).padStart(64, '0');
+    const txParams = isEth
+      ? { from: embeddedAddress, to: dest, value: '0x' + rawAmount.toString(16) }
+      : { from: embeddedAddress, to: usdc, data };
     const rpcCall = async (method: string, params: unknown[]): Promise<string> => {
       for (const rpc of rpcs) {
         try {
@@ -1082,41 +1120,64 @@ export function CreatorDashboard({
           });
           if (!res.ok) continue;
           const body = (await res.json()) as { result?: unknown };
-          if (typeof body.result === 'string' && /^0x[0-9a-fA-F]+$/.test(body.result)) {
-            return body.result;
-          }
-        } catch {
-          // try the next RPC
-        }
+          if (typeof body.result === 'string' && /^0x[0-9a-fA-F]+$/.test(body.result)) return body.result;
+        } catch { /* next RPC */ }
       }
       throw new Error('all RPCs failed');
     };
     (async () => {
       try {
-        const [gasHex, priceHex, balHex] = await Promise.all([
-          rpcCall('eth_estimateGas', [{ from: walletAddress, to: usdc, data }]),
+        // L1 data fee via Base GasPriceOracle getL1Fee(bytes) 0x49948e0e,
+        // fed the tx calldata bytes as an approximation of the unsigned tx.
+        const payload = data.slice(2);
+        const l1Data =
+          '0x49948e0e' +
+          (32).toString(16).padStart(64, '0') +
+          (payload.length / 2).toString(16).padStart(64, '0') +
+          payload.padEnd(Math.ceil(payload.length / 64) * 64 || 64, '0');
+        const [gasHex, priceHex, balHex, usdcHex, l1Hex] = await Promise.all([
+          rpcCall('eth_estimateGas', [txParams]).catch(() => isEth ? '0x5208' : '0x11170'),
           rpcCall('eth_gasPrice', []),
-          rpcCall('eth_getBalance', [walletAddress, 'latest']),
+          rpcCall('eth_getBalance', [embeddedAddress, 'latest']),
+          rpcCall('eth_call', [{ to: usdc, data: '0x70a08231' + embeddedAddress.slice(2).toLowerCase().padStart(64, '0') }, 'latest']),
+          rpcCall('eth_call', [{ to: '0x420000000000000000000000000000000000000F', data: l1Data }, 'latest']).catch(() => '0x0'),
         ]);
         if (cancelled) return;
-        const gas = BigInt(gasHex);
-        const price = BigInt(priceHex);
-        const feeWei = (gas * price * 120n) / 100n; // +20% buffer
-        setGasFeeEth(formatEth(feeWei));
-        setEthBalEth(formatEth(BigInt(balHex)));
+        const l2Fee = BigInt(gasHex) * BigInt(priceHex);
+        const total = l2Fee + BigInt(l1Hex);
+        setGasFeeWei((total * 120n) / 100n); // +20% safety buffer
+        setEmbeddedEthWei(BigInt(balHex));
+        setEmbeddedUsdcRaw(BigInt(usdcHex));
       } catch {
-        if (!cancelled) {
-          setGasFeeEth(null);
-          setEthBalEth(null);
-        }
+        if (!cancelled) { setGasFeeWei(null); setGasFailed(true); }
       } finally {
         if (!cancelled) setGasLoading(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [sendStep, sendOpen, sendAmount, sendDest, walletAddress]);
+    // Live ETH price for USD fee display — never hardcoded.
+    fetch('https://api.coinbase.com/v2/prices/ETH-USD/spot', { signal: AbortSignal.timeout(10000) })
+      .then((r) => r.json())
+      .then((j) => {
+        const amt = Number(j?.data?.amount);
+        if (!cancelled) {
+          if (amt > 0) { setEthPriceUsd(amt); setPriceFailed(false); }
+          else setPriceFailed(true);
+        }
+      })
+      .catch(() => { if (!cancelled) setPriceFailed(true); });
+    return () => { cancelled = true; };
+  }, [sendOpen, sendStep, sendAmount, sendDest, selectedToken, embeddedAddress]);
+
+  const gasFeeEth = gasFeeWei === null ? null : formatEth(gasFeeWei);
+  const ethBalEth = embeddedEthWei === null ? null : formatEth(embeddedEthWei);
+  const feeUsdLabel = gasFeeWei === null ? null : formatFeeUsd(gasFeeWei, ethPriceUsd);
+  // Insufficient gas: USDC send needs fee in ETH; ETH send needs amount+fee.
+  const sendAmountWei = selectedToken === 'ETH' ? ethToWei(sendAmount) : null;
+  const gasInsufficient =
+    gasFeeWei !== null && embeddedEthWei !== null &&
+    (selectedToken === 'USDC'
+      ? embeddedEthWei < gasFeeWei
+      : sendAmountWei !== null && sendAmountWei > 0n && sendAmountWei + gasFeeWei > embeddedEthWei);
 
   // Privy: send a transaction from the creator's embedded wallet.
   // MUST live up here (before the early returns below) — a Hook placed
@@ -1758,7 +1819,7 @@ export function CreatorDashboard({
       showToast({
         type: 'error',
         title: 'Add your payout wallet first',
-        description: 'Set your USDC wallet address in Receive before withdrawing.',
+        description: 'Set your wallet address in Receive before withdrawing.',
       });
       openReceive();
       return;
@@ -1775,16 +1836,27 @@ export function CreatorDashboard({
    * this is a direct wallet-to-wallet transfer. */
   const handleSendNext = () => {
     const errs: { amount?: string; dest?: string } = {};
-    const rawAmount = usdcToRaw(sendAmount);
-    const availableRaw = usdcToRaw(walletBalance ?? '0');
-    const availableNum = Number(walletBalance ?? '0');
-    if (rawAmount === null || rawAmount <= 0n) {
-      errs.amount = 'Enter an amount greater than 0 USDC';
-    } else if (availableRaw !== null && rawAmount > availableRaw) {
-      errs.amount = `Amount exceeds wallet balance (${availableNum.toLocaleString(undefined, {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })} USDC)`;
+    if (!embeddedAddress) {
+      errs.amount = 'No embedded wallet found. Connect X to create your wallet before sending.';
+    } else if (savedWalletMismatch) {
+      errs.amount = 'Your saved payout address is different from your embedded wallet, so sending is disabled. Only the embedded wallet can send.';
+    } else if (selectedToken === 'ETH') {
+      const wei = ethToWei(sendAmount);
+      if (wei === null || wei <= 0n) {
+        errs.amount = 'Enter an amount greater than 0 ETH';
+      } else if (embeddedEthWei !== null && wei > embeddedEthWei) {
+        errs.amount = `Amount exceeds wallet balance (${formatEth(embeddedEthWei)} ETH)`;
+      } else if (gasFeeWei !== null && embeddedEthWei !== null && wei + gasFeeWei > embeddedEthWei) {
+        errs.amount = 'Amount leaves no ETH for the network fee. Lower the amount or use Max.';
+      }
+    } else {
+      const rawAmount = usdcToRaw(sendAmount);
+      const availableRaw = embeddedUsdcRaw ?? usdcToRaw(walletBalance ?? '0');
+      if (rawAmount === null || rawAmount <= 0n) {
+        errs.amount = 'Enter an amount greater than 0 USDC';
+      } else if (availableRaw !== null && rawAmount > availableRaw) {
+        errs.amount = `Amount exceeds wallet balance (${walletBalance ?? '0'} USDC)`;
+      }
     }
     const dest = sendDest.trim();
     if (!dest) {
@@ -1796,8 +1868,21 @@ export function CreatorDashboard({
       }
     }
     setSendErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    if (Object.keys(errs).length > 0 || gasInsufficient) return;
     setSendStep(2);
+  };
+
+  const handleSendMax = () => {
+    if (selectedToken === 'ETH') {
+      if (embeddedEthWei === null || gasFeeWei === null) return;
+      const max = embeddedEthWei - gasFeeWei;
+      setSendAmount(max > 0n ? formatEth(max) : '0');
+    } else if (embeddedUsdcRaw !== null) {
+      const whole = embeddedUsdcRaw / 1000000n;
+      const frac = (embeddedUsdcRaw % 1000000n).toString().padStart(6, '0').replace(/0+$/, '');
+      setSendAmount(frac ? `${whole}.${frac}` : whole.toString());
+    }
+    setSendErrors((prev) => ({ ...prev, amount: undefined }));
   };
 
   /** Step 2 Done — sends the USDC DIRECTLY on-chain from the creator's
@@ -1805,32 +1890,40 @@ export function CreatorDashboard({
    * request: the user signs in Privy's prompt and the tx broadcasts.
    * Needs a little Base ETH in the wallet for gas. */
   const handleSendConfirm = async () => {
-    const rawAmount = usdcToRaw(sendAmount);
     const dest = sendDest.trim();
-    const from = walletAddress;
-    if (!from || rawAmount === null || rawAmount <= 0n || !dest) return;
+    const from = embeddedAddress;
+    if (!from || !dest || savedWalletMismatch || gasInsufficient) return;
     setSendBusy(true);
     try {
-      const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
-      const data =
-        '0xa9059cbb' +
-        dest.slice(2).toLowerCase().padStart(64, '0') +
-        rawAmount.toString(16).padStart(64, '0');
-      const { hash } = await sendTransaction(
-        {
-          to: usdc as `0x${string}`,
-          data: data as `0x${string}`,
-          value: 0n,
-          chainId: 8453,
-        },
-        { address: from }
-      );
+      let hash: string;
+      if (selectedToken === 'ETH') {
+        const wei = ethToWei(sendAmount);
+        if (wei === null || wei <= 0n) return;
+        if (embeddedEthWei !== null && gasFeeWei !== null && wei + gasFeeWei > embeddedEthWei) {
+          showToast({ type: 'error', title: 'Not enough ETH for amount + fee', description: 'Lower the amount so the network fee is covered.' });
+          return;
+        }
+        ({ hash } = await sendTransaction(
+          { to: dest as `0x${string}`, value: wei, chainId: 8453 },
+          { address: from },
+        ));
+      } else {
+        const rawAmount = usdcToRaw(sendAmount);
+        if (rawAmount === null || rawAmount <= 0n) return;
+        const usdc = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+        const data =
+          '0xa9059cbb' +
+          dest.slice(2).toLowerCase().padStart(64, '0') +
+          rawAmount.toString(16).padStart(64, '0');
+        ({ hash } = await sendTransaction(
+          { to: usdc as `0x${string}`, data: data as `0x${string}`, value: 0n, chainId: 8453 },
+          { address: from },
+        ));
+      }
       showToast({
         type: 'success',
-        title: 'USDC sent on-chain',
-        description: `${Number(sendAmount).toLocaleString()} USDC → ${truncateWallet(
-          dest
-        )} · tx ${hash.slice(0, 10)}…`,
+        title: `${selectedToken} sent on-chain`,
+        description: `${sendAmount} ${selectedToken} → ${truncateWallet(dest)} · tx ${hash.slice(0, 10)}…`,
       });
       setSendAmount('');
       setSendDest('');
@@ -1840,8 +1933,7 @@ export function CreatorDashboard({
       await loadDashboardData();
     } catch (err: any) {
       const msg = String(err?.message || err || '');
-      const isGas =
-        /insufficient funds|insufficient balance|gas|exceeds balance|intrinsic gas/i.test(msg);
+      const isGas = /insufficient funds|insufficient balance|gas|exceeds balance|intrinsic gas/i.test(msg);
       showToast({
         type: 'error',
         title: 'Payout failed',
@@ -1863,7 +1955,7 @@ export function CreatorDashboard({
               52×52 icon buttons, active = gold fill / dark ink. */}
           <nav
             aria-label="Creator dashboard navigation"
-            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-8 self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0 relative z-40"
+            className="hidden lg:flex flex-col items-center gap-1.5 sticky top-8 self-start rounded-full bg-[#121212] border border-[#262626] cd-dock-shadow px-2 py-2.5 shrink-0"
           >
             {/* Home — gold Akatsuki cloud. The site navbar is hidden on
                 the dashboard, so this is the way back to the public site. */}
@@ -1879,7 +1971,7 @@ export function CreatorDashboard({
                 aria-hidden="true"
                 className="w-[34px] h-[22px] object-contain"
               />
-              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
+              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
                 Home
               </span>
             </button>
@@ -1906,7 +1998,7 @@ export function CreatorDashboard({
                       {pendingApplications.length}
                     </span>
                   )}
-                  <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
+                  <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
                     {item.label}
                   </span>
                 </button>
@@ -1939,7 +2031,7 @@ export function CreatorDashboard({
               className="group relative w-[52px] h-[52px] rounded-full flex items-center justify-center text-[#a5a5a5] hover:text-[#f4f4f4] hover:bg-white/[0.06] transition-colors"
             >
               <LogOut className="w-[22px] h-[22px] shrink-0" />
-              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-50">
+              <span className="pointer-events-none absolute left-[calc(100%+14px)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-[#171717] border border-[#262626] px-3 py-1.5 text-xs font-semibold text-[#f4f4f4] opacity-0 group-hover:opacity-100 transition-opacity shadow-xl z-10">
                 Sign Out
               </span>
             </button>
@@ -2203,9 +2295,23 @@ export function CreatorDashboard({
                 <div className="relative">
                   {/* Mobile top row: USDC selector + week badge */}
                   <div className="lg:hidden flex items-center justify-between gap-2 mb-5">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13px] font-semibold text-[#f4f4f4] min-h-[40px]">
-                      <span className="w-[9px] h-[9px] rounded-full bg-[#F5B82E] dark:bg-white" />
-                      USDC Wallet
+                    <span className="relative">
+                      <button type="button" onClick={() => setWalletMenuOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={walletMenuOpen} className="inline-flex items-center gap-2 rounded-full border border-[#262626] bg-[#171717] px-3.5 py-2 text-[13px] font-semibold text-[#f4f4f4] min-h-[40px]">
+                        <span className={`w-[9px] h-[9px] rounded-full ${selectedToken === 'USDC' ? 'bg-[#F5B82E] dark:bg-white' : 'bg-[#627EEA]'}`} />
+                        {selectedToken} Wallet
+                        <span aria-hidden="true" className="text-[#a5a5a5]">▾</span>
+                      </button>
+                      {walletMenuOpen && (
+                        <span role="listbox" className="absolute left-0 top-[calc(100%+6px)] z-20 block w-44 rounded-2xl border border-[#262626] bg-[#171717] p-1.5 shadow-2xl">
+                          {(['USDC', 'ETH'] as const).map((t) => (
+                            <button key={t} type="button" role="option" aria-selected={selectedToken === t} onClick={() => { setSelectedToken(t); setWalletMenuOpen(false); }} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold ${selectedToken === t ? 'bg-white/[0.08] text-[#f4f4f4]' : 'text-[#a5a5a5]'}`}>
+                              <span className={`w-[9px] h-[9px] rounded-full ${t === 'USDC' ? 'bg-[#F5B82E]' : 'bg-[#627EEA]'}`} />
+                              {t} Wallet
+                              <span className="ml-auto text-[11px] text-[#a5a5a5]">Base</span>
+                            </button>
+                          ))}
+                        </span>
+                      )}
                     </span>
                     {weekEarnings > 0 && (
                       <span className="rounded-full border border-[#5fe08a]/40 bg-[#5fe08a]/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#5fe08a] whitespace-nowrap">
@@ -2221,10 +2327,10 @@ export function CreatorDashboard({
                           {balanceHidden ? (
                             '••.••'
                           ) : (
-                            <>{walletBalance ?? '—'}</>
+                            <>{selectedToken === 'USDC' ? (walletBalance ?? '—') : (ethBalance ?? '—')}</>
                           )}
                           <span className="font-display font-bold text-[24px] text-[#f4f4f4] ml-3.5">
-                            USDC
+                            {selectedToken}
                           </span>
                         </p>
                         <button
@@ -2272,7 +2378,7 @@ export function CreatorDashboard({
                       ) : (
                         <div className="mt-[18px] rounded-2xl border border-dashed border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 px-4.5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
                           <p className="text-sm font-semibold text-[#f4f4f4] flex-1">
-                            Add your USDC wallet to receive payouts.
+                            Add your wallet to receive USDC or ETH payouts (Base).
                           </p>
                           <button
                             type="button"
@@ -2313,7 +2419,7 @@ export function CreatorDashboard({
                             Payout
                           </span>
                           <span className="block text-[11.5px] text-[#a5a5a5]">
-                            Withdraw USDC
+                            Withdraw {selectedToken}
                           </span>
                         </span>
                       </button>
@@ -4022,7 +4128,7 @@ export function CreatorDashboard({
           className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Receive USDC"
+          aria-label="Receive USDC or ETH"
           onClick={(e) => {
             if (e.target === e.currentTarget) setReceiveOpen(false);
           }}
@@ -4031,10 +4137,10 @@ export function CreatorDashboard({
             <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
             <p className="cd-label text-[#F5B82E] dark:text-white">Receive</p>
             <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
-              Your USDC address
+              Your wallet address
             </h3>
             <p className="text-sm text-[#a5a5a5] mt-1">
-              Share this address or QR to receive USDC payouts.
+              Share this address or QR to receive USDC or ETH. Base network only — sending on another network may lose funds.
             </p>
             {walletAddress ? (
               <>
@@ -4074,7 +4180,7 @@ export function CreatorDashboard({
             ) : (
               <>
                 <p className="text-sm text-[#a5a5a5] mt-4">
-                  No payout wallet saved yet. Add the USDC wallet address where
+                  No payout wallet saved yet. Add the wallet address (USDC and ETH, Base network only) where
                   your rewards should be sent.
                 </p>
                 <div className="mt-4">
@@ -4082,7 +4188,7 @@ export function CreatorDashboard({
                     htmlFor="receive-wallet-input"
                     className="cd-label block mb-2 text-[#a5a5a5]"
                   >
-                    USDC payout wallet address
+                    Payout wallet address (Base)
                   </label>
                   <input
                     id="receive-wallet-input"
@@ -4137,24 +4243,52 @@ export function CreatorDashboard({
           className="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/80 backdrop-blur-sm lg:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Payout USDC"
+          aria-label={`Payout ${selectedToken}`}
           onClick={(e) => {
             if (e.target === e.currentTarget) setSendOpen(false);
           }}
         >
           <div className="w-full max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-[30px] lg:rounded-[26px] bg-[#121212] border border-[#262626] p-[22px] sm:p-7 shadow-2xl">
             <div aria-hidden="true" className="lg:hidden w-[42px] h-[5px] rounded-full bg-[#2b2b2b] mx-auto mb-[18px]" />
-            <p className="cd-label text-[#F5B82E] dark:text-white">Payout · Withdraw USDC</p>
+            <p className="cd-label text-[#F5B82E] dark:text-white">Payout · Withdraw {selectedToken}</p>
             <h3 className="font-display text-[22px] font-bold text-[#f4f4f4] mt-1.5">
               {sendStep === 1 ? 'Withdraw to wallet' : 'Check the details'}
             </h3>
             <p className="text-sm text-[#a5a5a5] mt-1">
               {sendStep === 1
-                ? 'Send USDC straight from your wallet on Base — no waiting, no approval. You just need a little Base ETH for the gas fee.'
-                : 'Review the transfer. Confirming sends the USDC on-chain right away.'}
+                ? `Send ${selectedToken} straight from your wallet on Base — no waiting, no approval. You just need a little Base ETH for the gas fee.`
+                : `Review the transfer. Confirming sends the ${selectedToken} on-chain right away.`}
             </p>
             {sendStep === 1 ? (
               <>
+                <div className="mt-4 space-y-2" role="listbox" aria-label="Select token">
+                  {(['USDC', 'ETH'] as const).map((t) => (
+                    <button key={t} type="button" role="option" aria-selected={selectedToken === t} onClick={() => setSelectedToken(t)} className={`flex w-full items-center gap-2.5 rounded-[14px] border px-[15px] py-3 text-left ${selectedToken === t ? 'border-[#F5B82E] bg-[#F5B82E]/10' : 'border-[#262626] bg-[#171717]'}`}>
+                      <span className={`w-2.5 h-2.5 rounded-full ${t === 'USDC' ? 'bg-[#F5B82E]' : 'bg-[#627EEA]'}`} />
+                      <span className="text-sm font-bold text-[#f4f4f4]">{t} · Base</span>
+                      <span className="ml-auto font-mono text-[13px] text-[#a5a5a5]">
+                        {t === 'USDC'
+                          ? embeddedUsdcRaw === null ? '—' : `${(Number(embeddedUsdcRaw) / 1e6).toFixed(2)} USDC`
+                          : embeddedEthWei === null ? '—' : `${formatEth(embeddedEthWei)} ETH`}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {(!embeddedAddress || savedWalletMismatch) && (
+                  <p className="text-[13px] text-[#ff8a7a] mt-3">
+                    {!embeddedAddress
+                      ? 'No embedded wallet found. Connect X to create your wallet before sending.'
+                      : 'Your saved payout address is different from your embedded wallet, so sending is disabled. Only the embedded wallet can send.'}
+                  </p>
+                )}
+                <div className={`mt-3 rounded-[14px] border px-[15px] py-3 text-[13px] ${gasInsufficient ? 'border-[#ff8a7a]/50 bg-[#ff8a7a]/10 text-[#ff8a7a]' : 'border-[#262626] bg-[#171717] text-[#a5a5a5]'}`}>
+                  {gasLoading ? 'Estimating network fee…' : gasFailed || gasFeeWei === null
+                    ? 'Could not estimate the network fee right now. A small amount of Base ETH is needed to send.'
+                    : gasInsufficient
+                      ? <>You need about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH for the gas fee. Your balance: {ethBalEth ?? '0'} ETH. Add at least about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH to send.
+                          <button type="button" onClick={() => { setSendOpen(false); openReceive(); }} className="mt-2 block rounded-full bg-[#F5B82E] text-[#1a1200] text-[13px] font-bold px-4 py-2">Receive ETH</button></>
+                      : <>Network fee ≈ {feeUsdLabel ?? (priceFailed ? 'price unavailable' : '…')} ({gasFeeEth} ETH), paid in Base ETH. Your ETH: {ethBalEth ?? '—'} ETH.</>}
+                </div>
                 <div className="mt-4 space-y-4">
                   <div>
                     <label
@@ -4162,17 +4296,16 @@ export function CreatorDashboard({
                       className="cd-label block mb-2 text-[#a5a5a5]"
                     >
                       Amount · Balance{' '}
-                      {Number(walletBalance ?? '0').toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}
-                      USDC
+                      {selectedToken === 'USDC'
+                        ? `${embeddedUsdcRaw === null ? (walletBalance ?? '—') : (Number(embeddedUsdcRaw) / 1e6).toFixed(2)} USDC`
+                        : `${embeddedEthWei === null ? '—' : formatEth(embeddedEthWei)} ETH`}
+                      <button type="button" onClick={handleSendMax} className="ml-2 rounded-full border border-[#262626] px-2 py-0.5 text-[11px] font-bold text-[#F5B82E]">Max</button>
                     </label>
                     <input
                       id="send-amount-input"
                       type="number"
                       min={0}
-                      max={Number(walletBalance ?? '0')}
+                      max={selectedToken === 'USDC' ? Number(walletBalance ?? '0') : undefined}
                       step="any"
                       value={sendAmount}
                       onChange={(e) => {
@@ -4223,7 +4356,8 @@ export function CreatorDashboard({
                   <button
                     type="button"
                     onClick={handleSendNext}
-                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px]"
+                    disabled={gasInsufficient || !embeddedAddress || savedWalletMismatch}
+                    className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
                   >
                     Continue
                   </button>
@@ -4235,11 +4369,7 @@ export function CreatorDashboard({
                   <div className="flex items-center justify-between py-[11px] border-b border-[#262626] text-sm">
                     <span className="text-[#a5a5a5]">Amount</span>
                     <span className="font-mono font-bold text-[#f4f4f4]">
-                      {Number(sendAmount || 0).toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{' '}
-                      USDC
+                      {sendAmount || '0'} {selectedToken}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3 py-[11px] border-b border-[#262626] text-sm">
@@ -4254,7 +4384,7 @@ export function CreatorDashboard({
                       {gasLoading
                         ? 'Estimating…'
                         : gasFeeEth
-                          ? `~${gasFeeEth} ETH`
+                          ? `≈ ${feeUsdLabel ?? ''} (${gasFeeEth} ETH)`
                           : '—'}
                     </span>
                   </div>
@@ -4265,21 +4395,16 @@ export function CreatorDashboard({
                     </span>
                   </div>
                 </div>
-                {gasFeeEth !== null && ethBalEth !== null && Number(ethBalEth) < Number(gasFeeEth) && (
-                  <p className="text-[13px] text-[#ff8a7a] mt-4">
-                    You need ~{gasFeeEth} ETH for the gas fee, but your wallet
-                    has {ethBalEth} ETH. Deposit a little Base ETH into your
-                    wallet first, then send again.
-                  </p>
-                )}
-                {gasFeeEth === null && !gasLoading && (
-                  <p className="text-[13px] text-[#a5a5a5] mt-4">
-                    Could not estimate the gas fee — a small amount of Base ETH
-                    is needed in your wallet to send.
-                  </p>
-                )}
+                <div className={`mt-4 rounded-[14px] border px-[15px] py-3 text-[13px] ${gasInsufficient ? 'border-[#ff8a7a]/50 bg-[#ff8a7a]/10 text-[#ff8a7a]' : 'border-[#262626] bg-[#171717] text-[#a5a5a5]'}`}>
+                  {gasLoading ? 'Estimating network fee…' : gasFailed || gasFeeWei === null
+                    ? 'Could not estimate the network fee right now. A small amount of Base ETH is needed to send.'
+                    : gasInsufficient
+                      ? <>You need about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH for the gas fee. Your balance: {ethBalEth ?? '0'} ETH. Add at least about {feeUsdLabel ?? `${gasFeeEth} ETH`} of Base ETH to send.
+                          <button type="button" onClick={() => { setSendOpen(false); openReceive(); }} className="mt-2 block rounded-full bg-[#F5B82E] text-[#1a1200] text-[13px] font-bold px-4 py-2">Receive ETH</button></>
+                      : <>Network fee ≈ {feeUsdLabel ?? (priceFailed ? 'price unavailable' : '…')} ({gasFeeEth} ETH), paid in Base ETH. Your ETH: {ethBalEth ?? '—'} ETH.</>}
+                </div>
                 <p className="text-[13px] text-[#a5a5a5] mt-4">
-                  This sends USDC directly on-chain from your wallet. You will
+                  This sends {selectedToken} directly on-chain from your wallet. You will
                   confirm the transaction in the Privy prompt.
                 </p>
                 <div className="mt-[22px] flex gap-2.5">
@@ -4293,15 +4418,10 @@ export function CreatorDashboard({
                   <button
                     type="button"
                     onClick={() => void handleSendConfirm()}
-                    disabled={
-                      sendBusy ||
-                      (gasFeeEth !== null &&
-                        ethBalEth !== null &&
-                        Number(ethBalEth) < Number(gasFeeEth))
-                    }
+                    disabled={sendBusy || gasInsufficient || !embeddedAddress || savedWalletMismatch}
                     className="flex-1 rounded-full bg-[#F5B82E] text-[#1a1200] text-sm font-bold min-h-[46px] disabled:opacity-50"
                   >
-                    {sendBusy ? 'Sending…' : 'Send USDC'}
+                    {sendBusy ? 'Sending…' : `Send ${selectedToken}`}
                   </button>
                 </div>
               </>
