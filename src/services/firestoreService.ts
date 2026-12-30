@@ -556,17 +556,15 @@ export async function createCampaignSubmission(params: {
       where('creatorUid', '==', params.profile.uid)
     )
   );
-  const already = ownSnap.docs.some((d) => {
-    const data = d.data();
-    if (data.campaignId !== params.campaignId) return false;
-    const m =
-      typeof data.postUrl === 'string'
-        ? data.postUrl.match(/\/status\/(\d+)/)
-        : null;
-    return m ? m[1] === urlKey : data.postUrl === params.postUrl;
-  });
+  // One submission per creator per campaign, total. To change it,
+  // the creator edits/revises the existing submission.
+  const already = ownSnap.docs.some(
+    (d) => d.data().campaignId === params.campaignId && !d.data().taskId
+  );
   if (already) {
-    throw new Error('You already submitted this post for this campaign.');
+    throw new Error(
+      'You already have a submission for this campaign. Edit your existing submission instead.'
+    );
   }
   const historyEntry: SubmissionHistoryEntry = {
     status: 'pending_review',
@@ -604,7 +602,7 @@ export async function createCampaignSubmission(params: {
       err instanceof Error &&
       (err.message.includes('permission') || err.message.includes('PERMISSION'))
     ) {
-      throw new Error('You already submitted this post for this campaign.');
+      throw new Error('You already have a submission for this campaign. Edit your existing submission instead.');
     }
     handleFirestoreError(err, OperationType.CREATE, `submissions/${submissionId}`);
   }
