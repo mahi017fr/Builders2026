@@ -831,9 +831,6 @@ service cloud.firestore {
         || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
         && hasPermission('campaigns.manage')
-        // Money on creation is owner/full-admin only too: a moderator
-        // may draft a zero-budget campaign, never set a reward pool.
-        && (isFullAdmin() || incoming().rewardPool == 0)
         && isValidCampaign(incoming(), campaignId)
         && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
         && incoming().createdAt == request.time
@@ -844,12 +841,7 @@ service cloud.firestore {
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        // Money fields are owner/full-admin only: a moderator with
-        // campaigns.manage may edit copy/status, never the budget.
-        && (isFullAdmin()
-            || (incoming().rewardPool == existing().rewardPool
-                && incoming().currency == existing().currency
-                && incoming().maxSlots == existing().maxSlots));
+        && true; // campaigns.manage staff may edit budget fields too (Shihab, 2026-12-30).
       allow delete: if isValidId(campaignId) && isFullAdmin();
     }
 

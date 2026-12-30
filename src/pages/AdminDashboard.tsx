@@ -2671,10 +2671,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         />
                       </FormField>
                       <div className="grid grid-cols-3 gap-2">
-                        <FormField label="Reward Pool" required hint={!isAdmin ? 'Full admins only' : undefined}>
+                        <FormField label="Reward Pool" required >
                           <input
                             type="number"
-                            disabled={!isAdmin}
                             value={campForm.rewardPool}
                             onChange={(e) =>
                               setCampForm({ ...campForm, rewardPool: e.target.value })
@@ -2685,7 +2684,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Currency" required>
                           <input
                             type="text"
-                            disabled={!isAdmin}
                             value={campForm.currency}
                             onChange={(e) =>
                               setCampForm({ ...campForm, currency: e.target.value })
@@ -2696,7 +2694,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Max Slots" required>
                           <input
                             type="number"
-                            disabled={!isAdmin}
                             value={campForm.maxSlots}
                             onChange={(e) =>
                               setCampForm({ ...campForm, maxSlots: e.target.value })
@@ -3205,13 +3202,12 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               </FormField>
                               <FormField
                                 label="Task Reward (optional)"
-                                hint={!isAdmin ? 'Full admins only' : undefined}
+                                
                               >
                                 <input
                                   type="number"
                                   min={0}
-                                  disabled={!isAdmin}
-                                  value={task.rewardAmount}
+                                        value={task.rewardAmount}
                                   onChange={(e) =>
                                     patch({ rewardAmount: e.target.value })
                                   }
