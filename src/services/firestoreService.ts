@@ -533,7 +533,23 @@ export async function createCampaignSubmission(params: {
   caption?: string;
   evidenceUrl?: string;
 }): Promise<string> {
-  const submissionId = makeId('sub');
+  // Deterministic ID per campaign + creator + post, so submitting
+  // the same post again (double click, retry) can never create a
+  // second submission. Tweet ID when the URL has one, otherwise a
+  // normalized-URL hash.
+  const tweetMatch = params.postUrl.match(/\/status\/(\d+)/);
+  const urlKey = tweetMatch
+    ? tweetMatch[1]
+    : params.postUrl.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(-60);
+  const submissionId =
+    `sub_${params.campaignId}_${params.profile.uid}_${urlKey}`.replace(
+      /[^A-Za-z0-9_-]/g,
+      '_'
+    );
+  const existingSnap = await getDoc(doc(db, 'submissions', submissionId));
+  if (existingSnap.exists()) {
+    throw new Error('You already submitted this post for this campaign.');
+  }
   const historyEntry: SubmissionHistoryEntry = {
     status: 'pending_review',
     timestamp: new Date().toISOString(),
