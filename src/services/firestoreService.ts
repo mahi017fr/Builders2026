@@ -546,8 +546,26 @@ export async function createCampaignSubmission(params: {
       /[^A-Za-z0-9_-]/g,
       '_'
     );
-  const existingSnap = await getDoc(doc(db, 'submissions', submissionId));
-  if (existingSnap.exists()) {
+  // Check own submissions for the same post (also catches older
+  // duplicates created before deterministic IDs). A direct getDoc
+  // on a not-yet-existing submission is denied by the rules, so
+  // list own docs instead.
+  const ownSnap = await getDocs(
+    query(
+      collection(db, 'submissions'),
+      where('creatorUid', '==', params.profile.uid)
+    )
+  );
+  const already = ownSnap.docs.some((d) => {
+    const data = d.data();
+    if (data.campaignId !== params.campaignId) return false;
+    const m =
+      typeof data.postUrl === 'string'
+        ? data.postUrl.match(/\/status\/(\d+)/)
+        : null;
+    return m ? m[1] === urlKey : data.postUrl === params.postUrl;
+  });
+  if (already) {
     throw new Error('You already submitted this post for this campaign.');
   }
   const historyEntry: SubmissionHistoryEntry = {
@@ -582,6 +600,12 @@ export async function createCampaignSubmission(params: {
     await setDoc(doc(db, 'submissions', submissionId), payload);
     return submissionId;
   } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('permission') || err.message.includes('PERMISSION'))
+    ) {
+      throw new Error('You already submitted this post for this campaign.');
+    }
     handleFirestoreError(err, OperationType.CREATE, `submissions/${submissionId}`);
   }
 }
