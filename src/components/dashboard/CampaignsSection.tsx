@@ -219,29 +219,49 @@ function LogoTitle({
   title,
   brand,
   status,
+  large = false,
+  onPlatform = false,
 }: {
   campaign?: Campaign;
   title: string;
   brand: string;
   status?: React.ReactNode;
+  large?: boolean;
+  onPlatform?: boolean;
 }) {
   const platforms = submittablePlatforms(campaign);
-  const subtitle = [brand, ...platforms].filter(Boolean).join(' · ');
+  const subtitle = [
+    brand,
+    ...platforms.map((p) => (onPlatform ? `on ${p}` : p)),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const tileClass = large
+    ? 'h-16 w-16 shrink-0 rounded-[18px]'
+    : 'h-12 w-12 shrink-0 rounded-2xl';
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3.5">
       {campaign?.projectLogoUrl ? (
         <img
           src={campaign.projectLogoUrl}
           alt=""
-          className="h-12 w-12 shrink-0 rounded-2xl bg-white object-cover"
+          className={`${tileClass} bg-white object-cover`}
         />
       ) : (
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white font-display text-xl font-extrabold text-black">
+        <span
+          className={`${tileClass} flex items-center justify-center bg-white font-display font-extrabold text-black ${
+            large ? 'text-2xl' : 'text-xl'
+          }`}
+        >
           {brandInitial(brand || title)}
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h2 className="font-display truncate text-[18px] font-bold leading-snug text-[#f4f4f4]">
+        <h2
+          className={`font-display truncate font-bold leading-snug text-[#f4f4f4] ${
+            large ? 'text-[22px]' : 'text-[18px]'
+          }`}
+        >
           {title}
         </h2>
         {subtitle && (
@@ -253,18 +273,50 @@ function LogoTitle({
   );
 }
 
+/** Explore card reward: huge white number, gold currency accent. */
 function RewardPool({ campaign }: { campaign?: Campaign }) {
   return (
     <div>
-      <p className={labelClass}>Reward pool</p>
-      <p className="mt-2 flex flex-wrap items-baseline gap-x-3">
-        <span className="font-display text-[clamp(42px,12vw,56px)] font-bold leading-none tracking-[-0.02em] tabular-nums text-[#f4f4f4]">
+      <p className="flex flex-wrap items-baseline gap-x-3">
+        <span className="font-display text-[clamp(48px,14vw,60px)] font-bold leading-none tracking-[-0.02em] tabular-nums text-[#f4f4f4]">
           {campaign && campaign.rewardPool > 0 ? formatReward(campaign.rewardPool) : '—'}
         </span>
-        <span className="text-lg font-medium text-[#a5a5a5]">
+        <span className="text-xl font-bold text-[#F5B82E]">
           {campaign?.currency || 'USDC'}
         </span>
       </p>
+      <p className="mt-2.5 text-[15px] text-[#a5a5a5]">Reward pool</p>
+    </div>
+  );
+}
+
+/**
+ * Explore spots meter. Total of 10 or less: one gold segment per
+ * remaining spot. Above 10: a single thin gold progress bar.
+ */
+function SpotsMeter({ remaining, total }: { remaining: number; total: number }) {
+  if (total <= 0) return null;
+  if (total <= 10) {
+    return (
+      <div className="flex gap-1.5" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span
+            key={i}
+            className={`h-[5px] flex-1 rounded-full ${
+              i < remaining ? 'bg-[#F5B82E]' : 'bg-[#2b2b2b]'
+            }`}
+          />
+        ))}
+      </div>
+    );
+  }
+  const pct = Math.min(100, Math.max(0, (remaining / total) * 100));
+  return (
+    <div className="h-[5px] overflow-hidden rounded-full bg-[#2b2b2b]" aria-hidden="true">
+      <div
+        className="h-full rounded-full bg-[#F5B82E]"
+        style={{ width: `${pct}%` }}
+      />
     </div>
   );
 }
@@ -1062,6 +1114,10 @@ export function CampaignsSection(props: CampaignsSectionProps) {
               (s) => s.campaignId === entry.campaignId && s.status === 'approved'
             ).length;
 
+            const isExploreCard =
+              filter === 'explore' && !selected && !pending && !rejected;
+            const isFull = remaining === 0;
+
             const statusText = selected ? (
               <StatusText dotClass="bg-[#F5B82E]" label="Selected" />
             ) : pending ? (
@@ -1093,15 +1149,40 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       },
                     }
                   : {})}
-                className={`${cardClass} flex flex-col ${selected ? 'cursor-pointer' : ''}`}
+                className={`${
+                  isExploreCard
+                    ? 'relative overflow-hidden rounded-[26px] border border-[#262626] bg-[#121212] shadow-[inset_0_1px_0_rgba(245,184,46,0.22),inset_1px_0_0_rgba(245,184,46,0.10)]'
+                    : cardClass
+                } flex flex-col ${selected ? 'cursor-pointer' : ''}`}
               >
-                <CampaignBanner campaign={camp} />
-                <div className="flex flex-1 flex-col gap-5 p-5 sm:p-[22px]">
+                {isExploreCard ? (
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse 70% 45% at 0% 0%, rgba(245,184,46,0.13), transparent 65%)',
+                    }}
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CampaignBanner campaign={camp} />
+                )}
+                <div
+                  className={`relative flex flex-1 flex-col ${
+                    isExploreCard ? 'gap-6 p-6' : 'gap-5 p-5 sm:p-[22px]'
+                  }`}
+                >
                   <LogoTitle
                     campaign={camp}
                     title={title}
                     brand={brand}
-                    status={statusText}
+                    large={isExploreCard}
+                    onPlatform={isExploreCard}
+                    status={
+                      isExploreCard && !notEligible && camp?.status === 'active'
+                        ? null
+                        : statusText
+                    }
                   />
 
                   {pending || rejected ? (
@@ -1183,46 +1264,76 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                   ) : (
                     <>
                       <RewardPool campaign={camp} />
-                      <StatRows
-                        stats={[
-                          {
-                            label: 'Spots left',
-                            value:
-                              slotsKnown && remaining !== null && camp
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-[15px] text-[#a5a5a5]">
+                            Spots left
+                          </span>
+                          <span className="text-[15px] font-bold tabular-nums text-[#f4f4f4]">
+                            {isFull
+                              ? 'Full'
+                              : slotsKnown && remaining !== null && camp
                                 ? `${remaining} of ${camp.maxSlots}`
-                                : '—',
-                          },
-                          { label: 'Closes in', value: applyEndsIn || '—' },
-                        ]}
-                      />
-                      {notEligible ? (
-                        result?.reason ? (
-                          <p className="text-sm leading-relaxed text-[#a5a5a5]">
-                            {result.reason}
-                          </p>
-                        ) : null
-                      ) : remaining === 0 ? (
-                        <button type="button" disabled className={`${darkPillClass} mt-auto`}>
-                          Slots full
-                        </button>
-                      ) : deadlinePassed ? (
-                        <button type="button" disabled className={`${darkPillClass} mt-auto`}>
-                          Applications closed
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={
-                            !isApprovedCreator ||
-                            !camp ||
-                            applyingId === entry.campaignId
-                          }
-                          onClick={() => camp && void onApply(camp)}
-                          className={`${whitePillClass} mt-auto`}
-                        >
-                          {applyingId === entry.campaignId ? 'Applying…' : 'Apply now'}
-                        </button>
+                                : '—'}
+                          </span>
+                        </div>
+                        {slotsKnown && remaining !== null && camp && (
+                          <SpotsMeter remaining={remaining} total={camp.maxSlots} />
+                        )}
+                      </div>
+
+                      {notEligible && result?.reason && (
+                        <p className="text-sm leading-relaxed text-[#a5a5a5]">
+                          {result.reason}
+                        </p>
                       )}
+
+                      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] items-center gap-4 pt-1">
+                        <div className="min-w-0">
+                          <p className="truncate text-xl font-bold tabular-nums text-[#f4f4f4]">
+                            {applyEndsIn || '—'}
+                          </p>
+                          <p className="mt-0.5 truncate text-sm text-[#a5a5a5]">
+                            {deadlinePassed ? 'deadline passed' : 'left to apply'}
+                          </p>
+                        </div>
+                        {notEligible && !isFull ? (
+                          <span aria-hidden="true" />
+                        ) : isFull ? (
+                          <button
+                            type="button"
+                            disabled
+                            className={darkPillClass}
+                          >
+                            Full
+                          </button>
+                        ) : deadlinePassed ? (
+                          <button
+                            type="button"
+                            disabled
+                            className={darkPillClass}
+                          >
+                            Closed
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={
+                              !isApprovedCreator ||
+                              !camp ||
+                              applyingId === entry.campaignId
+                            }
+                            onClick={() => camp && void onApply(camp)}
+                            className={whitePillClass}
+                          >
+                            {applyingId === entry.campaignId
+                              ? 'Applying…'
+                              : 'Apply now'}
+                            <ArrowRight className="h-5 w-5" />
+                          </button>
+                        )}
+                      </div>
                     </>
                   )}
                 </div>
