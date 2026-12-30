@@ -239,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let unsubApp: (() => void) | undefined;
     let unsubNotifs: (() => void) | undefined;
     let unsubModerator: (() => void) | undefined;
+    let unsubAdmin: (() => void) | undefined;
 
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       unsubUser?.();
@@ -246,6 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubApp?.();
       unsubNotifs?.();
       unsubModerator?.();
+      unsubAdmin?.();
       setModeratorProfile(null);
 
       // Clear the previous account's records immediately so a different
@@ -377,6 +379,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')
       );
 
+      // Live full-admin check: granting/revoking admins/{uid} takes
+      // effect immediately, without needing a re-login.
+      unsubAdmin = onSnapshot(
+        doc(db, 'admins', user.uid),
+        (snap) => setIsAdminDoc(snap.exists()),
+        () => setIsAdminDoc(false)
+      );
+
       unsubModerator = onSnapshot(
         doc(db, 'moderatorProfiles', user.uid),
         (snap) =>
@@ -394,6 +404,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubApp?.();
       unsubNotifs?.();
       unsubModerator?.();
+      unsubAdmin?.();
     };
   }, [ensureUserDoc]);
 
