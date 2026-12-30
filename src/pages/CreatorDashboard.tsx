@@ -2126,7 +2126,11 @@ export function CreatorDashboard({
   };
 
   return (
-    <div className="cd-grid-bg min-h-screen bg-[#0a0a0a]">
+    <div
+      className={`min-h-screen bg-[#0a0a0a] ${
+        currentSection === 'campaigns' ? '' : 'cd-grid-bg'
+      }`}
+    >
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-[30px] lg:py-8">
         <div className="flex gap-[30px]">
           {/* Left pill dock — replaces the old sidebar. Desktop only;
@@ -2167,13 +2171,13 @@ export function CreatorDashboard({
                   aria-current={active ? 'page' : undefined}
                   className={`group relative w-[52px] h-[52px] rounded-full flex items-center justify-center transition-colors ${
                     active
-                      ? 'bg-[#F5B82E] text-[#1a1200]'
+                      ? 'bg-white text-black [html.light_&]:bg-[#0b0b0b] [html.light_&]:text-white'
                       : 'text-[#a5a5a5] hover:text-[#f4f4f4] hover:bg-white/[0.06]'
                   }`}
                 >
                   <Icon className="w-[22px] h-[22px] shrink-0" />
                   {item.id === 'campaigns' && pendingApplications.length > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-[#F5B82E] dark:bg-white text-[#1a1200] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-white text-black [html.light_&]:bg-[#0b0b0b] [html.light_&]:text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                       {pendingApplications.length}
                     </span>
                   )}
@@ -2229,35 +2233,41 @@ export function CreatorDashboard({
               compact mobile header below (other tabs). */}
           <div className="hidden lg:flex items-start justify-between gap-[26px]">
             <div className="min-w-0">
-              <p className="cd-label text-[#F5B82E] dark:text-white">
-                {tab === 'overview'
-                  ? 'Creator Dashboard'
-                  : currentSection === 'campaigns'
-                  ? 'Campaigns'
-                  : currentSection === 'rewards'
-                  ? 'Rewards'
-                  : currentSection === 'profile'
-                  ? 'Profile'
-                  : 'Notifications'}
-              </p>
+              {currentSection !== 'campaigns' && (
+                <p className="cd-label text-[#F5B82E] dark:text-white">
+                  {tab === 'overview'
+                    ? 'Creator Dashboard'
+                    : currentSection === 'rewards'
+                    ? 'Rewards'
+                    : currentSection === 'profile'
+                    ? 'Profile'
+                    : 'Notifications'}
+                </p>
+              )}
               {tab === 'overview' ? (
                 <h1 className="cd-title-grad font-display font-extrabold leading-[0.94] tracking-[-0.02em] text-[clamp(36px,4.5vw,60px)] mt-1.5 mb-2">
                   Dashboard
+                </h1>
+              ) : currentSection === 'campaigns' ? (
+                <h1 className="bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text font-display text-5xl font-bold tracking-[-0.02em] text-transparent [html.light_&]:from-zinc-900 [html.light_&]:via-zinc-700 [html.light_&]:to-zinc-500">
+                  {TAB_META[tab].title}
                 </h1>
               ) : (
                 <h1 className="font-display text-4xl sm:text-5xl font-extrabold text-[#f4f4f4] tracking-[-0.02em] mt-1.5">
                   {TAB_META[tab].title}
                 </h1>
               )}
-              <p
-                className={
-                  tab === 'overview'
-                    ? 'text-base text-[#a5a5a5] max-w-[46ch]'
-                    : 'text-sm text-[#a5a5a5] mt-2'
-                }
-              >
-                {TAB_META[tab].subtitle}
-              </p>
+              {currentSection !== 'campaigns' && (
+                <p
+                  className={
+                    tab === 'overview'
+                      ? 'text-base text-[#a5a5a5] max-w-[46ch]'
+                      : 'text-sm text-[#a5a5a5] mt-2'
+                  }
+                >
+                  {TAB_META[tab].subtitle}
+                </p>
+              )}
               {creatorApplication?.status === 'pending' && tab === 'overview' && (
                 <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#F5B82E] dark:border-white bg-[#F5B82E]/10 dark:bg-white/10 px-3.5 py-2 font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-[#F5B82E] dark:text-white">
                   <Clock className="w-3.5 h-3.5" />
@@ -2301,12 +2311,20 @@ export function CreatorDashboard({
           {tab !== 'overview' && (
             <div className="lg:hidden flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <h1 className="font-display text-[26px] font-extrabold text-[#f4f4f4] tracking-[-0.02em] leading-tight truncate">
-                  {TAB_META[tab].title}
-                </h1>
-                <p className="text-[13px] leading-snug text-[#a5a5a5] mt-0.5">
-                  {TAB_META[tab].subtitle}
-                </p>
+                {currentSection === 'campaigns' ? (
+                  <h1 className="bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text font-display text-[36px] font-bold leading-tight tracking-[-0.02em] text-transparent [html.light_&]:from-zinc-900 [html.light_&]:via-zinc-700 [html.light_&]:to-zinc-500">
+                    {TAB_META[tab].title}
+                  </h1>
+                ) : (
+                  <>
+                    <h1 className="font-display text-[26px] font-extrabold text-[#f4f4f4] tracking-[-0.02em] leading-tight truncate">
+                      {TAB_META[tab].title}
+                    </h1>
+                    <p className="text-[13px] leading-snug text-[#a5a5a5] mt-0.5">
+                      {TAB_META[tab].subtitle}
+                    </p>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-2.5 shrink-0">
                 {/* Home — gold Akatsuki cloud (same as the phone header). */}
@@ -3671,28 +3689,22 @@ export function CreatorDashboard({
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex items-center gap-2 rounded-full transition-colors min-h-[46px] ${
                   active
-                    ? 'bg-[#F5B82E] text-[#1a1200] px-4 py-2.5 [html.light_&]:bg-[#0B0B0B] [html.light_&]:text-white'
+                    ? 'bg-white text-black px-4 py-2.5 [html.light_&]:bg-[#0B0B0B] [html.light_&]:text-white'
                     : 'text-[#a5a5a5] hover:text-[#f4f4f4] px-3 py-2.5'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" />
                 {active && (
-                  <>
-                    <span className="text-xs font-semibold whitespace-nowrap">
-                      {item.label}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="hidden [html.light_&]:block w-[6px] h-[6px] rounded-full bg-[#F5B82E] shrink-0"
-                    />
-                  </>
+                  <span className="text-xs font-semibold whitespace-nowrap">
+                    {item.label}
+                  </span>
                 )}
                 {item.id === 'campaigns' && pendingApplications.length > 0 && (
                   <span
                     className={`absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
                       active
-                        ? 'bg-[#1a1200] text-[#F5B82E] dark:text-white [html.light_&]:bg-white [html.light_&]:text-[#9A6400]'
-                        : 'bg-[#F5B82E] dark:bg-white text-[#1a1200]'
+                        ? 'bg-black text-white [html.light_&]:bg-white [html.light_&]:text-black'
+                        : 'bg-white text-black [html.light_&]:bg-[#0b0b0b] [html.light_&]:text-white'
                     }`}
                   >
                     {pendingApplications.length}
