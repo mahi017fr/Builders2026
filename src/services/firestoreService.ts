@@ -1323,6 +1323,7 @@ export async function adminSaveCampaign(params: {
 }): Promise<string> {
   const campaignId = params.existingCampaign?.campaignId || makeId('camp');
   const ref = doc(db, 'campaigns', campaignId);
+  let step = 'campaign';
   try {
     if (params.existingCampaign) {
       await updateDoc(
@@ -1345,6 +1346,7 @@ export async function adminSaveCampaign(params: {
         })
       );
     }
+    step = 'audience';
     // Selected list: private staff-only doc. Written on every save so
     // switching back to "all" clears the previous selection.
     await setDoc(doc(db, 'campaignAudience', campaignId), {
@@ -1356,6 +1358,7 @@ export async function adminSaveCampaign(params: {
       updatedBy: params.adminUid,
       updatedAt: serverTimestamp(),
     });
+    step = 'tasks';
     if (params.tasks !== undefined) {
       await adminSyncCampaignTasks({
         campaignId,
@@ -1363,6 +1366,7 @@ export async function adminSaveCampaign(params: {
         adminUid: params.adminUid,
       });
     }
+    step = 'log';
     await writeNotificationAndLog({
       actorUid: params.adminUid,
       actorEmail: params.adminEmail,
@@ -1401,6 +1405,10 @@ export async function adminSaveCampaign(params: {
     }
     return campaignId;
   } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    if (/permission|insufficient/i.test(raw)) {
+      throw new Error(`Permission denied at step: ${step}.`);
+    }
     handleFirestoreError(err, OperationType.WRITE, `campaigns/${campaignId}`);
   }
 }
