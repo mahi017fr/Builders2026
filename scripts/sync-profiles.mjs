@@ -24,27 +24,24 @@ const cleanHandle = (v) =>
   typeof v === "string" ? v.trim().replace(/^@/, "").toLowerCase() : "";
 
 async function fetchVerifiedCreators() {
-  const [profiles, users, applications] = await Promise.all([
+  const [profiles, creators] = await Promise.all([
     listDocs("profiles"),
-    listDocs("users").catch(() => []),
-    listDocs("creatorApplications").catch(() => []),
+    listDocs("creators").catch(() => []),
   ]);
-  const userById = new Map(users.map((u) => [u.id, u]));
-  const appByUid = new Map(
-    applications.filter((a) => a.uid).map((a) => [a.uid, a])
-  );
+  const creatorById = new Map(creators.map((c) => [c.id, c]));
   return profiles
     .filter((p) => p.verificationStatus === "approved" && p.isPublic === true)
     .map((p) => {
-      // The real X handle is auto-selected from the verified X
-      // sign-in (users.xUsername) or the application — the typed
-      // username is only a last resort, since it can be wrong
-      // (e.g. ASHIK typed "never", so nothing synced for him).
-      const handle =
-        cleanHandle(userById.get(p.id)?.xUsername) ||
-        cleanHandle(appByUid.get(p.id)?.xUsername) ||
-        cleanHandle(p.xUsername) ||
-        cleanHandle(p.username);
+      // SECURITY: only the server-written creators/{uid}.xHandle is
+      // trusted — it is set by the X sign-in bridge from a verified
+      // X login and is not client-editable. Self-typed fields
+      // (users/profiles/applications xUsername or username) must
+      // never be promoted into xHandle: anyone could claim another
+      // person's handle, and account linking + post authorship
+      // checks trust xHandle as verified identity. Creators who
+      // have not signed in with X yet simply do not sync until
+      // they do.
+      const handle = cleanHandle(creatorById.get(p.id)?.xHandle);
       return { uid: p.id, handle };
     })
     .filter((c) => c.handle);

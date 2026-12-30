@@ -165,20 +165,6 @@ function stringField(fields: Record<string, unknown> | null, name: string): stri
 // The connected X handle, from the caller's own docs. Priority (same as
 // the Join form): the xUsername field, else the synthetic
 // {handle}@x.privy email. Returns '' when no connected handle is found.
-function connectedHandleFromDocs(
-  profileFields: Record<string, unknown> | null,
-  userFields: Record<string, unknown> | null,
-): string {
-  const normalize = (h: string) => h.trim().replace(/^@/, '').toLowerCase();
-  const fromField =
-    stringField(profileFields, 'xUsername') ||
-    stringField(userFields, 'xUsername');
-  if (fromField) return normalize(fromField);
-  const email =
-    stringField(profileFields, 'email') || stringField(userFields, 'email');
-  if (email.endsWith('@x.privy')) return normalize(email.replace(/@x\.privy$/, ''));
-  return '';
-}
 
 // Accept only x.com / twitter.com status URLs. Returns the tweetId and
 // the handle segment (when present), or null when the URL is not a
@@ -478,12 +464,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    // The connected handle comes from the server-written creators doc
-    // first (set from a verified X login, never client-editable); the
-    // profile/user fields are self-editable and only a fallback.
-    const serverHandle = stringField(creatorFields, 'xHandle')
+    // SECURITY: only the server-written creators doc handle counts
+    // (set from a verified X login, never client-editable).
+    // Self-typed profile/user xUsername fields must never be
+    // trusted for authorship — anyone could claim another person's
+    // handle and submit their posts. No verified handle means the
+    // creator must connect X first.
+    const connectedHandle = stringField(creatorFields, 'xHandle')
       .trim().replace(/^@/, '').toLowerCase();
-    const connectedHandle = serverHandle || connectedHandleFromDocs(profileFields, userFields);
     if (!connectedHandle) {
       return res.status(400).json({ error: 'Connect your X account before submitting a post.' });
     }
