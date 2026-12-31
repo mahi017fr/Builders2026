@@ -894,6 +894,30 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         adminUid,
         adminEmail,
       });
+      if (decision === 'approved') {
+        try {
+          const token = await auth.currentUser?.getIdToken();
+          const res = await fetch('/api/send-approval-email', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ uid: app.uid }),
+          });
+          const data = (await res.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          showToast({
+            type: res.ok ? 'success' : 'error',
+            title: res.ok
+              ? 'Approval email sent'
+              : `Approval email failed: ${data.error || res.status}`,
+          });
+        } catch {
+          showToast({ type: 'error', title: 'Approval email failed: network' });
+        }
+      }
       showToast({ type: 'success', title: `Creator application ${decision}` });
       setReviewCreatorTarget(null);
       setReviewCreatorFeedback('');
