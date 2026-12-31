@@ -2,8 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
+  X,
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, toFullSizeAvatar, X_SIGN_IN_ENABLED } from '../../lib/firebase';
@@ -88,6 +91,7 @@ export function CreatorOnboardingForm({
   const [country, setCountry] = useState('');
   const [audienceSummary, setAudienceSummary] = useState('');
   const [otherFocus, setOtherFocus] = useState('');
+  const [focusSheetOpen, setFocusSheetOpen] = useState(false);
   const [estimatedFollowers, setEstimatedFollowers] = useState('');
   const [portfolioLinksText, setPortfolioLinksText] = useState('');
 
@@ -180,6 +184,27 @@ export function CreatorOnboardingForm({
       setDisplayName((prev) => prev || firebaseUser.displayName || '');
     }
   }, [creatorApplication, firebaseUser]);
+
+  const selectedFocus = audienceSummary
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+  const toggleFocus = (opt: string) => {
+    const next = selectedFocus.includes(opt)
+      ? selectedFocus.filter((x) => x !== opt)
+      : [...selectedFocus, opt];
+    setAudienceSummary(next.join(', '));
+  };
+
+  useEffect(() => {
+    if (!focusSheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocusSheetOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusSheetOpen]);
 
   const handleFullNameChange = (val: string) => {
     setFullName(val);
@@ -569,34 +594,32 @@ export function CreatorOnboardingForm({
             <label className={cleanLabelClass}>
               Content Focus <span className="text-amber-400">*</span>
             </label>
-            <div className="flex flex-wrap gap-2 pt-1">
-              {CONTENT_FOCUS_OPTIONS.map((opt) => {
-                const selected = audienceSummary.split(',').map((x) => x.trim()).includes(opt);
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => {
-                      const current = audienceSummary.split(',').map((x) => x.trim()).filter(Boolean);
-                      const next = selected ? current.filter((x) => x !== opt) : [...current, opt];
-                      setAudienceSummary(next.join(', '));
-                    }}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${selected ? 'border-amber-400 bg-amber-400/15 text-amber-300' : 'border-white/[0.12] text-zinc-400 hover:border-white/30 hover:text-zinc-200'}`}
-                  >
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
-            {audienceSummary.split(',').map((x) => x.trim()).includes('Other') && (
-              <input
-                type="text"
-                value={otherFocus}
-                onChange={(e) => setOtherFocus(e.target.value)}
-                placeholder="Your content focus"
-                className={`${cleanInputClass} mt-2`}
-              />
-            )}
+            <button
+              type="button"
+              onClick={() => setFocusSheetOpen(true)}
+              aria-haspopup="dialog"
+              className="w-full rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] px-3.5 py-2.5 text-left transition-colors focus:outline-none focus:border-amber-400/80 focus:ring-1 focus:ring-amber-400/20 cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span className="flex-1 min-w-0">
+                  {selectedFocus.length === 0 ? (
+                    <span className="text-sm text-zinc-600">Select content focus</span>
+                  ) : (
+                    <span className="flex flex-wrap gap-1.5">
+                      {selectedFocus.map((opt) => (
+                        <span
+                          key={opt}
+                          className="rounded-full border border-amber-400/60 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium text-amber-300"
+                        >
+                          {opt === 'Other' && otherFocus.trim() ? otherFocus.trim() : opt}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" />
+              </span>
+            </button>
             {errors.audienceSummary && (
               <p className="text-xs text-rose-400">{errors.audienceSummary}</p>
             )}
@@ -708,6 +731,74 @@ export function CreatorOnboardingForm({
           )}
         </div>
       </div>
+      {focusSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select content focus"
+        >
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => setFocusSheetOpen(false)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-[2px] cursor-pointer"
+          />
+          <div className="relative w-full sm:max-w-md max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#0B0B0F] border border-white/[0.1] p-5 pb-6 shadow-2xl">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">Content Focus</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Select all that apply{selectedFocus.length > 0 ? ` · ${selectedFocus.length} selected` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setFocusSheetOpen(false)}
+                className="rounded-md p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {CONTENT_FOCUS_OPTIONS.map((opt) => {
+                const selected = selectedFocus.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleFocus(opt)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors cursor-pointer ${selected ? 'border-amber-400 bg-amber-400/15 text-amber-300' : 'border-white/[0.12] text-zinc-400 hover:border-white/30 hover:text-zinc-200'}`}
+                  >
+                    {selected && <Check className="w-3.5 h-3.5" />}
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedFocus.includes('Other') && (
+              <input
+                type="text"
+                value={otherFocus}
+                onChange={(e) => setOtherFocus(e.target.value)}
+                placeholder="Your content focus"
+                className={`${cleanInputClass} mt-4`}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => setFocusSheetOpen(false)}
+              className="mt-5 w-full rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm py-3 px-5 transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
     </form>
   );
 }
