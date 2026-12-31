@@ -816,7 +816,7 @@ export async function adminReviewCreatorApplication(params: {
               : `Verified Web3 creator covering ${application.audienceSummary}.`,
           xUrl: application.xUrl,
           youtubeUrl: application.youtubeUrl,
-          portfolioUrl: application.portfolioUrl,
+          portfolioUrl: application.portfolioUrl || application.portfolioLinks?.[0],
           // Firestore rules cap profile specialty at 120 chars while the
           // application audience summary can be longer; an over-long value
           // fails rules validation and the whole approve batch is denied.

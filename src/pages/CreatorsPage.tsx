@@ -904,6 +904,9 @@ export function CreatorsPage({
               : '—',
           ],
           ['Country', cardCreator.showCountry ? cardCreator.country || '—' : '—'],
+          ...(cardCreator.portfolioUrl
+            ? [['Portfolio', cardCreator.portfolioUrl] as [string, string]]
+            : []),
         ];
         return (
           <div
@@ -973,7 +976,18 @@ export function CreatorsPage({
                   {details.map(([label, value]) => (
                     <p key={label} className="flex justify-between text-sm">
                       <span className="text-zinc-500">{label}</span>
-                      <span className="font-medium text-zinc-200">{value}</span>
+                      {label === 'Portfolio' ? (
+                        <a
+                          href={value}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="max-w-[170px] truncate font-medium text-amber-300 hover:underline"
+                        >
+                          {value.replace(/^https?:\/\//, '')}
+                        </a>
+                      ) : (
+                        <span className="font-medium text-zinc-200">{value}</span>
+                      )}
                     </p>
                   ))}
                 </div>

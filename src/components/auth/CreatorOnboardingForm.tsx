@@ -292,7 +292,15 @@ export function CreatorOnboardingForm({
       xUrl: resolvedXUrl,
       discord: '',
       telegram: formattedTelegram,
-      audienceSummary: [audienceSummary.trim(), otherFocus.trim()].filter(Boolean).join(', '),
+      audienceSummary: [
+        ...audienceSummary
+          .split(',')
+          .map((x) => x.trim())
+          .filter((x) => x && x !== 'Other'),
+        otherFocus.trim(),
+      ]
+        .filter(Boolean)
+        .join(', '),
       estimatedFollowers: estimatedFollowers.trim() === '' ? 0 : estimatedFollowers,
       experience: '',
       portfolioLinks,
