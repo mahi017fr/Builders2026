@@ -995,10 +995,10 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                     : 'border border-white/[0.08]'
                 }`}
               >
-                <div aria-hidden className="relative -mx-5 -mt-5 h-[92px] overflow-hidden bg-[radial-gradient(circle_at_85%_15%,rgba(245,184,46,0.5),transparent_48%),linear-gradient(135deg,#2a2110,#0d0d10_65%)]">
+                <div aria-hidden className="relative -mx-5 -mt-5 h-[54px] overflow-hidden bg-[radial-gradient(circle_at_85%_15%,rgba(245,184,46,0.5),transparent_48%),linear-gradient(135deg,#2a2110,#0d0d10_65%)]">
                   <span className="absolute inset-0 opacity-35 [background-image:radial-gradient(circle,rgba(245,184,46,0.55)_1.6px,transparent_1.7px)] [background-size:20px_20px]" />
                 </div>
-                <div className="-mt-9 flex items-start gap-3.5">
+                <div className="relative flex items-start gap-3.5">
                   {camp?.projectLogoUrl ? (
                     <img
                       src={camp.projectLogoUrl}
