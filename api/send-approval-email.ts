@@ -107,17 +107,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const ctx = await serverContext(sa);
-    const [adminFields, modFields, appFields] = await Promise.all([
+    const [adminFields, modFields, userFields, appFields] = await Promise.all([
       readDoc(ctx, `admins/${encodeURIComponent(callerUid)}`),
       readDoc(ctx, `moderatorProfiles/${encodeURIComponent(callerUid)}`),
+      readDoc(ctx, `users/${encodeURIComponent(callerUid)}`),
       readDoc(ctx, `creatorApplications/${encodeURIComponent(uid)}`),
     ]);
     const mod = decodeFields(modFields);
+    const caller = decodeFields(userFields);
+    // Full admin (admins doc or bootstrapped owner email) or any
+    // active moderator may trigger the approval email.
     const isStaff =
       Boolean(adminFields) ||
-      (mod.active === true &&
-        Array.isArray(mod.permissions) &&
-        mod.permissions.includes('creator_apps.review'));
+      caller.email === 'mahimahi2009ma@gmail.com' ||
+      mod.active === true;
     if (!isStaff) {
       return res.status(403).json({ error: 'Staff only.' });
     }
