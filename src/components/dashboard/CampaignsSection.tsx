@@ -989,12 +989,14 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       },
                     }
                   : {})}
-                className={`relative flex flex-col gap-4 overflow-hidden rounded-3xl bg-[#111115] p-5 ${
+                className={`group relative flex flex-col gap-4 overflow-hidden rounded-[28px] bg-[#0c0c10] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[#F5B82E]/40 hover:shadow-[0_20px_50px_-20px_rgba(245,184,46,0.35)] sm:p-6 ${
                   selected
                     ? 'campaign-selected-card cursor-pointer'
                     : 'border border-white/[0.08]'
                 }`}
               >
+                <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#F5B82E] to-transparent opacity-80" />
+                <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#F5B82E]/10 blur-3xl transition-opacity duration-300 group-hover:opacity-100" />
                 <div className="flex items-start gap-3.5">
                   {camp?.projectLogoUrl ? (
                     <img
@@ -1042,7 +1044,7 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                         </span>
                       ) : null}
                     </div>
-                    <h2 className="mt-1 font-display text-lg font-bold leading-snug text-white">
+                    <h2 className="mt-1.5 font-display text-[21px] font-extrabold leading-snug tracking-tight text-white">
                       {title}
                     </h2>
                     {camp?.platforms && camp.platforms.length > 0 && (
@@ -1066,11 +1068,11 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                   </p>
                 )}
 
-                <div className="mt-auto space-y-3.5">
+                <div className="mt-auto space-y-3.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     {camp && camp.rewardPool > 0 ? (
                       <p className="flex items-baseline gap-2">
-                        <span className="font-display text-[32px] font-extrabold leading-none tabular-nums text-white">
+                        <span className="font-display text-[36px] font-extrabold tracking-tight leading-none tabular-nums text-white">
                           {camp.rewardPool.toLocaleString()}
                         </span>
                         <span className="rounded-md border border-[#F5B82E]/50 bg-[#F5B82E]/10 px-2 py-0.5 text-xs font-bold text-[#F5B82E]">
