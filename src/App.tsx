@@ -231,6 +231,9 @@ function BuildersAppShell() {
   // and no site navbar. The pending-review screen is the exception: it
   // keeps the same floating pill navbar as the main site.
   const isDashboard = route === 'dashboard';
+  // Admin panel has its own sidebar/topbar — no site navbar/menu or footer,
+  // including the signed-out admin login screen.
+  const isAdmin = route === 'admin';
   const isPendingReview =
     isDashboard &&
     Boolean(firebaseUser) &&
@@ -246,7 +249,7 @@ function BuildersAppShell() {
         <FullPageLoader leaving={submitLoaderLeaving} />
       )}
 
-      {!isFullscreenJoin && (!isDashboard || isPendingReview) && (
+      {!isFullscreenJoin && !isAdmin && (!isDashboard || isPendingReview) && (
         <Navbar
           currentRoute={route}
           onNavigate={navigateTo}
@@ -307,7 +310,7 @@ function BuildersAppShell() {
         )}
       </div>
 
-      {!isFullscreenJoin && !isDashboard && (
+      {!isFullscreenJoin && !isDashboard && !isAdmin && (
         <Footer onNavigate={navigateTo} onOpenAuth={openAuth} />
       )}
 
