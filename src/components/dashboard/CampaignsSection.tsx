@@ -989,7 +989,7 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       },
                     }
                   : {})}
-                className={`group relative flex flex-col gap-4 overflow-hidden rounded-[28px] bg-gradient-to-b from-[#17171c] to-[#0a0a0d] p-5 pb-0 transition-all duration-300 hover:-translate-y-1 hover:border-[#F5B82E]/40 hover:shadow-[0_20px_50px_-20px_rgba(245,184,46,0.35)] sm:p-6 ${
+                className={`group relative flex flex-col gap-4 overflow-hidden campaign-cream-card rounded-[28px] p-5 pb-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-18px_rgba(0,0,0,0.55)] sm:p-6 ${
                   selected
                     ? 'campaign-selected-card cursor-pointer'
                     : 'border border-white/[0.08]'
@@ -1120,7 +1120,7 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                     </p>
                   )}
 
-                  <div className="-mx-4 -mb-4 mt-1 rounded-b-[28px] bg-gradient-to-b from-[#f3e3bd] to-[#e7cf9b] p-3 [&_button]:!bg-transparent [&_button]:font-bold [&_button]:!text-[#1a1200] [&_button]:shadow-none">
+                  <div className="-mx-4 -mb-4 mt-1 rounded-b-[28px] bg-[#141310] p-3 [&_button]:!bg-transparent [&_button]:font-bold [&_button]:!text-[#f3e3bd] [&_button]:shadow-none">
                     {button}
                   </div>
                   {status === 'pending' && app && (
