@@ -45,7 +45,7 @@ export function approvalEmailHtml(name: string, xHandle: string): string {
 <td width="50%" style="height:120px;background-image:radial-gradient(circle,#c9961a 1.8px,transparent 1.9px);background-size:20px 20px;background-position:top right;-webkit-mask-image:linear-gradient(to bottom left,black 0%,transparent 65%);mask-image:linear-gradient(to bottom left,black 0%,transparent 65%);"></td>
 </tr></table></td></tr>
         <tr><td style="padding:0 40px;text-align:center;">
-          <img src="${LOGO_URL}" width="72" height="72" alt="Akatsuki Labs" style="border-radius:18px;" />
+          <img src="${LOGO_URL}" width="110" style="border-radius:18px;" alt="Akatsuki Labs" style="border-radius:18px;" />
           <div style="margin-top:14px;color:#f5b82e;font-size:13px;font-weight:bold;letter-spacing:3px;">AKATSUKI LABS</div>
         </td></tr>
         <tr><td style="padding:26px 40px 0;text-align:center;">
@@ -90,7 +90,7 @@ export function campaignApprovalEmailHtml(name: string, campaignTitle: string): 
           <div style="display:inline-block;border:1px solid #f5b82e;color:#f5b82e;font-size:11px;font-weight:bold;letter-spacing:3px;padding:7px 16px;border-radius:999px;">CAMPAIGN APPROVED</div>
         </td></tr>
         <tr><td style="padding:24px 40px 0;text-align:center;">
-          <img src="${LOGO_URL}" width="64" height="64" alt="Akatsuki Labs" style="border-radius:16px;" />
+          <img src="${LOGO_URL}" width="100" style="border-radius:16px;" alt="Akatsuki Labs" style="border-radius:16px;" />
           <div style="margin-top:12px;color:#f5b82e;font-size:13px;font-weight:bold;letter-spacing:3px;">AKATSUKI LABS</div>
         </td></tr>
         <tr><td style="padding:24px 40px 0;text-align:center;">
@@ -240,6 +240,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         {
           filename: 'akatsuki-logo.png',
           content: Buffer.from(LOGO_PNG_BASE64, 'base64'),
+          contentType: 'image/png',
+          contentDisposition: 'inline' as const,
           cid: 'akatsuki-logo',
         },
       ],
