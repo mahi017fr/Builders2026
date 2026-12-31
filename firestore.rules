@@ -82,6 +82,20 @@ service cloud.firestore {
       return isAdmin();
     }
 
+    // "Full control" moderator: owner-granted flag on the moderator
+    // profile. Passes every permission check and the money/delete
+    // gates below, but NOT owner-only surfaces (admins collection,
+    // moderator management) which stay isFullAdmin()/owner-API only.
+    function isFullControlModerator() {
+      return isActiveModerator()
+        && 'fullControl' in moderatorProfile()
+        && moderatorProfile().fullControl == true;
+    }
+
+    function isFullControl() {
+      return isFullAdmin() || isFullControlModerator();
+    }
+
     function moderatorProfile() {
       return get(/databases/$(database)/documents/moderatorProfiles/$(request.auth.uid)).data;
     }
@@ -94,11 +108,11 @@ service cloud.firestore {
     }
 
     function hasPermission(permission) {
-      return isFullAdmin() || (isActiveModerator() && permission in moderatorProfile().permissions);
+      return isFullControl() || (isActiveModerator() && permission in moderatorProfile().permissions);
     }
 
     function hasAnyPermission(permissions) {
-      return isFullAdmin() || (isActiveModerator() && moderatorProfile().permissions.hasAny(permissions));
+      return isFullControl() || (isActiveModerator() && moderatorProfile().permissions.hasAny(permissions));
     }
 
     // Signed-in approved creator (campaign visibility + eligibility).
@@ -109,7 +123,7 @@ service cloud.firestore {
     }
 
     function isStaffActor() {
-      return isFullAdmin() || (isActiveModerator() && moderatorProfile().permissions.size() > 0);
+      return isFullControl() || (isActiveModerator() && moderatorProfile().permissions.size() > 0);
     }
 
     function isOptionalString(data, key, maxLen) {
@@ -365,7 +379,7 @@ service cloud.firestore {
         && isValidId(data.campaignId)
         && (!('projectId' in data) || isValidId(data.projectId))
         && isValidString(data.projectName, 2, 120)
-        && isOptionalString(data, 'projectLogoUrl', 500)
+        && isOptionalString(data, 'projectLogoUrl', 300000)
         && isOptionalString(data, 'projectWebsite', 500)
         && isOptionalString(data, 'projectXUrl', 500)
         && isOptionalString(data, 'projectDiscord', 120)
@@ -377,7 +391,7 @@ service cloud.firestore {
         && isValidString(data.goals, 10, 2000)
         && isValidString(data.eligibility, 5, 1000)
         && isValidString(data.requirements, 10, 2000)
-        && isOptionalString(data, 'bannerUrl', 500)
+        && isOptionalString(data, 'bannerUrl', 500000)
         && data.rewardPool is number && data.rewardPool >= 0
         && isValidString(data.currency, 2, 20)
         && isValidString(data.rewardTerms, 5, 1000)
@@ -805,7 +819,7 @@ service cloud.firestore {
       // Project delete is full-admin only, like campaign delete: it
       // also removes the linked partnership application(s), and a
       // moderator with projects.manage may create/edit, never delete.
-      allow delete: if isValidId(projectId) && isFullAdmin();
+      allow delete: if isValidId(projectId) && isFullControl();
     }
 
     // Project Partnership Applications (PII isolated to Admins)
@@ -843,9 +857,10 @@ service cloud.firestore {
         || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
         && hasPermission('campaigns.manage')
-        // Money on creation is owner/full-admin only too: a moderator
-        // may draft a zero-budget campaign, never set a reward pool.
-        && (isFullAdmin() || incoming().rewardPool == 0)
+        // campaigns.manage sets the reward pool/currency/slots: that
+        // is the campaign manager's job. (Previously mods were forced
+        // to rewardPool == 0 while the form defaulted to 10000 and
+        // disabled the field, so every mod create was denied.)
         && isValidCampaign(incoming(), campaignId)
         // Brand details live on the campaign doc; a legacy projectId
         // link is optional and no Partner Project is required.
@@ -856,14 +871,8 @@ service cloud.firestore {
         && isValidCampaign(incoming(), campaignId)
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        // Money fields are owner/full-admin only: a moderator with
-        // campaigns.manage may edit copy/status, never the budget.
-        && (isFullAdmin()
-            || (incoming().rewardPool == existing().rewardPool
-                && incoming().currency == existing().currency
-                && incoming().maxSlots == existing().maxSlots));
-      allow delete: if isValidId(campaignId) && isFullAdmin();
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(campaignId) && isFullControl();
     }
 
     // Private selected-creator list per campaign. Staff only — a
@@ -894,9 +903,6 @@ service cloud.firestore {
       allow create: if isValidId(taskId)
         && hasPermission('campaigns.manage')
         && isValidCampaignTask(incoming(), taskId)
-        // Task reward money is full-admin only, like the reward pool:
-        // a moderator may create tasks with no/zero reward.
-        && (isFullAdmin() || !('rewardAmount' in incoming()) || incoming().rewardAmount == 0)
         && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -906,10 +912,7 @@ service cloud.firestore {
         && incoming().taskId == existing().taskId
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (isFullAdmin()
-            || ((!('rewardAmount' in incoming()) && !('rewardAmount' in existing()))
-                || incoming().rewardAmount == existing().rewardAmount));
+        && incoming().updatedAt == request.time;
       allow delete: if isValidId(taskId) && hasPermission('campaigns.manage');
     }
 
@@ -1010,7 +1013,7 @@ service cloud.firestore {
         && hasPermission('rewards.manage')
         // A moderator cannot create an already-paid reward (fake paid
         // record); paid status is owner/full-admin only.
-        && (isFullAdmin() || incoming().status != 'paid')
+        && (isFullControl() || incoming().status != 'paid')
         && isValidReward(incoming(), rewardId)
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -1023,14 +1026,14 @@ service cloud.firestore {
         // A paid reward is final for moderators: it cannot be edited
         // or reversed (paid -> pending double-pay risk). Amount and
         // recipient are immutable for moderators at every status.
-        && (isFullAdmin()
+        && (isFullControl()
             || (existing().status != 'paid'
                 && incoming().amount == existing().amount
                 && incoming().creatorUid == existing().creatorUid
                 && incoming().currency == existing().currency));
       allow delete: if isValidId(rewardId)
         && hasPermission('rewards.manage')
-        && (isFullAdmin() || existing().status != 'paid');
+        && (isFullControl() || existing().status != 'paid');
     }
 
     // Payout (withdrawal) Requests — created ONLY by the server API
@@ -1052,10 +1055,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         // Paid is final for moderators (no paid -> pending reversal,
         // which would risk paying the same money twice).
-        && (isFullAdmin() || existing().status != 'paid');
+        && (isFullControl() || existing().status != 'paid');
       allow delete: if isValidId(payoutId)
         && hasPermission('rewards.manage')
-        && (isFullAdmin() || existing().status != 'paid');
+        && (isFullControl() || existing().status != 'paid');
     }
 
     // Notifications

@@ -59,6 +59,7 @@ import { useAuth } from '../context/AuthContext';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import {
   adminLoginEmailForIdentifier,
+  ALL_MODERATOR_PERMISSIONS,
   STAFF_PERMISSION_LABELS,
   STAFF_PERMISSION_PRESETS,
   STAFF_PERMISSIONS,
@@ -151,8 +152,9 @@ type AdminTab =
 /** Turn a raw Firestore error (JSON with auth info) into a readable message. */
 function friendlyFirestoreError(err: any): string {
   const raw = err?.message || '';
+  if (raw.startsWith('Permission denied')) return raw;
   if (raw.includes('Missing or insufficient permissions')) {
-    return 'Firestore permission denied. If you signed in with email and password, verify your email first, then try again.';
+    return 'Firestore permission denied for this action. If you signed in with email and password, verify your email first; otherwise your moderator permissions may not include it.';
   }
   try {
     const parsed = JSON.parse(raw);
@@ -160,6 +162,81 @@ function friendlyFirestoreError(err: any): string {
   } catch {
     return raw || 'Something went wrong.';
   }
+}
+
+/** Compress an uploaded image client-side to a data URL that fits the
+ *  campaign doc (no Firebase Storage setup needed). Shrinks dimension
+ *  then quality until under maxChars. */
+async function imageFileToDataUrl(file: File, maxDim: number, maxChars: number): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  let dim = maxDim;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const scale = Math.min(1, dim / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not process that image.');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.9, 0.8, 0.7, 0.6]) {
+      const url = canvas.toDataURL('image/webp', quality);
+      if (url.length <= maxChars) return url;
+    }
+    dim = Math.round(dim * 0.7);
+  }
+  throw new Error('Image is too large even after compression — try a smaller image.');
+}
+
+function ImageUploadField({ label, hint, value, onChange, maxDim, maxChars, previewClass }: {
+  label: string; hint?: string; value: string; onChange: (v: string) => void;
+  maxDim: number; maxChars: number; previewClass: string;
+}) {
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const isData = value.startsWith('data:image/');
+  return (
+    <FormField label={label} hint={hint}>
+      <div className="flex items-center gap-3">
+        {value ? (
+          <img src={value} alt="" className={`${previewClass} rounded-lg object-cover border border-white/10 bg-white/5`} />
+        ) : (
+          <div className={`${previewClass} rounded-lg border border-dashed border-white/15 bg-white/[0.03]`} />
+        )}
+        <div className="flex flex-wrap gap-2">
+          <label className="ak-admin-chip cursor-pointer">
+            {busy ? 'Uploading…' : value ? 'Change image' : 'Upload image'}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="hidden"
+              disabled={busy}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setBusy(true);
+                try {
+                  onChange(await imageFileToDataUrl(file, maxDim, maxChars));
+                } catch (err: any) {
+                  showToast({ type: 'error', title: 'Image upload failed', description: err?.message || 'Try another image.' });
+                } finally { setBusy(false); }
+              }}
+            />
+          </label>
+          {value && (
+            <button type="button" className="ak-admin-chip" onClick={() => onChange('')}>Remove</button>
+          )}
+        </div>
+      </div>
+      <input
+        type="url"
+        value={isData ? '' : value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputBaseClass} mt-2`}
+        placeholder={isData ? 'Uploaded image — or paste an https:// URL to replace' : 'or paste https:// image URL'}
+      />
+    </FormField>
+  );
 }
 
 export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
@@ -183,6 +260,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [moderatorBusy, setModeratorBusy] = useState(false);
   const [moderatorForm, setModeratorForm] = useState({ username: '', displayName: '', password: '' });
   const [moderatorPermissions, setModeratorPermissions] = useState<StaffPermission[]>(['overview.view']);
+  const [moderatorFullControl, setModeratorFullControl] = useState(false);
   const [editingModerator, setEditingModerator] = useState<ModeratorProfile | null>(null);
   const [resetModerator, setResetModerator] = useState<ModeratorProfile | null>(null);
   const [resetPassword, setResetPassword] = useState('');
@@ -1401,6 +1479,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   };
 
   const toggleModeratorPermission = (permission: StaffPermission) => {
+    if (moderatorFullControl) setModeratorFullControl(false);
     setModeratorPermissions((prev) =>
       prev.includes(permission) ? prev.filter((p) => p !== permission) : [...prev, permission]
     );
@@ -1416,6 +1495,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           uid: editingModerator.uid,
           displayName: moderatorForm.displayName,
           permissions: moderatorPermissions,
+          fullControl: moderatorFullControl,
           active: editingModerator.active,
         });
         showToast({ type: 'success', title: `Moderator @${editingModerator.username} updated` });
@@ -1426,6 +1506,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           displayName: moderatorForm.displayName,
           password: moderatorForm.password,
           permissions: moderatorPermissions,
+          fullControl: moderatorFullControl,
         });
         showToast({
           type: 'success',
@@ -1435,7 +1516,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       }
       setEditingModerator(null);
       setModeratorForm({ username: '', displayName: '', password: '' });
-      setModeratorPermissions(['overview.view']);
+      setModeratorPermissions(['overview.view']); setModeratorFullControl(false);
       await loadModerators();
     } catch (err: any) {
       showToast({ type: 'error', title: 'Moderator save failed', description: err.message });
@@ -1449,7 +1530,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     try {
       await moderatorApi({
         action: 'update', uid: moderator.uid, displayName: moderator.displayName,
-        permissions: moderator.permissions, active: !moderator.active,
+        permissions: moderator.permissions, fullControl: Boolean(moderator.fullControl), active: !moderator.active,
       });
       showToast({ type: 'success', title: moderator.active ? 'Moderator disabled' : 'Moderator enabled' });
       await loadModerators();
@@ -2692,34 +2773,24 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                             placeholder="Invite link or server name"
                           />
                         </FormField>
-                        <FormField
-                          label="Brand Logo URL"
-                          hint="Logo shown on the campaign card and brief."
-                        >
-                          <input
-                            type="url"
-                            value={campForm.projectLogoUrl}
-                            onChange={(e) =>
-                              setCampForm({ ...campForm, projectLogoUrl: e.target.value })
-                            }
-                            className={inputBaseClass}
-                            placeholder="https://..."
-                          />
-                        </FormField>
-                        <FormField
-                          label="Banner Image URL"
-                          hint="Banner shown on the campaign card."
-                        >
-                          <input
-                            type="url"
-                            value={campForm.bannerUrl}
-                            onChange={(e) =>
-                              setCampForm({ ...campForm, bannerUrl: e.target.value })
-                            }
-                            className={inputBaseClass}
-                            placeholder="https://..."
-                          />
-                        </FormField>
+                        <ImageUploadField
+                          label="Brand Logo"
+                          hint="Upload a logo (auto-compressed) or paste a URL. Shown on the campaign card and brief."
+                          value={campForm.projectLogoUrl}
+                          onChange={(v) => setCampForm({ ...campForm, projectLogoUrl: v })}
+                          maxDim={512}
+                          maxChars={280000}
+                          previewClass="h-14 w-14 shrink-0"
+                        />
+                        <ImageUploadField
+                          label="Banner Image"
+                          hint="Upload a banner (auto-compressed) or paste a URL."
+                          value={campForm.bannerUrl}
+                          onChange={(v) => setCampForm({ ...campForm, bannerUrl: v })}
+                          maxDim={1280}
+                          maxChars={480000}
+                          previewClass="h-14 w-24 shrink-0"
+                        />
                       </div>
                       <FormField label="About the Brand / Project">
                         <textarea
@@ -2764,10 +2835,10 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         />
                       </FormField>
                       <div className="grid grid-cols-3 gap-2">
-                        <FormField label="Reward Pool" required hint={!isAdmin ? 'Full admins only' : undefined}>
+                        <FormField label="Reward Pool" required>
                           <input
                             type="number"
-                            disabled={!isAdmin}
+                            min={0}
                             value={campForm.rewardPool}
                             onChange={(e) =>
                               setCampForm({ ...campForm, rewardPool: e.target.value })
@@ -2778,7 +2849,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Currency" required>
                           <input
                             type="text"
-                            disabled={!isAdmin}
                             value={campForm.currency}
                             onChange={(e) =>
                               setCampForm({ ...campForm, currency: e.target.value })
@@ -2789,7 +2859,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <FormField label="Max Slots" required>
                           <input
                             type="number"
-                            disabled={!isAdmin}
+                            min={1}
                             value={campForm.maxSlots}
                             onChange={(e) =>
                               setCampForm({ ...campForm, maxSlots: e.target.value })
@@ -3265,14 +3335,10 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                   className={inputBaseClass}
                                 />
                               </FormField>
-                              <FormField
-                                label="Task Reward (optional)"
-                                hint={!isAdmin ? 'Full admins only' : undefined}
-                              >
+                              <FormField label="Task Reward (optional)">
                                 <input
                                   type="number"
                                   min={0}
-                                  disabled={!isAdmin}
                                   value={task.rewardAmount}
                                   onChange={(e) =>
                                     patch({ rewardAmount: e.target.value })
@@ -4694,18 +4760,33 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       )}
                     </div>
 
+                    <label className="ak-admin-permission" style={{ borderColor: moderatorFullControl ? 'rgba(232,211,160,0.55)' : undefined }}>
+                      <input
+                        type="checkbox"
+                        checked={moderatorFullControl}
+                        onChange={(e) => {
+                          setModeratorFullControl(e.target.checked);
+                          if (e.target.checked) setModeratorPermissions([...ALL_MODERATOR_PERMISSIONS]);
+                        }}
+                      />
+                      <span>
+                        <strong>Full control</strong>
+                        <small>Almost everything the owner can do — all permissions below, campaign/reward money and deletes included. Only managing moderators stays owner-only.</small>
+                      </span>
+                    </label>
+
                     <div className="flex flex-wrap gap-2">
                       {Object.entries(STAFF_PERMISSION_PRESETS).map(([name, permissions]) => (
                         <button
                           key={name}
                           type="button"
                           className="ak-admin-chip"
-                          onClick={() => setModeratorPermissions(permissions)}
+                          onClick={() => { setModeratorFullControl(false); setModeratorPermissions(permissions); }}
                         >
                           {name}
                         </button>
                       ))}
-                      <button type="button" className="ak-admin-chip" onClick={() => setModeratorPermissions([])}>Clear</button>
+                      <button type="button" className="ak-admin-chip" onClick={() => { setModeratorFullControl(false); setModeratorPermissions([]); }}>Clear</button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -4736,7 +4817,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         <Button type="button" variant="ghost" onClick={() => {
                           setEditingModerator(null);
                           setModeratorForm({ username: '', displayName: '', password: '' });
-                          setModeratorPermissions(['overview.view']);
+                          setModeratorPermissions(['overview.view']); setModeratorFullControl(false);
                         }}>Cancel edit</Button>
                       )}
                     </div>
@@ -4774,13 +4855,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 <p className="text-xs text-zinc-500">@{moderator.username} · logs in at /admin</p>
                               </td>
                               <td className="py-3.5 px-4"><StatusLabel status={moderator.active ? 'active' : 'suspended'} /></td>
-                              <td className="py-3.5 px-4 text-xs text-zinc-400">{moderator.permissions.length} permissions</td>
+                              <td className="py-3.5 px-4 text-xs text-zinc-400">{moderator.fullControl ? 'Full control' : `${moderator.permissions.length} permissions`}</td>
                               <td className="py-3.5 px-4">
                                 <div className="flex flex-wrap justify-end gap-2">
                                   <Button size="sm" variant="secondary" onClick={() => {
                                     setEditingModerator(moderator);
                                     setModeratorForm({ username: moderator.username, displayName: moderator.displayName, password: '' });
                                     setModeratorPermissions(moderator.permissions);
+                                    setModeratorFullControl(Boolean(moderator.fullControl));
                                     window.scrollTo({ top: 0, behavior: 'smooth' });
                                   }}>Edit</Button>
                                   <Button size="sm" variant="ghost" disabled={moderatorBusy} onClick={() => void handleModeratorActive(moderator)}>

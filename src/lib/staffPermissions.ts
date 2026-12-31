@@ -69,11 +69,20 @@ export const STAFF_PERMISSION_PRESETS: Record<string, StaffPermission[]> = {
   'Read only': ['overview.view', 'analytics.view', 'leaderboard.view', 'audit.view'],
 };
 
+// Every permission a moderator can hold. Full control grants all of
+// these; moderators.manage stays owner-only and is never grantable.
+export const ALL_MODERATOR_PERMISSIONS: StaffPermission[] = STAFF_PERMISSIONS.filter(
+  (p) => p !== 'moderators.manage'
+);
+
 export interface ModeratorProfile {
   uid: string;
   username: string;
   displayName: string;
   permissions: StaffPermission[];
+  /** Owner-granted: almost everything the owner can do (see rules
+   *  isFullControl). Moderator management stays owner-only. */
+  fullControl?: boolean;
   active: boolean;
   createdBy: string;
   createdAt: any;

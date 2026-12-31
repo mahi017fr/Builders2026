@@ -20,6 +20,23 @@ export const optionalUrlSchema = z
   .optional()
   .or(z.literal(''));
 
+/** Brand logo/banner: an https URL or an uploaded image stored as a
+ *  compressed data URL (client-side resize, see AdminDashboard). */
+export const imageUrlOrDataSchema = (maxChars: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxChars, 'Image is too large — upload a smaller image')
+    .refine(
+      (val) =>
+        val === '' ||
+        /^https?:\/\/.+/i.test(val) ||
+        /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(val),
+      { message: 'Upload an image or enter an https:// URL' }
+    )
+    .optional()
+    .or(z.literal(''));
+
 export const usernameSchema = z
   .string()
   .trim()
@@ -227,13 +244,13 @@ export const campaignSchema = z.object({
   projectTelegram: z.string().trim().max(120).optional().or(z.literal('')),
   projectCategory: z.string().trim().max(80).optional().or(z.literal('')),
   projectDescription: z.string().trim().max(2000).optional().or(z.literal('')),
-  projectLogoUrl: optionalUrlSchema,
+  projectLogoUrl: imageUrlOrDataSchema(300000),
   title: z.string().trim().min(4, 'Title min 4 characters').max(140),
   summary: z.string().trim().min(10, 'Summary min 10 characters').max(500),
   goals: z.string().trim().min(10, 'Goals min 10 characters').max(2000),
   eligibility: z.string().trim().min(5, 'Eligibility min 5 characters').max(1000),
   requirements: z.string().trim().min(10, 'Requirements min 10 characters').max(2000),
-  bannerUrl: optionalUrlSchema,
+  bannerUrl: imageUrlOrDataSchema(500000),
   rewardPool: z.coerce.number().min(0).max(100000000),
   currency: z.string().trim().min(2).max(20),
   rewardTerms: z.string().trim().min(5).max(1000),

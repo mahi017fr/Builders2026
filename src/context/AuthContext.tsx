@@ -120,9 +120,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     moderatorProfile?.active && moderatorProfile.uid === firebaseUser?.uid
       ? moderatorProfile
       : null;
+  const isFullControlModerator = Boolean(activeModeratorProfile?.fullControl);
   const staffPermissions: StaffPermission[] = isAdmin
     ? [...STAFF_PERMISSIONS]
-    : (activeModeratorProfile?.permissions || []).filter(isStaffPermission);
+    : isFullControlModerator
+      ? STAFF_PERMISSIONS.filter((p) => p !== 'moderators.manage')
+      : (activeModeratorProfile?.permissions || []).filter(isStaffPermission);
   const isStaff = isAdmin || Boolean(activeModeratorProfile);
   const staffRole = isBootstrappedAdmin
     ? 'owner'
@@ -132,7 +135,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ? 'moderator'
         : null;
   const can = useCallback(
-    (permission: StaffPermission) => isAdmin || staffPermissions.includes(permission),
+    (permission: StaffPermission) =>
+      isAdmin ||
+      (permission !== 'moderators.manage' && staffPermissions.includes(permission)),
     // staffPermissions is derived from the profile snapshot below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isAdmin, moderatorProfile, firebaseUser?.uid]
@@ -239,7 +244,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let unsubApp: (() => void) | undefined;
     let unsubNotifs: (() => void) | undefined;
     let unsubModerator: (() => void) | undefined;
-    let unsubAdmin: (() => void) | undefined;
 
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       unsubUser?.();
@@ -247,7 +251,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubApp?.();
       unsubNotifs?.();
       unsubModerator?.();
-      unsubAdmin?.();
       setModeratorProfile(null);
 
       // Clear the previous account's records immediately so a different
@@ -379,14 +382,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (err) => handleFirestoreError(err, OperationType.LIST, 'notifications')
       );
 
-      // Live full-admin check: granting/revoking admins/{uid} takes
-      // effect immediately, without needing a re-login.
-      unsubAdmin = onSnapshot(
-        doc(db, 'admins', user.uid),
-        (snap) => setIsAdminDoc(snap.exists()),
-        () => setIsAdminDoc(false)
-      );
-
       unsubModerator = onSnapshot(
         doc(db, 'moderatorProfiles', user.uid),
         (snap) =>
@@ -404,7 +399,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubApp?.();
       unsubNotifs?.();
       unsubModerator?.();
-      unsubAdmin?.();
     };
   }, [ensureUserDoc]);
 

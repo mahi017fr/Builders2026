@@ -261,7 +261,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const username = String(body.username || '').trim().toLowerCase().replace(/^@/, '');
       const displayName = String(body.displayName || '').trim();
       const password = String(body.password || '');
-      const permissions = cleanPermissions(body.permissions);
+      const fullControl = body.fullControl === true;
+      const permissions = fullControl ? [...PERMISSIONS] : cleanPermissions(body.permissions);
       if (!/^[a-z][a-z0-9_-]{2,31}$/.test(username)) {
         return res.status(400).json({ error: 'Username must be 3-32 characters: lowercase letters, numbers, _ or -, starting with a letter.' });
       }
@@ -286,7 +287,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       try {
         await db.set(`moderatorUsernames/${username}`, { username, uid, createdAt: now }, true);
         await db.set(`moderatorProfiles/${uid}`, {
-          uid, username, displayName, permissions, active: true,
+          uid, username, displayName, permissions, fullControl, active: true,
           createdBy: owner.uid, createdAt: now, updatedAt: now,
         });
         await db.set(`users/${uid}`, {
@@ -305,7 +306,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         throw err;
       }
       await audit('moderator.create', uid);
-      return res.status(201).json({ moderator: { uid, username, displayName, permissions, active: true } });
+      return res.status(201).json({ moderator: { uid, username, displayName, permissions, fullControl, active: true } });
     }
 
     const uid = String(body.uid || '');
@@ -317,7 +318,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (action === 'update') {
       const displayName = String(body.displayName || profile.displayName || '').trim();
-      const permissions = cleanPermissions(body.permissions);
+      const fullControl = body.fullControl === true;
+      const permissions = fullControl ? [...PERMISSIONS] : cleanPermissions(body.permissions);
       const active = body.active !== false;
       if (displayName.length < 2 || displayName.length > 80) {
         return res.status(400).json({ error: 'Display name must be 2-80 characters.' });
@@ -328,7 +330,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         { localId: uid, displayName, disableUser: !active, emailVerified: true }
       );
       const now = new Date();
-      await db.set(`moderatorProfiles/${uid}`, { ...profile, displayName, permissions, active, updatedAt: now });
+      await db.set(`moderatorProfiles/${uid}`, { ...profile, displayName, permissions, fullControl, active, updatedAt: now });
       const userDoc = await db.get(`users/${uid}`);
       if (userDoc) {
         await db.set(`users/${uid}`, {

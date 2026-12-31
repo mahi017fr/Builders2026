@@ -85,7 +85,7 @@ export function handleFirestoreError(
   // message they can act on.
   const raw = error instanceof Error ? error.message : String(error);
   const friendly = /permission|insufficient/i.test(raw)
-    ? 'Permission denied. Please sign in again — if this keeps happening, contact support.'
+    ? `Permission denied${path ? ` (${operationType} ${path})` : ''}. Your account may not have access for this action — if it should, contact the owner.`
     : raw || 'Something went wrong. Please try again.';
   throw new Error(friendly);
 }
