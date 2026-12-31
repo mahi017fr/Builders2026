@@ -217,7 +217,16 @@ export const projectApplicationSchema = z.object({
 });
 
 export const campaignSchema = z.object({
-  projectId: z.string().trim().min(1, 'Select a partner project').max(128),
+  // Legacy Partner Project link, preserved when editing old
+  // campaigns. Brand details below are the source of truth.
+  projectId: z.string().trim().max(128).optional().or(z.literal('')),
+  projectName: z.string().trim().min(2, 'Brand / project name is required').max(120),
+  projectWebsite: optionalUrlSchema,
+  projectXUrl: optionalUrlSchema,
+  projectDiscord: z.string().trim().max(120).optional().or(z.literal('')),
+  projectTelegram: z.string().trim().max(120).optional().or(z.literal('')),
+  projectCategory: z.string().trim().max(80).optional().or(z.literal('')),
+  projectDescription: z.string().trim().max(2000).optional().or(z.literal('')),
   projectLogoUrl: optionalUrlSchema,
   title: z.string().trim().min(4, 'Title min 4 characters').max(140),
   summary: z.string().trim().min(10, 'Summary min 10 characters').max(500),

@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
   Check,
-  Plus,
+  Clock,
   Copy,
+  ExternalLink,
   Lock,
+  Sparkles,
+  Users,
   Wallet,
 } from 'lucide-react';
 import type {
@@ -18,6 +19,7 @@ import type {
 } from '../../types/builders';
 import type { CampaignEligibilityResult } from '../../lib/campaignEligibility';
 import type { CampaignPost } from '../../lib/creatorData';
+import { Button, EmptyState, inputBaseClass } from '../ui/Primitives';
 
 export type CampaignFilter = 'explore' | 'applied' | 'selected';
 
@@ -66,25 +68,18 @@ function parseDeadline(value?: string): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-function countdownShort(value: string | undefined, now: number): string | null {
+function countdownLabel(value: string | undefined, now: number): string | null {
   const ms = parseDeadline(value);
   if (ms === null) return null;
   const diff = ms - now;
-  if (diff <= 0) return 'Ended';
+  if (diff <= 0) return 'Deadline passed';
   const minutes = Math.floor(diff / 60000);
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   const mins = minutes % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${mins}m`;
-  return `${Math.max(1, mins)}m`;
-}
-
-function countdownLabel(value: string | undefined, now: number): string | null {
-  const ms = parseDeadline(value);
-  if (ms === null) return null;
-  if (ms - now <= 0) return 'Deadline passed';
-  return `${countdownShort(value, now)} left`;
+  if (days > 0) return `${days}d ${hours}h left`;
+  if (hours > 0) return `${hours}h ${mins}m left`;
+  return `${Math.max(1, mins)}m left`;
 }
 
 function deadlineDateLabel(value?: string): string | null {
@@ -99,27 +94,6 @@ function deadlineDateLabel(value?: string): string | null {
 
 function brandInitial(name: string): string {
   return (name.trim()[0] || 'A').toUpperCase();
-}
-
-/** Reward pool with thousands separators, e.g. 10,000 */
-function formatReward(value: number): string {
-  return value.toLocaleString(undefined, {
-    maximumFractionDigits: 3,
-  });
-}
-
-/**
- * Only platforms a post can actually be submitted from.
- * api/submit-campaign-post.ts accepts x.com / twitter.com status URLs
- * only, so anything else on the campaign is not shown.
- */
-function submittablePlatforms(campaign?: Campaign): string[] {
-  if (!campaign?.platforms?.length) return [];
-  const hasX = campaign.platforms.some((p) => {
-    const v = p.trim().toLowerCase();
-    return v === 'x' || v === 'twitter' || v === 'x (twitter)' || v === 'twitter/x';
-  });
-  return hasX ? ['X'] : [];
 }
 
 function submissionStatusLabel(status: Submission['status']): string {
@@ -140,251 +114,12 @@ function submissionStatusClass(status: Submission['status']): string {
     case 'approved':
       return 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300';
     case 'revision_requested':
-      return 'border-[#262626] bg-[#171717] text-[#f4f4f4]';
+      return 'border-amber-400/40 bg-amber-400/10 text-amber-300';
     case 'rejected':
       return 'border-rose-400/40 bg-rose-400/10 text-rose-300';
     default:
-      return 'border-[#262626] bg-[#171717] text-[#a5a5a5]';
+      return 'border-white/[0.12] bg-white/[0.05] text-zinc-300';
   }
-}
-
-const whitePillClass =
-  'flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-white px-5 text-[15px] font-bold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 [html.light_&]:bg-[#0b0b0b] [html.light_&]:text-white';
-const darkPillClass =
-  'flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full border border-[#262626] bg-transparent px-5 text-[15px] font-bold text-[#f4f4f4] transition-colors hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#262626]';
-const cardClass =
-  'overflow-hidden rounded-[24px] border border-[#262626] bg-[#121212]';
-const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.22em] text-[#a5a5a5]';
-
-function StatusText({ dotClass, label }: { dotClass: string; label: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-[#a5a5a5]">
-      <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-      {label}
-    </span>
-  );
-}
-
-function CampaignBanner({ campaign }: { campaign?: Campaign }) {
-  return (
-    <div className="relative h-[150px] shrink-0 overflow-hidden bg-black sm:h-[170px]">
-      {campaign?.bannerUrl ? (
-        <img
-          src={campaign.bannerUrl}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      ) : (
-        <>
-          {/* Fallback art: faint grid, soft gold glow, thin horizon arc.
-              Gold appears only here and in small status dots. */}
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage:
-                'linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)',
-              backgroundSize: '72px 72px',
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(ellipse 75% 62% at 50% 112%, rgba(245,184,46,0.28), rgba(245,184,46,0.07) 55%, transparent 75%)',
-            }}
-            aria-hidden="true"
-          />
-          <svg
-            className="absolute inset-0 h-full w-full"
-            viewBox="0 0 400 150"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M-10 138 Q 200 92 410 138"
-              fill="none"
-              stroke="rgba(245,184,46,0.75)"
-              strokeWidth="1.2"
-            />
-          </svg>
-        </>
-      )}
-    </div>
-  );
-}
-
-function LogoTitle({
-  campaign,
-  title,
-  brand,
-  status,
-  large = false,
-  onPlatform = false,
-}: {
-  campaign?: Campaign;
-  title: string;
-  brand: string;
-  status?: React.ReactNode;
-  large?: boolean;
-  onPlatform?: boolean;
-}) {
-  const platforms = submittablePlatforms(campaign);
-  const subtitle = [
-    brand,
-    ...platforms.map((p) => (onPlatform ? `on ${p}` : p)),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const tileClass = large
-    ? 'h-16 w-16 shrink-0 rounded-[18px]'
-    : 'h-12 w-12 shrink-0 rounded-2xl';
-  return (
-    <div className="flex items-center gap-3.5">
-      {campaign?.projectLogoUrl ? (
-        <img
-          src={campaign.projectLogoUrl}
-          alt=""
-          className={`${tileClass} bg-white object-cover`}
-        />
-      ) : (
-        <span
-          className={`${tileClass} flex items-center justify-center bg-white font-display font-extrabold text-black ${
-            large ? 'text-2xl' : 'text-xl'
-          }`}
-        >
-          {brandInitial(brand || title)}
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <h2
-          className={`font-display truncate font-bold leading-snug text-[#f4f4f4] ${
-            large ? 'text-[22px]' : 'text-[18px]'
-          }`}
-        >
-          {title}
-        </h2>
-        {subtitle && (
-          <p className="mt-0.5 truncate text-sm text-[#a5a5a5]">{subtitle}</p>
-        )}
-      </div>
-      {status}
-    </div>
-  );
-}
-
-/** Explore card reward: huge white number, gold currency accent. */
-function RewardPool({ campaign }: { campaign?: Campaign }) {
-  return (
-    <div>
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-display text-[clamp(48px,14vw,60px)] font-bold leading-none tracking-[-0.02em] tabular-nums text-[#f4f4f4]">
-          {campaign && campaign.rewardPool > 0 ? formatReward(campaign.rewardPool) : '—'}
-        </span>
-        <span className="text-xl font-bold text-[#F5B82E]">
-          {campaign?.currency || 'USDC'}
-        </span>
-      </p>
-      <p className="mt-2.5 text-[15px] text-[#a5a5a5]">Reward pool</p>
-    </div>
-  );
-}
-
-/**
- * Explore spots meter. Total of 10 or less: one gold segment per
- * remaining spot. Above 10: a single thin gold progress bar.
- */
-function SpotsMeter({ remaining, total }: { remaining: number; total: number }) {
-  if (total <= 0) return null;
-  if (total <= 10) {
-    return (
-      <div className="flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
-          <span
-            key={i}
-            className={`h-[5px] flex-1 rounded-full ${
-              i < remaining ? 'bg-[#F5B82E]' : 'bg-[#2b2b2b]'
-            }`}
-          />
-        ))}
-      </div>
-    );
-  }
-  const pct = Math.min(100, Math.max(0, (remaining / total) * 100));
-  return (
-    <div className="h-[5px] overflow-hidden rounded-full bg-[#2b2b2b]" aria-hidden="true">
-      <div
-        className="h-full rounded-full bg-[#F5B82E]"
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
-
-function StatRows({
-  stats,
-}: {
-  stats: { label: string; value: string }[];
-}) {
-  return (
-    <dl>
-      {stats.map((stat) => (
-        <div
-          key={stat.label}
-          className="flex items-center justify-between gap-4 border-t border-[#262626] py-4"
-        >
-          <dt className="text-[15px] text-[#a5a5a5]">{stat.label}</dt>
-          <dd className="text-[15px] font-bold tabular-nums text-[#f4f4f4]">
-            {stat.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function TimelineStep({
-  state,
-  title,
-  subtitle,
-}: {
-  state: 'done' | 'current' | 'upcoming' | 'rejected';
-  title: string;
-  subtitle?: string;
-}) {
-  return (
-    <li className="flex items-start gap-4">
-      {state === 'upcoming' ? (
-        <span
-          className="mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full border border-[#a5a5a5]"
-          aria-hidden="true"
-        />
-      ) : (
-        <span
-          className={`mt-[7px] h-2.5 w-2.5 shrink-0 rounded-full ${
-            state === 'rejected' ? 'bg-rose-400' : 'bg-white [html.light_&]:bg-[#0b0b0b]'
-          }`}
-          aria-hidden="true"
-        />
-      )}
-      <div className="min-w-0">
-        <p
-          className={`text-[16px] font-bold leading-snug ${
-            state === 'upcoming'
-              ? 'text-[#a5a5a5]'
-              : state === 'rejected'
-                ? 'text-rose-300'
-                : 'text-[#f4f4f4]'
-          }`}
-        >
-          {title}
-        </p>
-        {subtitle && (
-          <p className="mt-0.5 text-sm leading-relaxed text-[#a5a5a5]">{subtitle}</p>
-        )}
-      </div>
-    </li>
-  );
 }
 
 export function CampaignsSection(props: CampaignsSectionProps) {
@@ -411,12 +146,12 @@ export function CampaignsSection(props: CampaignsSectionProps) {
     taskBusyId,
     taskErrors,
     onAddWallet,
+    onOpenDirectory,
   } = props;
 
   const [now, setNow] = useState(() => Date.now());
   const [copiedKey, setCopiedKey] = useState('');
   const [postUrls, setPostUrls] = useState<Record<string, string>>({});
-  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 60000);
@@ -453,6 +188,17 @@ export function CampaignsSection(props: CampaignsSectionProps) {
     });
   }, [campaigns, applications, eligibility]);
 
+  const counts = useMemo(
+    () => ({
+      explore: entries.length,
+      applied: entries.filter(
+        (e) => e.application?.status === 'pending' || e.application?.status === 'rejected'
+      ).length,
+      selected: entries.filter((e) => e.application?.status === 'approved').length,
+    }),
+    [entries]
+  );
+
   const visibleEntries = entries.filter((entry) => {
     if (filter === 'applied') {
       return (
@@ -474,9 +220,6 @@ export function CampaignsSection(props: CampaignsSectionProps) {
     }
   };
 
-  const toggleRow = (key: string) =>
-    setExpandedRows((prev) => ({ ...prev, [key]: !prev[key] }));
-
   // ---------- Campaign Brief (approved participants only) ----------
   if (briefCampaignId) {
     const entry = entries.find((e) => e.campaignId === briefCampaignId);
@@ -484,28 +227,23 @@ export function CampaignsSection(props: CampaignsSectionProps) {
     const application = entry?.application;
     const isSelected = application?.status === 'approved';
 
-    const backRow = (
-      <div className="flex items-center gap-3.5">
-        <button
-          type="button"
-          onClick={onCloseBrief}
-          aria-label="Back to campaigns"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#262626] bg-[#121212] text-[#f4f4f4] transition-colors hover:border-white/40"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <p className="truncate text-[15px] text-[#a5a5a5]">
-          {campaign?.projectName || 'Campaigns'}
-        </p>
-      </div>
+    const backButton = (
+      <button
+        type="button"
+        onClick={onCloseBrief}
+        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.03] px-4 py-2 text-sm font-semibold text-zinc-200 transition-colors hover:bg-white/[0.07]"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Campaigns
+      </button>
     );
 
     if (loading) {
       return (
-        <div className="space-y-6">
-          {backRow}
-          <div className="cd-skeleton h-40 rounded-[24px] bg-[#121212]" aria-label="Loading brief" />
-          <div className="cd-skeleton h-64 rounded-[24px] bg-[#121212]" />
+        <div className="space-y-4">
+          {backButton}
+          <div className="cd-skeleton h-44 rounded-3xl bg-[#121212]" aria-label="Loading brief" />
+          <div className="cd-skeleton h-64 rounded-3xl bg-[#121212]" />
         </div>
       );
     }
@@ -518,16 +256,16 @@ export function CampaignsSection(props: CampaignsSectionProps) {
     // nothing private.
     if (!isSelected) {
       return (
-        <div className="space-y-6">
-          {backRow}
-          <div className="space-y-3 border-t border-[#262626] pt-10 text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#262626] bg-[#171717] text-[#a5a5a5]">
+        <div className="space-y-4">
+          {backButton}
+          <div className="rounded-3xl border border-white/[0.08] bg-[#111115] p-8 text-center space-y-3">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.04] text-zinc-300">
               <Lock className="h-5 w-5" />
             </span>
-            <h2 className="font-display text-lg font-bold text-[#f4f4f4]">
+            <h2 className="font-display text-lg font-bold text-white">
               Brief not available
             </h2>
-            <p className="mx-auto max-w-[42ch] text-sm leading-relaxed text-[#a5a5a5]">
+            <p className="mx-auto max-w-[42ch] text-sm leading-relaxed text-zinc-400">
               This campaign brief is private and opens only for creators
               selected for the campaign.
             </p>
@@ -548,96 +286,183 @@ export function CampaignsSection(props: CampaignsSectionProps) {
     );
     const title = campaign?.title || application?.campaignTitle || 'Campaign';
     const brand = campaign?.projectName || '';
+    const earliestTaskDeadline = briefTasks
+      .map((t) => t.deadline)
+      .filter(Boolean)
+      .sort()[0];
+    const briefDeadline = earliestTaskDeadline || campaign?.endDate;
+    const briefCountdown = countdownLabel(briefDeadline, now);
+    const briefDeadlineDate = deadlineDateLabel(briefDeadline);
 
     const hasSubmission = briefSubmissions.length > 0;
     const hasApprovedSubmission = briefSubmissions.some((s) => s.status === 'approved');
     const hasPaidReward = briefRewards.some((r) => r.status === 'paid');
     const hasReward = briefRewards.some((r) => r.status !== 'cancelled');
-    // Segment state derived from real submission/reward status.
-    const segments: { label: string; state: 'done' | 'current' | 'upcoming' }[] = [
-      { label: 'Selected', state: 'done' },
-      {
-        label: 'Post',
-        state: hasSubmission ? 'done' : 'current',
-      },
-      {
-        label: 'Review',
-        state:
-          hasApprovedSubmission || hasReward || hasPaidReward
-            ? 'done'
-            : hasSubmission
-              ? 'current'
-              : 'upcoming',
-      },
-      {
-        label: 'Reward',
-        state: hasPaidReward
-          ? 'done'
-          : hasApprovedSubmission || hasReward
-            ? 'current'
-            : 'upcoming',
-      },
-    ];
-
-    const briefEndsIn = countdownShort(
-      campaign?.endDate || campaign?.applicationDeadline,
-      now
-    );
-    const briefMeta = [
-      campaign && campaign.rewardPool > 0
-        ? `${formatReward(campaign.rewardPool)} ${campaign.currency || 'USDC'} pool`
-        : null,
-      briefEndsIn ? `${briefEndsIn} left` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    // Step index that is "current"; earlier steps are done.
+    const currentStep = hasPaidReward
+      ? 5
+      : hasApprovedSubmission || hasReward
+        ? 4
+        : hasSubmission
+          ? 3
+          : 1;
+    const steps = ['Selected', 'Create post', 'Submit link', 'Review', 'Rewarded'];
 
     return (
-      <div className="space-y-10">
-        {backRow}
+      <div className="space-y-5">
+        {backButton}
 
-        {/* Brief header: gradient title, meta line, step segments.
-            No hero card, no banner. */}
-        <header className="space-y-6">
-          <div className="space-y-3">
-            <h2 className="bg-gradient-to-b from-white via-zinc-200 to-zinc-500 bg-clip-text font-display text-[clamp(34px,9vw,48px)] font-bold leading-[1.05] tracking-[-0.02em] text-transparent [html.light_&]:from-zinc-900 [html.light_&]:via-zinc-700 [html.light_&]:to-zinc-500">
-              {title}
-            </h2>
-            {briefMeta && <p className="text-[15px] text-[#a5a5a5]">{briefMeta}</p>}
-          </div>
-          <ol className="grid grid-cols-4 gap-2.5" aria-label="Campaign progress">
-            {segments.map((segment) => (
-              <li key={segment.label} className="min-w-0">
-                <span
-                  aria-hidden="true"
-                  className={`block h-[3px] rounded-full ${
-                    segment.state === 'upcoming'
-                      ? 'bg-[#262626]'
-                      : 'bg-white [html.light_&]:bg-[#0b0b0b]'
-                  }`}
+        {/* Hero */}
+        <section className="campaign-selected-card relative overflow-hidden rounded-3xl bg-[#111115] p-5 sm:p-7">
+          <div className="relative space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5B82E]/50 bg-[#F5B82E]/10 px-3 py-1 text-xs font-bold text-[#F5B82E]">
+              <Sparkles className="h-3.5 w-3.5" />
+              You&apos;re selected
+            </span>
+            <div className="flex items-start gap-4">
+              {campaign?.projectLogoUrl ? (
+                <img
+                  src={campaign.projectLogoUrl}
+                  alt=""
+                  className="h-14 w-14 shrink-0 rounded-2xl border border-white/[0.1] object-cover"
                 />
-                <span
-                  className={`mt-2.5 block truncate text-[15px] ${
-                    segment.state === 'upcoming'
-                      ? 'text-[#a5a5a5]'
-                      : 'font-medium text-[#f4f4f4]'
-                  }`}
-                >
-                  {segment.label}
+              ) : (
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#F5B82E]/40 bg-[#F5B82E]/10 font-display text-xl font-extrabold text-[#F5B82E]">
+                  {brandInitial(brand || title)}
                 </span>
-              </li>
-            ))}
-          </ol>
-        </header>
+              )}
+              <div className="min-w-0">
+                {brand && (
+                  <p className="text-sm font-semibold text-zinc-400">{brand}</p>
+                )}
+                <h2 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">
+                  {title}
+                </h2>
+              </div>
+            </div>
+            {(campaign?.projectDescription ||
+              campaign?.projectWebsite ||
+              campaign?.projectXUrl ||
+              campaign?.projectTelegram ||
+              campaign?.projectDiscord) && (
+              <div className="space-y-2">
+                {campaign?.projectDescription && (
+                  <p className="max-w-[65ch] text-sm leading-relaxed text-zinc-400">
+                    {campaign.projectDescription}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    ['Website', campaign?.projectWebsite],
+                    ['X', campaign?.projectXUrl],
+                    [
+                      'Telegram',
+                      campaign?.projectTelegram
+                        ? campaign.projectTelegram.startsWith('http')
+                          ? campaign.projectTelegram
+                          : `https://t.me/${campaign.projectTelegram.replace(/^@/, '')}`
+                        : undefined,
+                    ],
+                    [
+                      'Discord',
+                      campaign?.projectDiscord?.startsWith('http')
+                        ? campaign.projectDiscord
+                        : undefined,
+                    ],
+                  ]
+                    .filter(([, url]) => Boolean(url))
+                    .map(([label, url]) => (
+                      <a
+                        key={label as string}
+                        href={url as string}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-zinc-200"
+                      >
+                        {label} ↗
+                      </a>
+                    ))}
+                  {campaign?.projectCategory && (
+                    <span className="rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] font-medium text-zinc-500">
+                      {campaign.projectCategory}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              {campaign && campaign.rewardPool > 0 ? (
+                <p className="flex items-baseline gap-2">
+                  <span className="font-display text-3xl font-extrabold tabular-nums text-white">
+                    {campaign.rewardPool.toLocaleString()}
+                  </span>
+                  <span className="rounded-md border border-[#F5B82E]/50 bg-[#F5B82E]/10 px-2 py-0.5 text-xs font-bold text-[#F5B82E]">
+                    {campaign.currency || 'USDC'}
+                  </span>
+                  <span className="text-xs text-zinc-500">reward pool</span>
+                </p>
+              ) : (
+                <p className="text-sm text-zinc-400">Reward: —</p>
+              )}
+              {briefCountdown && (
+                <p className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-300">
+                  <Clock className="h-4 w-4 text-[#F5B82E]" />
+                  {briefCountdown}
+                  {briefDeadlineDate ? (
+                    <span className="text-zinc-500">· {briefDeadlineDate}</span>
+                  ) : null}
+                </p>
+              )}
+            </div>
+
+            {/* Step tracker */}
+            <ol className="grid grid-cols-5 gap-1 pt-2" aria-label="Campaign progress">
+              {steps.map((label, i) => {
+                const done = i < currentStep;
+                const current = i === currentStep;
+                return (
+                  <li key={label} className="relative flex flex-col items-center gap-1.5 text-center">
+                    {i > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className={`absolute right-1/2 top-3.5 h-px w-full ${
+                          i <= currentStep ? 'bg-[#F5B82E]/70' : 'bg-white/[0.12]'
+                        }`}
+                      />
+                    )}
+                    <span
+                      className={`relative z-10 flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-bold ${
+                        done
+                          ? 'border-[#F5B82E] bg-[#F5B82E] text-[#1a1200]'
+                          : current
+                            ? 'border-[#F5B82E] bg-[#111115] text-[#F5B82E]'
+                            : 'border-white/[0.15] bg-[#111115] text-zinc-500'
+                      }`}
+                    >
+                      {done ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                    </span>
+                    <span
+                      className={`text-[10px] font-semibold leading-tight sm:text-[11px] ${
+                        done || current ? 'text-zinc-100' : 'text-zinc-500'
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
 
         {briefTasks.length === 0 ? (
-          <section className="space-y-2 border-t border-[#262626] pt-8">
-            <h3 className="font-display text-lg font-bold text-[#f4f4f4]">
+          <section className="rounded-3xl border border-white/[0.08] bg-[#111115] p-8 text-center space-y-2">
+            <h3 className="font-display text-lg font-bold text-white">
               Brief coming soon
             </h3>
-            <p className="max-w-[44ch] text-sm leading-relaxed text-[#a5a5a5]">
+            <p className="mx-auto max-w-[44ch] text-sm leading-relaxed text-zinc-400">
               You&apos;re selected for this campaign. The team has not added
-              the task brief yet. It will appear here as soon as it is ready.
+              the task brief yet — it will appear here as soon as it is ready.
             </p>
           </section>
         ) : (
@@ -664,66 +489,52 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                 text: m.startsWith('@') ? m : `@${m}`,
               })),
             ];
-            const hasRules = Boolean(
-              task.dos || task.donts || (task.referenceLinks && task.referenceLinks.length > 0)
-            );
             return (
-              <React.Fragment key={task.taskId}>
-                {/* What to post */}
-                <section className="space-y-4">
-                  <div className="space-y-2">
-                    <p className={labelClass}>What to post</p>
-                    <h3 className="font-display text-lg font-bold text-[#f4f4f4]">
-                      {task.title}
-                    </h3>
-                    <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#a5a5a5]">
-                      <span>
-                        {approvedCount}/{task.postsRequired} posts approved ·{' '}
-                        {task.postsRequired} required
+              <section
+                key={task.taskId}
+                className="rounded-3xl border border-white/[0.08] bg-[#111115] p-5 sm:p-6 space-y-5"
+              >
+                <div className="space-y-1.5">
+                  <h3 className="font-display text-lg font-bold text-white">{task.title}</h3>
+                  <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
+                    <span>
+                      {approvedCount}/{task.postsRequired} posts approved ·{' '}
+                      {task.postsRequired} required
+                    </span>
+                    {taskCountdown && (
+                      <span className={deadlinePassed ? 'text-rose-300' : ''}>
+                        {taskCountdown}
+                        {deadlineDateLabel(task.deadline)
+                          ? ` · ${deadlineDateLabel(task.deadline)}`
+                          : ''}
                       </span>
-                      {taskCountdown && (
-                        <span className={deadlinePassed ? 'text-rose-300' : ''}>
-                          {taskCountdown}
-                          {deadlineDateLabel(task.deadline)
-                            ? ` · ${deadlineDateLabel(task.deadline)}`
-                            : ''}
-                        </span>
-                      )}
-                      {task.rewardAmount ? (
-                        <span>
-                          Reward {task.rewardAmount.toLocaleString()}{' '}
-                          {task.rewardCurrency || 'USDC'}
-                        </span>
-                      ) : null}
-                    </p>
-                  </div>
+                    )}
+                    {task.rewardAmount ? (
+                      <span>
+                        Reward {task.rewardAmount.toLocaleString()}{' '}
+                        {task.rewardCurrency || 'USDC'}
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
 
-                  {task.instructions && (
-                    <p className="whitespace-pre-line text-[16px] leading-relaxed text-[#f4f4f4]">
+                {task.instructions && (
+                  <div className="space-y-1.5">
+                    <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                      Instructions
+                    </h4>
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-200">
                       {task.instructions}
                     </p>
-                  )}
+                  </div>
+                )}
 
-                  {chips.length > 0 && (
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap gap-2">
-                        {chips.map((chip) => (
-                          <button
-                            key={chip.key}
-                            type="button"
-                            onClick={() => void copyText(`${task.taskId}-${chip.key}`, chip.text)}
-                            aria-label={`Copy ${chip.text}`}
-                            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[#262626] bg-transparent px-4 py-2 text-sm font-medium text-[#f4f4f4] transition-colors hover:border-white/40"
-                          >
-                            {chip.text}
-                            {copiedKey === `${task.taskId}-${chip.key}` ? (
-                              <Check className="h-3.5 w-3.5 text-[#5fe08a]" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5 text-[#a5a5a5]" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
+                {chips.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                        Required hashtags &amp; mentions
+                      </h4>
                       <button
                         type="button"
                         onClick={() =>
@@ -732,99 +543,95 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                             chips.map((c) => c.text).join(' ')
                           )
                         }
-                        className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#a5a5a5] hover:text-[#f4f4f4]"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/[0.1] px-3 py-1 text-xs font-semibold text-zinc-200 hover:bg-white/[0.06]"
                       >
                         {copiedKey === `all-${task.taskId}` ? (
-                          <Check className="h-3.5 w-3.5 text-[#5fe08a]" />
+                          <Check className="h-3.5 w-3.5 text-emerald-300" />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
                         {copiedKey === `all-${task.taskId}` ? 'Copied' : 'Copy all'}
                       </button>
                     </div>
-                  )}
-                </section>
+                    <div className="flex flex-wrap gap-2">
+                      {chips.map((chip) => (
+                        <button
+                          key={chip.key}
+                          type="button"
+                          onClick={() => void copyText(`${task.taskId}-${chip.key}`, chip.text)}
+                          aria-label={`Copy ${chip.text}`}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#F5B82E]/35 bg-[#F5B82E]/[0.07] px-3.5 py-1.5 text-sm font-semibold text-[#F5B82E] hover:bg-[#F5B82E]/[0.14]"
+                        >
+                          {chip.text}
+                          {copiedKey === `${task.taskId}-${chip.key}` ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-300" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 opacity-70" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-                {/* Rules & files */}
-                {hasRules && (
-                  <section>
-                    <p className={labelClass}>Rules &amp; files</p>
-                    <div className="mt-3 divide-y divide-[#262626] border-y border-[#262626]">
-                      {task.dos && (
-                        <div>
-                          <button
-                            type="button"
-                            aria-expanded={Boolean(expandedRows[`dos-${task.taskId}`])}
-                            onClick={() => toggleRow(`dos-${task.taskId}`)}
-                            className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left"
-                          >
-                            <span className="flex-1 text-[16px] font-medium text-[#f4f4f4]">
-                              Do
-                            </span>
-                            <Plus
-                              className={`h-4 w-4 shrink-0 text-[#a5a5a5] transition-transform ${
-                                expandedRows[`dos-${task.taskId}`] ? 'rotate-45' : ''
-                              }`}
-                            />
-                          </button>
-                          {expandedRows[`dos-${task.taskId}`] && (
-                            <p className="whitespace-pre-line pb-4 text-sm leading-relaxed text-[#a5a5a5]">
-                              {task.dos}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      {task.donts && (
-                        <div>
-                          <button
-                            type="button"
-                            aria-expanded={Boolean(expandedRows[`donts-${task.taskId}`])}
-                            onClick={() => toggleRow(`donts-${task.taskId}`)}
-                            className="flex min-h-[52px] w-full items-center gap-3 py-2 text-left"
-                          >
-                            <span className="flex-1 text-[16px] font-medium text-[#f4f4f4]">
-                              Don&apos;t
-                            </span>
-                            <Plus
-                              className={`h-4 w-4 shrink-0 text-[#a5a5a5] transition-transform ${
-                                expandedRows[`donts-${task.taskId}`] ? 'rotate-45' : ''
-                              }`}
-                            />
-                          </button>
-                          {expandedRows[`donts-${task.taskId}`] && (
-                            <p className="whitespace-pre-line pb-4 text-sm leading-relaxed text-[#a5a5a5]">
-                              {task.donts}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      {task.referenceLinks?.map((link, i) => (
+                {(task.dos || task.donts) && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {task.dos && (
+                      <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 space-y-1.5">
+                        <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-300">
+                          Do
+                        </h4>
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-200">
+                          {task.dos}
+                        </p>
+                      </div>
+                    )}
+                    {task.donts && (
+                      <div className="rounded-2xl border border-rose-400/25 bg-rose-400/[0.05] p-4 space-y-1.5">
+                        <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-rose-300">
+                          Don&apos;t
+                        </h4>
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-zinc-200">
+                          {task.donts}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {task.referenceLinks && task.referenceLinks.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-[0.14em] text-zinc-500">
+                      Reference links
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {task.referenceLinks.map((link, i) => (
                         <a
                           key={`${link.url}-${i}`}
                           href={link.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex min-h-[52px] items-center gap-3 py-2"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 py-1.5 text-sm font-medium text-zinc-100 hover:bg-white/[0.08]"
                         >
-                          <span className="min-w-0 flex-1 truncate text-[16px] font-medium text-[#f4f4f4]">
-                            {link.label || 'Reference file'}
-                          </span>
-                          <ArrowUpRight className="h-4 w-4 shrink-0 text-[#a5a5a5]" />
+                          {link.label || link.url}
+                          <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
                         </a>
                       ))}
                     </div>
-                  </section>
+                  </div>
                 )}
 
                 {/* Submit your post */}
-                <section className="space-y-4">
-                  <p className={labelClass}>Submit your post</p>
+                <div className="space-y-3 border-t border-white/[0.07] pt-5">
+                  <h4 className="font-display text-base font-bold text-white">
+                    Submit your post
+                  </h4>
                   {taskSubs.length > 0 && (
                     <ul className="space-y-2">
                       {taskSubs.map((sub) => (
                         <li
                           key={sub.submissionId}
-                          className="space-y-1.5 border-t border-[#262626] py-3.5"
+                          className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5 space-y-1.5"
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <span
@@ -836,13 +643,13 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                               href={sub.postUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="min-w-0 flex-1 truncate text-sm text-[#f4f4f4] underline decoration-[#262626] underline-offset-4 hover:decoration-white/60"
+                              className="min-w-0 flex-1 truncate text-sm text-[#F5B82E] hover:underline"
                             >
                               {sub.postUrl}
                             </a>
                           </div>
                           {sub.adminFeedback && (
-                            <p className="text-xs leading-relaxed text-[#a5a5a5]">
+                            <p className="text-xs leading-relaxed text-amber-200">
                               Admin note: {sub.adminFeedback}
                             </p>
                           )}
@@ -852,17 +659,17 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                   )}
 
                   {!hasWallet ? (
-                    <div className="space-y-3 rounded-2xl border border-[#262626] p-4">
-                      <p className="flex items-start gap-2 text-sm text-[#f4f4f4]">
-                        <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#a5a5a5]" />
+                    <div className="flex flex-col gap-3 rounded-2xl border border-[#F5B82E]/35 bg-[#F5B82E]/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="flex items-start gap-2 text-sm text-amber-100">
+                        <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#F5B82E]" />
                         Add your wallet address before submitting your post.
                       </p>
-                      <button type="button" onClick={onAddWallet} className={whitePillClass}>
+                      <Button size="sm" onClick={onAddWallet}>
                         Add wallet
-                      </button>
+                      </Button>
                     </div>
                   ) : complete ? (
-                    <p className="flex items-center gap-2 text-sm font-medium text-[#5fe08a]">
+                    <p className="flex items-center gap-2 text-sm font-medium text-emerald-300">
                       <Check className="h-4 w-4" />
                       All required posts approved.
                     </p>
@@ -872,7 +679,7 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                     </p>
                   ) : canSubmit ? (
                     <form
-                      className="space-y-3"
+                      className="space-y-2.5"
                       onSubmit={async (e) => {
                         e.preventDefault();
                         const ok = await onSubmitTask(
@@ -885,35 +692,36 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                         }
                       }}
                     >
-                      <input
-                        type="url"
-                        inputMode="url"
-                        value={postUrls[task.taskId] || ''}
-                        onChange={(e) =>
-                          setPostUrls((prev) => ({
-                            ...prev,
-                            [task.taskId]: e.target.value,
-                          }))
-                        }
-                        placeholder="https://x.com/handle/status/..."
-                        aria-label={`X post link for ${task.title}`}
-                        className="min-h-[56px] w-full rounded-2xl border border-[#262626] bg-[#121212] px-4 text-[15px] text-[#f4f4f4] placeholder:text-[#a5a5a5] focus:border-white/40 focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={taskBusyId === task.taskId}
-                        className={whitePillClass}
-                      >
-                        {taskBusyId === task.taskId
-                          ? 'Submitting…'
-                          : revisionSub
-                            ? 'Resubmit for review'
-                            : 'Submit for review'}
-                        <ArrowRight className="h-5 w-5" />
-                      </button>
+                      <div className="flex flex-col gap-2.5 sm:flex-row">
+                        <input
+                          type="url"
+                          inputMode="url"
+                          value={postUrls[task.taskId] || ''}
+                          onChange={(e) =>
+                            setPostUrls((prev) => ({
+                              ...prev,
+                              [task.taskId]: e.target.value,
+                            }))
+                          }
+                          placeholder="Paste your X post link"
+                          aria-label={`X post link for ${task.title}`}
+                          className={`${inputBaseClass} min-h-[48px] flex-1`}
+                        />
+                        <Button
+                          type="submit"
+                          disabled={taskBusyId === task.taskId}
+                          className="campaign-gold-btn min-h-[48px] w-full sm:w-auto"
+                        >
+                          {taskBusyId === task.taskId
+                            ? 'Submitting…'
+                            : revisionSub
+                              ? 'Resubmit'
+                              : 'Submit'}
+                        </Button>
+                      </div>
                       {revisionSub && (
-                        <p className="text-xs text-[#a5a5a5]">
-                          Revision needed. Paste the updated post link and resubmit.
+                        <p className="text-xs text-amber-200">
+                          Revision needed — paste the updated post link and resubmit.
                         </p>
                       )}
                       {taskErrors[task.taskId] && (
@@ -921,27 +729,27 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       )}
                     </form>
                   ) : (
-                    <p className="text-sm text-[#a5a5a5]">
+                    <p className="text-sm text-zinc-400">
                       Your submitted post is in review.
                     </p>
                   )}
-                </section>
-              </React.Fragment>
+                </div>
+              </section>
             );
           })
         )}
 
         {/* Legacy (non-task) submissions for this campaign */}
         {briefSubmissions.some((s) => !s.taskId) && (
-          <section className="space-y-3">
-            <p className={labelClass}>Your submissions</p>
+          <section className="rounded-3xl border border-white/[0.08] bg-[#111115] p-5 sm:p-6 space-y-3">
+            <h3 className="font-display text-base font-bold text-white">Your submissions</h3>
             <ul className="space-y-2">
               {briefSubmissions
                 .filter((s) => !s.taskId)
                 .map((sub) => (
                   <li
                     key={sub.submissionId}
-                    className="flex flex-wrap items-center gap-2 border-t border-[#262626] py-3.5"
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5"
                   >
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${submissionStatusClass(sub.status)}`}
@@ -952,12 +760,12 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       href={sub.postUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="min-w-0 flex-1 truncate text-sm text-[#f4f4f4] underline decoration-[#262626] underline-offset-4 hover:decoration-white/60"
+                      className="min-w-0 flex-1 truncate text-sm text-[#F5B82E] hover:underline"
                     >
                       {sub.postUrl}
                     </a>
                     {sub.adminFeedback && (
-                      <span className="w-full text-xs text-[#a5a5a5]">
+                      <span className="w-full text-xs text-amber-200">
                         Admin note: {sub.adminFeedback}
                       </span>
                     )}
@@ -968,23 +776,23 @@ export function CampaignsSection(props: CampaignsSectionProps) {
         )}
 
         {briefPosts.length > 0 && (
-          <section className="space-y-3">
-            <p className={labelClass}>Tracked posts</p>
+          <section className="rounded-3xl border border-white/[0.08] bg-[#111115] p-5 sm:p-6 space-y-3">
+            <h3 className="font-display text-base font-bold text-white">Tracked posts</h3>
             <ul className="space-y-2">
               {briefPosts.map((post) => (
                 <li
                   key={post.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t border-[#262626] py-3.5 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-3.5 text-sm"
                 >
                   <a
                     href={post.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="min-w-0 flex-1 truncate text-[#f4f4f4] underline decoration-[#262626] underline-offset-4 hover:decoration-white/60"
+                    className="min-w-0 flex-1 truncate text-[#F5B82E] hover:underline"
                   >
                     View post on X
                   </a>
-                  <span className="text-xs tabular-nums text-[#a5a5a5]">
+                  <span className="text-xs tabular-nums text-zinc-400">
                     {post.metrics?.views != null
                       ? `${post.metrics.views.toLocaleString()} views`
                       : '— views'}
@@ -999,38 +807,18 @@ export function CampaignsSection(props: CampaignsSectionProps) {
   }
 
   // ---------- Campaign list ----------
-  const tabs: { id: CampaignFilter; label: string }[] = [
-    { id: 'explore', label: 'Explore' },
-    { id: 'applied', label: 'Applied' },
-    { id: 'selected', label: 'Selected' },
+  const tabs: { id: CampaignFilter; label: string; count: number }[] = [
+    { id: 'explore', label: 'Explore', count: counts.explore },
+    { id: 'applied', label: 'Applied', count: counts.applied },
+    { id: 'selected', label: 'Selected', count: counts.selected },
   ];
 
-  const emptyCopy =
-    filter === 'selected'
-      ? {
-          label: 'Selected',
-          title: 'No selected campaigns yet',
-          description:
-            'When you are selected for a campaign, it will appear here with its brief.',
-        }
-      : filter === 'applied'
-        ? {
-            label: 'Applied',
-            title: 'No applications yet',
-            description: 'Apply to an open campaign and track its review here.',
-          }
-        : {
-            label: 'Explore',
-            title: 'No campaigns to explore yet',
-            description: 'Check back soon for new campaigns.',
-          };
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div
         role="tablist"
         aria-label="Campaigns"
-        className="flex gap-8 border-b border-[#262626]"
+        className="grid grid-cols-3 gap-1 rounded-full border border-white/[0.08] bg-[#111115] p-1"
       >
         {tabs.map((t) => (
           <button
@@ -1039,41 +827,60 @@ export function CampaignsSection(props: CampaignsSectionProps) {
             role="tab"
             aria-selected={filter === t.id}
             onClick={() => onFilterChange(t.id)}
-            className={`-mb-px min-h-[48px] border-b-2 pb-3 text-[16px] transition-colors ${
+            className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold transition-colors ${
               filter === t.id
-                ? 'border-white font-semibold text-[#f4f4f4] [html.light_&]:border-[#0b0b0b]'
-                : 'border-transparent font-medium text-[#a5a5a5] hover:text-[#f4f4f4]'
+                ? 'bg-[#F5B82E] text-[#1a1200]'
+                : 'text-zinc-400 hover:text-white'
             }`}
           >
             {t.label}
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                filter === t.id
+                  ? 'bg-black/15 text-[#1a1200]'
+                  : 'bg-white/[0.07] text-zinc-300'
+              }`}
+            >
+              {t.count}
+            </span>
           </button>
         ))}
       </div>
 
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onOpenDirectory}
+          className="text-xs font-medium text-zinc-500 underline-offset-4 hover:text-zinc-300 hover:underline"
+        >
+          Open full directory
+        </button>
+      </div>
+
       {loading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Loading campaigns">
-          <div className="cd-skeleton h-[430px] rounded-[24px] bg-[#121212]" />
-          <div className="cd-skeleton h-[430px] rounded-[24px] bg-[#121212]" />
+          <div className="cd-skeleton h-56 rounded-3xl bg-[#121212]" />
+          <div className="cd-skeleton h-56 rounded-3xl bg-[#121212]" />
         </div>
       ) : visibleEntries.length === 0 ? (
-        <section className="space-y-3 py-6">
-          <p className={labelClass}>{emptyCopy.label}</p>
-          <h2 className="font-display text-xl font-bold text-[#f4f4f4]">
-            {emptyCopy.title}
-          </h2>
-          <p className="text-sm leading-relaxed text-[#a5a5a5]">
-            {emptyCopy.description}
-          </p>
-          {filter !== 'explore' && (
-            <button
-              type="button"
-              onClick={() => onFilterChange('explore')}
-              className={`${whitePillClass} max-w-xs`}
-            >
-              Explore campaigns
-            </button>
-          )}
-        </section>
+        <EmptyState
+          title={
+            filter === 'selected'
+              ? 'No selected campaigns yet'
+              : filter === 'applied'
+                ? 'No applications yet'
+                : 'No active or upcoming campaigns'
+          }
+          description={
+            filter === 'selected'
+              ? 'When you are selected for a campaign, it will appear here with its brief.'
+              : filter === 'applied'
+                ? 'Apply to an open campaign and track its review here.'
+                : 'Check back soon for new AkatsukiLabs campaigns.'
+          }
+          actionLabel={filter !== 'explore' ? 'Explore campaigns' : undefined}
+          onAction={filter !== 'explore' ? () => onFilterChange('explore') : undefined}
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {visibleEntries.map((entry) => {
@@ -1081,8 +888,6 @@ export function CampaignsSection(props: CampaignsSectionProps) {
             const app = entry.application;
             const status = app?.status;
             const selected = status === 'approved';
-            const pending = status === 'pending';
-            const rejected = status === 'rejected';
             const title = camp?.title || app?.campaignTitle || 'Campaign';
             const brand = camp?.projectName || '';
             const result = eligibility[entry.campaignId];
@@ -1095,42 +900,77 @@ export function CampaignsSection(props: CampaignsSectionProps) {
             const remaining = slotsKnown
               ? Math.max(0, camp.maxSlots - camp.filledSlots)
               : null;
-            const applyEndsIn = countdownShort(camp?.applicationDeadline, now);
+            const slotsPct =
+              slotsKnown && remaining !== null
+                ? Math.min(100, Math.max(0, (remaining / camp.maxSlots) * 100))
+                : 0;
+            const applyCountdown = countdownLabel(camp?.applicationDeadline, now);
+            const applyDate = deadlineDateLabel(camp?.applicationDeadline);
             const deadlinePassed =
               parseDeadline(camp?.applicationDeadline) !== null &&
               now > (parseDeadline(camp?.applicationDeadline) as number);
-            const selectedEndsIn = countdownShort(
-              camp?.endDate || camp?.applicationDeadline,
-              now
-            );
-            const campaignTasks = tasks.filter(
-              (t) => t.campaignId === entry.campaignId
-            );
-            const postsRequired = campaignTasks.reduce(
-              (sum, t) => sum + (t.postsRequired || 0),
-              0
-            );
-            const postsApproved = submissions.filter(
-              (s) => s.campaignId === entry.campaignId && s.status === 'approved'
-            ).length;
 
-            const isExploreCard =
-              filter === 'explore' && !selected && !pending && !rejected;
-            const isFull = remaining === 0;
-
-            const statusText = selected ? (
-              <StatusText dotClass="bg-[#F5B82E]" label="Selected" />
-            ) : pending ? (
-              <StatusText dotClass="bg-[#F5B82E]" label="Under review" />
-            ) : rejected ? (
-              <StatusText dotClass="bg-rose-400" label="Not selected" />
-            ) : notEligible ? (
-              <StatusText dotClass="bg-rose-400" label="Not eligible" />
-            ) : camp?.status === 'active' ? (
-              <StatusText dotClass="bg-[#5fe08a]" label="Live" />
-            ) : camp ? (
-              <StatusText dotClass="bg-[#a5a5a5]" label="Upcoming" />
-            ) : null;
+            let button: React.ReactNode;
+            if (selected) {
+              button = (
+                <Button
+                  className="campaign-gold-btn min-h-[48px] w-full"
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    onOpenBrief(entry.campaignId);
+                  }}
+                >
+                  View Brief →
+                </Button>
+              );
+            } else if (status === 'pending') {
+              button = (
+                <Button className="min-h-[48px] w-full" disabled>
+                  Application under review
+                </Button>
+              );
+            } else if (status === 'rejected') {
+              button = (
+                <Button className="min-h-[48px] w-full" disabled variant="secondary">
+                  Not selected
+                </Button>
+              );
+            } else if (notEligible) {
+              button = (
+                <div className="space-y-1.5">
+                  <Button className="min-h-[48px] w-full" disabled variant="secondary">
+                    Not eligible
+                  </Button>
+                  {result?.reason && (
+                    <p className="text-center text-xs leading-relaxed text-zinc-500">
+                      {result.reason}
+                    </p>
+                  )}
+                </div>
+              );
+            } else if (remaining === 0) {
+              button = (
+                <Button className="min-h-[48px] w-full" disabled variant="secondary">
+                  Slots full
+                </Button>
+              );
+            } else if (deadlinePassed) {
+              button = (
+                <Button className="min-h-[48px] w-full" disabled variant="secondary">
+                  Applications closed
+                </Button>
+              );
+            } else {
+              button = (
+                <Button
+                  className="campaign-gold-btn min-h-[48px] w-full"
+                  disabled={!isApprovedCreator || !camp || applyingId === entry.campaignId}
+                  onClick={() => camp && void onApply(camp)}
+                >
+                  {applyingId === entry.campaignId ? 'Applying…' : 'Apply'}
+                </Button>
+              );
+            }
 
             return (
               <article
@@ -1149,192 +989,149 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       },
                     }
                   : {})}
-                className={`${
-                  isExploreCard
-                    ? 'relative overflow-hidden rounded-[26px] border border-[#262626] bg-[#121212] shadow-[inset_0_1px_0_rgba(245,184,46,0.22),inset_1px_0_0_rgba(245,184,46,0.10)]'
-                    : cardClass
-                } flex flex-col ${selected ? 'cursor-pointer' : ''}`}
+                className={`relative flex flex-col gap-4 overflow-hidden rounded-3xl bg-[#111115] p-5 ${
+                  selected
+                    ? 'campaign-selected-card cursor-pointer'
+                    : 'border border-white/[0.08]'
+                }`}
               >
-                {isExploreCard ? (
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse 70% 45% at 0% 0%, rgba(245,184,46,0.13), transparent 65%)',
-                    }}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <CampaignBanner campaign={camp} />
-                )}
-                <div
-                  className={`relative flex flex-1 flex-col ${
-                    isExploreCard ? 'gap-6 p-6' : 'gap-5 p-5 sm:p-[22px]'
-                  }`}
-                >
-                  <LogoTitle
-                    campaign={camp}
-                    title={title}
-                    brand={brand}
-                    large={isExploreCard}
-                    onPlatform={isExploreCard}
-                    status={
-                      isExploreCard && !notEligible && camp?.status === 'active'
-                        ? null
-                        : statusText
-                    }
-                  />
-
-                  {pending || rejected ? (
-                    <>
-                      <div className="border-t border-[#262626]" />
-                      <ol className="space-y-6">
-                        <TimelineStep
-                          state="done"
-                          title="Application sent"
-                          subtitle="The team has your request"
-                        />
-                        <TimelineStep
-                          state={rejected ? 'done' : 'current'}
-                          title="Team review"
-                          subtitle={rejected ? 'Review complete' : 'In progress'}
-                        />
-                        {rejected ? (
-                          <TimelineStep
-                            state="rejected"
-                            title="Not selected"
-                            subtitle={app?.adminFeedback || 'You were not selected for this campaign'}
-                          />
-                        ) : (
-                          <TimelineStep
-                            state="upcoming"
-                            title="Selection"
-                            subtitle="We will notify you"
-                          />
-                        )}
-                      </ol>
-                      {pending && app && (
-                        <button
-                          type="button"
-                          onClick={() => onWithdraw(app)}
-                          className={`${darkPillClass} mt-auto`}
-                        >
-                          Withdraw application
-                        </button>
-                      )}
-                    </>
-                  ) : selected ? (
-                    <>
-                      <div>
-                        <h3 className="font-display text-[30px] font-bold leading-tight tracking-[-0.01em] text-[#f4f4f4]">
-                          You&apos;re selected
-                        </h3>
-                        <p className="mt-1.5 text-[15px] text-[#a5a5a5]">
-                          Your brief is ready. Read it and post on X.
-                        </p>
-                      </div>
-                      <StatRows
-                        stats={[
-                          {
-                            label: 'Reward pool',
-                            value:
-                              camp && camp.rewardPool > 0
-                                ? `${formatReward(camp.rewardPool)} ${camp.currency || 'USDC'}`
-                                : '—',
-                          },
-                          { label: 'Closes in', value: selectedEndsIn || '—' },
-                          {
-                            label: 'Posts',
-                            value: `${postsApproved} of ${postsRequired > 0 ? postsRequired : '—'}`,
-                          },
-                        ]}
-                      />
-                      <button
-                        type="button"
-                        className={`${whitePillClass} mt-auto`}
-                        onClick={(e: React.MouseEvent) => {
-                          e.stopPropagation();
-                          onOpenBrief(entry.campaignId);
-                        }}
-                      >
-                        Open brief
-                        <ArrowRight className="h-5 w-5" />
-                      </button>
-                    </>
+                <div className="flex items-start gap-3.5">
+                  {camp?.projectLogoUrl ? (
+                    <img
+                      src={camp.projectLogoUrl}
+                      alt=""
+                      className="h-12 w-12 shrink-0 rounded-2xl border border-white/[0.1] object-cover"
+                    />
                   ) : (
-                    <>
-                      <RewardPool campaign={camp} />
-
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-4">
-                          <span className="text-[15px] text-[#a5a5a5]">
-                            Spots left
+                    <span
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border font-display text-lg font-extrabold ${
+                        selected
+                          ? 'border-[#F5B82E]/50 bg-[#F5B82E]/10 text-[#F5B82E]'
+                          : 'border-white/[0.12] bg-white/[0.04] text-zinc-200'
+                      }`}
+                    >
+                      {brandInitial(brand || title)}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="min-w-0 truncate text-sm font-semibold text-zinc-300">
+                        {brand || 'AkatsukiLabs campaign'}
+                      </p>
+                      {selected ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#F5B82E]/60 bg-[#F5B82E]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#F5B82E]">
+                          ✦ You&apos;re selected
+                        </span>
+                      ) : status === 'pending' ? (
+                        <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                          Under review
+                        </span>
+                      ) : status === 'rejected' ? (
+                        <span className="shrink-0 rounded-full border border-white/[0.14] bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-bold text-zinc-400">
+                          Not selected
+                        </span>
+                      ) : camp ? (
+                        <span
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                            camp.status === 'active'
+                              ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
+                              : 'border-white/[0.14] bg-white/[0.05] text-zinc-300'
+                          }`}
+                        >
+                          {camp.status === 'active' ? 'Active' : 'Upcoming'}
+                        </span>
+                      ) : null}
+                    </div>
+                    <h2 className="mt-1 font-display text-lg font-bold leading-snug text-white">
+                      {title}
+                    </h2>
+                    {camp?.platforms && camp.platforms.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {camp.platforms.map((platform) => (
+                          <span
+                            key={platform}
+                            className="rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300"
+                          >
+                            {platform}
                           </span>
-                          <span className="text-[15px] font-bold tabular-nums text-[#f4f4f4]">
-                            {isFull
-                              ? 'Full'
-                              : slotsKnown && remaining !== null && camp
-                                ? `${remaining} of ${camp.maxSlots}`
-                                : '—'}
-                          </span>
-                        </div>
-                        {slotsKnown && remaining !== null && camp && (
-                          <SpotsMeter remaining={remaining} total={camp.maxSlots} />
-                        )}
+                        ))}
                       </div>
+                    )}
+                  </div>
+                </div>
 
-                      {notEligible && result?.reason && (
-                        <p className="text-sm leading-relaxed text-[#a5a5a5]">
-                          {result.reason}
-                        </p>
-                      )}
+                {camp?.summary && (
+                  <p className="line-clamp-2 text-sm leading-relaxed text-zinc-400">
+                    {camp.summary}
+                  </p>
+                )}
 
-                      <div className="mt-auto grid grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)] items-center gap-4 pt-1">
-                        <div className="min-w-0">
-                          <p className="truncate text-xl font-bold tabular-nums text-[#f4f4f4]">
-                            {applyEndsIn || '—'}
-                          </p>
-                          <p className="mt-0.5 truncate text-sm text-[#a5a5a5]">
-                            {deadlinePassed ? 'deadline passed' : 'left to apply'}
-                          </p>
-                        </div>
-                        {notEligible && !isFull ? (
-                          <span aria-hidden="true" />
-                        ) : isFull ? (
-                          <button
-                            type="button"
-                            disabled
-                            className={darkPillClass}
-                          >
-                            Full
-                          </button>
-                        ) : deadlinePassed ? (
-                          <button
-                            type="button"
-                            disabled
-                            className={darkPillClass}
-                          >
-                            Closed
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={
-                              !isApprovedCreator ||
-                              !camp ||
-                              applyingId === entry.campaignId
-                            }
-                            onClick={() => camp && void onApply(camp)}
-                            className={whitePillClass}
-                          >
-                            {applyingId === entry.campaignId
-                              ? 'Applying…'
-                              : 'Apply now'}
-                            <ArrowRight className="h-5 w-5" />
-                          </button>
-                        )}
+                <div className="mt-auto space-y-3.5">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    {camp && camp.rewardPool > 0 ? (
+                      <p className="flex items-baseline gap-2">
+                        <span className="font-display text-[32px] font-extrabold leading-none tabular-nums text-white">
+                          {camp.rewardPool.toLocaleString()}
+                        </span>
+                        <span className="rounded-md border border-[#F5B82E]/50 bg-[#F5B82E]/10 px-2 py-0.5 text-xs font-bold text-[#F5B82E]">
+                          {camp.currency || 'USDC'}
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="font-display text-2xl font-extrabold text-zinc-500">—</p>
+                    )}
+                    {applyCountdown && (
+                      <p className="inline-flex items-center gap-1.5 pb-1 text-xs font-medium text-zinc-400">
+                        <Clock className="h-3.5 w-3.5 text-[#F5B82E]" />
+                        {applyCountdown}
+                        {applyDate ? <span className="text-zinc-600">· {applyDate}</span> : null}
+                      </p>
+                    )}
+                  </div>
+
+                  {slotsKnown && remaining !== null ? (
+                    <div className="space-y-1.5">
+                      <div
+                        className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={camp.maxSlots}
+                        aria-valuenow={remaining}
+                        aria-label={`${remaining} of ${camp.maxSlots} slots left`}
+                      >
+                        <div
+                          className={`h-full rounded-full ${
+                            remaining === 0 ? 'bg-zinc-600' : 'bg-[#F5B82E]'
+                          }`}
+                          style={{ width: `${slotsPct}%` }}
+                        />
                       </div>
-                    </>
+                      <p className="flex items-center gap-1.5 text-xs text-zinc-400">
+                        <Users className="h-3.5 w-3.5" />
+                        {remaining} of {camp.maxSlots} slots left
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+                      <Users className="h-3.5 w-3.5" />
+                      Slots: —
+                    </p>
+                  )}
+
+                  {button}
+                  {status === 'pending' && app && (
+                    <button
+                      type="button"
+                      onClick={() => onWithdraw(app)}
+                      className="mx-auto block text-xs font-medium text-zinc-500 underline-offset-4 hover:text-zinc-300 hover:underline"
+                    >
+                      Withdraw application
+                    </button>
+                  )}
+                  {status === 'rejected' && app?.adminFeedback && (
+                    <p className="text-center text-xs leading-relaxed text-zinc-500">
+                      {app.adminFeedback}
+                    </p>
                   )}
                 </div>
               </article>

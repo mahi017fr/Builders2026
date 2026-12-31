@@ -167,16 +167,27 @@ export interface ProjectApplication {
   additionalNotes?: string;
   status: ProjectApplicationStatus;
   adminNotes?: string;
+  /** Legacy: applications converted before 2026-12-31 created a
+   *  Partner Project. New conversions create a draft campaign. */
   convertedProjectId?: string;
+  convertedCampaignId?: string;
   createdAt: any;
   updatedAt: any;
 }
 
 export interface Campaign {
   campaignId: string;
-  projectId: string;
+  /** Legacy link to a Partner Project doc. Optional since
+   *  2026-12-31: brand details live on the campaign itself. */
+  projectId?: string;
   projectName: string;
   projectLogoUrl?: string;
+  projectWebsite?: string;
+  projectXUrl?: string;
+  projectDiscord?: string;
+  projectTelegram?: string;
+  projectCategory?: string;
+  projectDescription?: string;
   title: string;
   summary: string;
   goals: string;

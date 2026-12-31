@@ -11,7 +11,6 @@ import {
   Database,
   Download,
   FileText,
-  FolderKanban,
   Handshake,
   LayoutDashboard,
   Moon,
@@ -78,7 +77,6 @@ import {
   adminSaveManualCreatorMetrics,
   adminSaveManualSiteMetrics,
   adminSavePlatformSettings,
-  adminSaveProject,
   adminSaveReward,
   adminSeedInitialPlatformData,
   adminToggleCampaignPin,
@@ -86,7 +84,6 @@ import {
   adminToggleCreatorSuspension,
   adminUpdateCreatorCountryNiche,
   adminDeleteCreator,
-  adminDeleteProject,
   adminDeleteProjectApplication,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
@@ -136,7 +133,6 @@ type AdminTab =
   | 'overview'
   | 'creator_apps'
   | 'creators'
-  | 'projects'
   | 'project_apps'
   | 'campaigns'
   | 'campaign_apps'
@@ -268,23 +264,22 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [suspendReason, setSuspendReason] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<CreatorProfile | null>(null);
 
-  const [projForm, setProjForm] = useState({
-    name: '',
-    website: '',
-    xUrl: '',
-    category: 'Layer 2 Infrastructure',
-    description: '',
-  });
-  const [projBusy, setProjBusy] = useState(false);
-  const [deleteProjectTarget, setDeleteProjectTarget] =
-    useState<Project | null>(null);
-  const [deleteProjectBusy, setDeleteProjectBusy] = useState(false);
   const [deleteProjectAppTarget, setDeleteProjectAppTarget] =
     useState<ProjectApplication | null>(null);
   const [deleteProjectAppBusy, setDeleteProjectAppBusy] = useState(false);
 
   const [campForm, setCampForm] = useState({
+    // Legacy Partner Project link (preserved on edit, never required).
     projectId: '',
+    // Brand details live on the campaign itself — no separate
+    // Partner Project step.
+    projectName: '',
+    projectWebsite: '',
+    projectXUrl: '',
+    projectDiscord: '',
+    projectTelegram: '',
+    projectCategory: '',
+    projectDescription: '',
     projectLogoUrl: '',
     bannerUrl: '',
     title: '',
@@ -663,7 +658,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     { id: 'overview', label: 'Overview', icon: LayoutDashboard, group: 'Platform', permission: 'overview.view' },
     { id: 'creator_apps', label: 'Creator Applications', icon: ClipboardCheck, group: 'Platform', permission: 'creator_apps.review', badge: pendingCreatorAppsCount },
     { id: 'creators', label: 'Creators', icon: Users, group: 'Platform', anyPermission: ['creators.manage', 'creators.metrics', 'site.metrics'], badge: verifiedProfiles.length },
-    { id: 'projects', label: 'Projects', icon: FolderKanban, group: 'Operations', permission: 'projects.manage' },
     { id: 'project_apps', label: 'Project Applications', icon: Handshake, group: 'Operations', permission: 'project_apps.review', badge: pendingPartnerCount },
     { id: 'campaigns', label: 'Campaigns', icon: Briefcase, group: 'Operations', permission: 'campaigns.manage', badge: campaigns.filter((c) => c.status === 'active').length },
     { id: 'campaign_apps', label: 'Campaign Applications', icon: FileText, group: 'Operations', permission: 'campaign_apps.review', badge: pendingCampaignAppsCount },
@@ -927,39 +921,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     }
   };
 
-  const handleProjectCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!projForm.name.trim() || !projForm.website.trim()) return;
-    setProjBusy(true);
-    try {
-      await adminSaveProject({
-        data: {
-          name: projForm.name.trim(),
-          website: projForm.website.trim(),
-          xUrl: projForm.xUrl.trim() || undefined,
-          category: projForm.category.trim(),
-          description: projForm.description.trim(),
-          status: 'active',
-        },
-        adminUid,
-        adminEmail,
-      });
-      showToast({ type: 'success', title: 'Partner project saved' });
-      setProjForm({
-        name: '',
-        website: '',
-        xUrl: '',
-        category: 'Layer 2 Infrastructure',
-        description: '',
-      });
-      await loadAll();
-    } catch (err: any) {
-      showToast({ type: 'error', title: 'Project save failed', description: friendlyFirestoreError(err) });
-    } finally {
-      setProjBusy(false);
-    }
-  };
-
   // Eligible-creator preview for the campaign form: approved creators
   // who are selected (when audience=selected) AND meet the rules.
   // Followers come from the server-synced creators docs, matching the
@@ -1004,11 +965,11 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       });
       return;
     }
-    const proj = projects.find((p) => p.projectId === parsed.data.projectId);
-    if (!proj) {
-      showToast({ type: 'error', title: 'Select a valid partner project' });
-      return;
-    }
+    // Legacy campaigns may still link a Partner Project; use it only
+    // as a logo fallback. New campaigns need no project at all.
+    const legacyProj = parsed.data.projectId
+      ? projects.find((p) => p.projectId === parsed.data.projectId)
+      : undefined;
     const invalidTask = campTasks.find(
       (t) =>
         !t.title.trim() ||
@@ -1057,9 +1018,16 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       await adminSaveCampaign({
         existingCampaign: editingCamp || undefined,
         data: {
-          projectId: proj.projectId,
-          projectName: proj.name,
-          projectLogoUrl: parsed.data.projectLogoUrl || proj.logoUrl || undefined,
+          projectId: parsed.data.projectId || undefined,
+          projectName: parsed.data.projectName,
+          projectLogoUrl:
+            parsed.data.projectLogoUrl || legacyProj?.logoUrl || undefined,
+          projectWebsite: parsed.data.projectWebsite || undefined,
+          projectXUrl: parsed.data.projectXUrl || undefined,
+          projectDiscord: parsed.data.projectDiscord || undefined,
+          projectTelegram: parsed.data.projectTelegram || undefined,
+          projectCategory: parsed.data.projectCategory || undefined,
+          projectDescription: parsed.data.projectDescription || undefined,
           title: parsed.data.title,
           summary: parsed.data.summary,
           goals: parsed.data.goals,
@@ -1094,7 +1062,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setEditingCamp(null);
       resetCampAudience();
       setCampForm({
-        projectId: projects[0]?.projectId || '',
+        projectId: '',
+        projectName: '',
+        projectWebsite: '',
+        projectXUrl: '',
+        projectDiscord: '',
+        projectTelegram: '',
+        projectCategory: '',
+        projectDescription: '',
         projectLogoUrl: '',
         bannerUrl: '',
         title: '',
@@ -1362,7 +1337,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   };
   const filteredCreatorApps = sortRows(sortedCreatorApps.filter(matchesSectionQuery));
   const filteredProfiles = sortRows(profiles.filter(matchesSectionQuery));
-  const filteredProjects = sortRows(projects.filter(matchesSectionQuery));
   const filteredProjectApps = sortRows(projectApps.filter(matchesSectionQuery));
   const filteredCampaigns = sortRows(sortedCampaigns.filter(matchesSectionQuery));
   const filteredCampaignApps = sortRows(campaignApps.filter(matchesSectionQuery));
@@ -1384,7 +1358,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     const rowsByTab: Partial<Record<AdminTab, Record<string, unknown>[]>> = {
       creator_apps: filteredCreatorApps as any,
       creators: filteredProfiles as any,
-      projects: filteredProjects as any,
       project_apps: filteredProjectApps as any,
       campaigns: filteredCampaigns as any,
       campaign_apps: filteredCampaignApps as any,
@@ -1499,7 +1472,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     ...navItems.map((item) => ({ id: `tab-${item.id}`, label: item.label, hint: 'Open section', tab: item.id })),
     ...profiles.slice(0, 30).map((profile) => ({ id: `creator-${profile.uid}`, label: `${profile.displayName} @${profile.username}`, hint: 'Creator', tab: 'creators' as AdminTab })),
     ...campaigns.slice(0, 30).map((campaign) => ({ id: `campaign-${campaign.campaignId}`, label: campaign.title, hint: 'Campaign', tab: 'campaigns' as AdminTab })),
-    ...projects.slice(0, 30).map((project) => ({ id: `project-${project.projectId}`, label: project.name, hint: 'Project', tab: 'projects' as AdminTab })),
   ].filter((item) => navItems.some((nav) => nav.id === item.tab))
    .filter((item) => `${item.label} ${item.hint}`.toLowerCase().includes(paletteQuery.trim().toLowerCase()))
    .slice(0, 20);
@@ -2446,153 +2418,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                 </div>
               )}
 
-              {tab === 'projects' && (
-                <div className="space-y-6">
-                  <h1 className="font-display text-2xl font-bold text-white">
-                    Partner Projects
-                  </h1>
-                  <form
-                    onSubmit={handleProjectCreate}
-                    className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4"
-                  >
-                    <h2 className="font-display text-base font-semibold text-white">
-                      Add Partner Project
-                    </h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField label="Project Name" required>
-                        <input
-                          type="text"
-                          value={projForm.name}
-                          onChange={(e) =>
-                            setProjForm({ ...projForm, name: e.target.value })
-                          }
-                          required
-                          className={inputBaseClass}
-                        />
-                      </FormField>
-                      <FormField label="Website URL" required>
-                        <input
-                          type="url"
-                          value={projForm.website}
-                          onChange={(e) =>
-                            setProjForm({ ...projForm, website: e.target.value })
-                          }
-                          required
-                          className={inputBaseClass}
-                        />
-                      </FormField>
-                      <FormField label="X URL">
-                        <input
-                          type="url"
-                          value={projForm.xUrl}
-                          onChange={(e) =>
-                            setProjForm({ ...projForm, xUrl: e.target.value })
-                          }
-                          className={inputBaseClass}
-                        />
-                      </FormField>
-                      <FormField label="Category" required>
-                        <input
-                          type="text"
-                          value={projForm.category}
-                          onChange={(e) =>
-                            setProjForm({ ...projForm, category: e.target.value })
-                          }
-                          required
-                          className={inputBaseClass}
-                        />
-                      </FormField>
-                    </div>
-                    <FormField label="Description" required>
-                      <textarea
-                        rows={2}
-                        value={projForm.description}
-                        onChange={(e) =>
-                          setProjForm({ ...projForm, description: e.target.value })
-                        }
-                        required
-                        className={inputBaseClass}
-                      />
-                    </FormField>
-                    <div className="flex justify-end">
-                      <Button type="submit" disabled={projBusy}>
-                        {projBusy ? 'Saving...' : 'Create Project'}
-                      </Button>
-                    </div>
-                  </form>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {filteredProjects.map((p) => (
-                      <div
-                        key={p.projectId}
-                        className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-2"
-                      >
-                        <div className="flex justify-between items-center gap-2">
-                          <h3 className="font-semibold text-white">{p.name}</h3>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <StatusLabel status={p.status} />
-                            {isAdmin && (
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                onClick={() => setDeleteProjectTarget(p)}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Delete</span>
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                        <p className="text-xs text-zinc-400">
-                          {p.category} · {p.website}
-                        </p>
-                        <p className="text-sm text-zinc-300">{p.description}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <ConfirmDialog
-                    open={Boolean(deleteProjectTarget)}
-                    title={`Delete "${deleteProjectTarget?.name}"?`}
-                    description="This permanently removes the project and any partnership application linked to it. If a campaign still uses this project, the delete is blocked — delete that campaign first. This cannot be undone."
-                    confirmLabel="Delete Project"
-                    variant="danger"
-                    isBusy={deleteProjectBusy}
-                    onConfirm={async () => {
-                      if (!deleteProjectTarget || deleteProjectBusy) return;
-                      setDeleteProjectBusy(true);
-                      try {
-                        const { deletedApplications } =
-                          await adminDeleteProject({
-                            project: deleteProjectTarget,
-                            adminUid,
-                            adminEmail,
-                          });
-                        showToast({
-                          type: 'success',
-                          title: 'Project deleted',
-                          description:
-                            deletedApplications > 0
-                              ? `"${deleteProjectTarget.name}" and ${deletedApplications} linked partnership application(s) were removed.`
-                              : `"${deleteProjectTarget.name}" was removed.`,
-                        });
-                        await loadAll();
-                      } catch (err: any) {
-                        showToast({
-                          type: 'error',
-                          title: 'Delete failed',
-                          description: friendlyFirestoreError(err),
-                        });
-                      } finally {
-                        setDeleteProjectBusy(false);
-                        setDeleteProjectTarget(null);
-                      }
-                    }}
-                    onCancel={() => setDeleteProjectTarget(null)}
-                  />
-                </div>
-              )}
-
               {tab === 'project_apps' && (
                 <div className="space-y-5">
                   <h1 className="font-display text-2xl font-bold text-white">
@@ -2658,21 +2483,31 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               <Button
                                 size="sm"
                                 onClick={async () => {
-                                  await adminUpdateProjectApplication({
-                                    application: pa,
-                                    status: 'approved',
-                                    convertToProject: true,
-                                    adminUid,
-                                    adminEmail,
-                                  });
-                                  showToast({
-                                    type: 'success',
-                                    title: 'Partnership approved & converted to project',
-                                  });
-                                  await loadAll();
+                                  try {
+                                    await adminUpdateProjectApplication({
+                                      application: pa,
+                                      status: 'approved',
+                                      convertToDraftCampaign: true,
+                                      adminUid,
+                                      adminEmail,
+                                    });
+                                    showToast({
+                                      type: 'success',
+                                      title: 'Partnership approved — draft campaign created',
+                                      description:
+                                        'Finish reward, dates and tasks in Admin → Campaigns, then publish.',
+                                    });
+                                    await loadAll();
+                                  } catch (err: any) {
+                                    showToast({
+                                      type: 'error',
+                                      title: 'Approve & convert failed',
+                                      description: friendlyFirestoreError(err),
+                                    });
+                                  }
                                 }}
                               >
-                                Approve & Convert to Project
+                                Approve & Create Draft Campaign
                               </Button>
                               <Button
                                 size="sm"
@@ -2694,8 +2529,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                     open={Boolean(deleteProjectAppTarget)}
                     title={`Delete application "${deleteProjectAppTarget?.projectName}"?`}
                     description={
+                      deleteProjectAppTarget?.convertedCampaignId ||
                       deleteProjectAppTarget?.convertedProjectId
-                        ? 'This permanently removes only the partnership application. The project it was converted into stays — delete that separately in Admin → Projects if needed. This cannot be undone.'
+                        ? 'This permanently removes only the partnership application. The draft campaign it was converted into stays — delete that separately in Admin → Campaigns if needed. This cannot be undone.'
                         : 'This permanently removes this partnership application. This cannot be undone.'
                     }
                     confirmLabel="Delete Application"
@@ -2757,23 +2593,121 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         </Button>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField label="Partner Project" required>
-                        <select
-                          value={campForm.projectId}
+                    {/* Brand details — stored on the campaign itself,
+                        no separate Partner Project needed. */}
+                    <div className="rounded-xl border border-white/[0.08] p-4 space-y-4">
+                      <h3 className="font-display text-sm font-semibold text-white">
+                        Brand / Project Details
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <FormField label="Brand / Project Name" required>
+                          <input
+                            type="text"
+                            value={campForm.projectName}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectName: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="e.g. Aetheris"
+                          />
+                        </FormField>
+                        <FormField label="Category">
+                          <input
+                            type="text"
+                            value={campForm.projectCategory}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectCategory: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="e.g. Layer 2 Infrastructure"
+                          />
+                        </FormField>
+                        <FormField label="Website URL">
+                          <input
+                            type="url"
+                            value={campForm.projectWebsite}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectWebsite: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="https://..."
+                          />
+                        </FormField>
+                        <FormField label="X / Twitter URL">
+                          <input
+                            type="url"
+                            value={campForm.projectXUrl}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectXUrl: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="https://x.com/..."
+                          />
+                        </FormField>
+                        <FormField label="Telegram">
+                          <input
+                            type="text"
+                            value={campForm.projectTelegram}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectTelegram: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="@handle or https://t.me/..."
+                          />
+                        </FormField>
+                        <FormField label="Discord">
+                          <input
+                            type="text"
+                            value={campForm.projectDiscord}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectDiscord: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="Invite link or server name"
+                          />
+                        </FormField>
+                        <FormField
+                          label="Brand Logo URL"
+                          hint="Logo shown on the campaign card and brief."
+                        >
+                          <input
+                            type="url"
+                            value={campForm.projectLogoUrl}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, projectLogoUrl: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="https://..."
+                          />
+                        </FormField>
+                        <FormField
+                          label="Banner Image URL"
+                          hint="Banner shown on the campaign card."
+                        >
+                          <input
+                            type="url"
+                            value={campForm.bannerUrl}
+                            onChange={(e) =>
+                              setCampForm({ ...campForm, bannerUrl: e.target.value })
+                            }
+                            className={inputBaseClass}
+                            placeholder="https://..."
+                          />
+                        </FormField>
+                      </div>
+                      <FormField label="About the Brand / Project">
+                        <textarea
+                          rows={2}
+                          value={campForm.projectDescription}
                           onChange={(e) =>
-                            setCampForm({ ...campForm, projectId: e.target.value })
+                            setCampForm({ ...campForm, projectDescription: e.target.value })
                           }
                           className={inputBaseClass}
-                        >
-                          <option value="">Select project...</option>
-                          {projects.map((p) => (
-                            <option key={p.projectId} value={p.projectId}>
-                              {p.name}
-                            </option>
-                          ))}
-                        </select>
+                          placeholder="Short description shown to creators in the brief."
+                        />
                       </FormField>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <FormField label="Campaign Status" required>
                         <select
                           value={campForm.status}
@@ -2924,37 +2858,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         className={inputBaseClass}
                       />
                     </FormField>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <FormField
-                        label="Project Logo URL"
-                        hint="Logo shown on the campaign card. Leave empty to use the project's logo."
-                      >
-                        <input
-                          type="url"
-                          value={campForm.projectLogoUrl}
-                          onChange={(e) =>
-                            setCampForm({ ...campForm, projectLogoUrl: e.target.value })
-                          }
-                          className={inputBaseClass}
-                          placeholder="https://..."
-                        />
-                      </FormField>
-                      <FormField
-                        label="Banner Image URL"
-                        hint="Banner shown on the campaign card. Leave empty to use the project's banner."
-                      >
-                        <input
-                          type="url"
-                          value={campForm.bannerUrl}
-                          onChange={(e) =>
-                            setCampForm({ ...campForm, bannerUrl: e.target.value })
-                          }
-                          className={inputBaseClass}
-                          placeholder="https://..."
-                        />
-                      </FormField>
-                    </div>
-
                     {/* Audience + eligibility rules */}
                     <div className="rounded-xl border border-white/[0.08] p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3475,9 +3378,41 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                         ? await adminFetchCampaignAudience(c.campaignId).catch(() => [])
                                         : []
                                     );
+                                    const legacyProj = c.projectId
+                                      ? projects.find(
+                                          (p) => p.projectId === c.projectId
+                                        )
+                                      : undefined;
                                     setCampForm({
-                                      projectId: c.projectId,
-                                      projectLogoUrl: c.projectLogoUrl || '',
+                                      projectId: c.projectId || '',
+                                      projectName:
+                                        c.projectName || legacyProj?.name || '',
+                                      projectWebsite:
+                                        c.projectWebsite ||
+                                        legacyProj?.website ||
+                                        '',
+                                      projectXUrl:
+                                        c.projectXUrl || legacyProj?.xUrl || '',
+                                      projectDiscord:
+                                        c.projectDiscord ||
+                                        legacyProj?.discord ||
+                                        '',
+                                      projectTelegram:
+                                        c.projectTelegram ||
+                                        legacyProj?.telegram ||
+                                        '',
+                                      projectCategory:
+                                        c.projectCategory ||
+                                        legacyProj?.category ||
+                                        '',
+                                      projectDescription:
+                                        c.projectDescription ||
+                                        legacyProj?.description ||
+                                        '',
+                                      projectLogoUrl:
+                                        c.projectLogoUrl ||
+                                        legacyProj?.logoUrl ||
+                                        '',
                                       bannerUrl: c.bannerUrl || '',
                                       title: c.title,
                                       summary: c.summary,
@@ -4628,7 +4563,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
           <div className="ak-admin-palette" role="dialog" aria-label="Admin search" onClick={(e) => e.stopPropagation()}>
             <div className="ak-admin-palette-search">
               <Search className="w-4 h-4" />
-              <input autoFocus value={paletteQuery} onChange={(e) => setPaletteQuery(e.target.value)} placeholder="Search sections, creators, campaigns, projects…" />
+              <input autoFocus value={paletteQuery} onChange={(e) => setPaletteQuery(e.target.value)} placeholder="Search sections, creators, campaigns…" />
               <button type="button" onClick={() => setPaletteOpen(false)} aria-label="Close search"><X className="w-4 h-4" /></button>
             </div>
             <div className="ak-admin-palette-list">

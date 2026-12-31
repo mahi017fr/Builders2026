@@ -316,7 +316,7 @@ service cloud.firestore {
           'applicationId', 'projectName', 'website', 'logoUrl', 'xUrl', 'discord',
           'telegram', 'contactEmail', 'description', 'objectives', 'budgetRange',
           'currency', 'timeline', 'targetAudience', 'desiredPlatforms', 'additionalNotes',
-          'status', 'adminNotes', 'convertedProjectId', 'createdAt', 'updatedAt'
+          'status', 'adminNotes', 'convertedProjectId', 'convertedCampaignId', 'createdAt', 'updatedAt'
         ])
         && data.applicationId == applicationId
         && isValidId(data.applicationId)
@@ -339,19 +339,22 @@ service cloud.firestore {
         && data.status in ['pending', 'info_requested', 'approved', 'rejected']
         && isOptionalString(data, 'adminNotes', 1000)
         && isOptionalString(data, 'convertedProjectId', 128)
+        && isOptionalString(data, 'convertedCampaignId', 128)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidCampaign(data, campaignId) {
       return data.keys().hasAll([
-          'campaignId', 'projectId', 'projectName', 'title', 'summary', 'goals',
+          'campaignId', 'projectName', 'title', 'summary', 'goals',
           'eligibility', 'requirements', 'rewardPool', 'currency', 'rewardTerms',
           'platforms', 'maxSlots', 'filledSlots', 'status', 'startDate',
           'endDate', 'applicationDeadline', 'createdBy', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'campaignId', 'projectId', 'projectName', 'projectLogoUrl', 'title',
+          'campaignId', 'projectId', 'projectName', 'projectLogoUrl',
+          'projectWebsite', 'projectXUrl', 'projectDiscord', 'projectTelegram',
+          'projectCategory', 'projectDescription', 'title',
           'summary', 'goals', 'eligibility', 'requirements', 'bannerUrl',
           'rewardPool', 'currency', 'rewardTerms', 'rewardDistribution', 'platforms',
           'maxSlots', 'filledSlots', 'status', 'pinned', 'startDate', 'endDate',
@@ -360,9 +363,15 @@ service cloud.firestore {
         ])
         && data.campaignId == campaignId
         && isValidId(data.campaignId)
-        && isValidId(data.projectId)
+        && (!('projectId' in data) || isValidId(data.projectId))
         && isValidString(data.projectName, 2, 120)
         && isOptionalString(data, 'projectLogoUrl', 500)
+        && isOptionalString(data, 'projectWebsite', 500)
+        && isOptionalString(data, 'projectXUrl', 500)
+        && isOptionalString(data, 'projectDiscord', 120)
+        && isOptionalString(data, 'projectTelegram', 120)
+        && isOptionalString(data, 'projectCategory', 80)
+        && isOptionalString(data, 'projectDescription', 2000)
         && isValidString(data.title, 4, 140)
         && isValidString(data.summary, 10, 500)
         && isValidString(data.goals, 10, 2000)
@@ -838,7 +847,8 @@ service cloud.firestore {
         // may draft a zero-budget campaign, never set a reward pool.
         && (isFullAdmin() || incoming().rewardPool == 0)
         && isValidCampaign(incoming(), campaignId)
-        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        // Brand details live on the campaign doc; a legacy projectId
+        // link is optional and no Partner Project is required.
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(campaignId)

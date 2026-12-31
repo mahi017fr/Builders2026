@@ -1238,7 +1238,7 @@ export async function adminDeleteProject(params: {
 
 // Permanently delete one partnership application. Only the
 // application doc is removed: if it was already converted, the
-// project itself stays (delete it separately in Admin → Projects).
+// draft campaign (or legacy project) stays.
 // Gated by the project_apps.review permission in firestore.rules,
 // same as reviewing. Irreversible.
 export async function adminDeleteProjectApplication(params: {
@@ -1246,7 +1246,7 @@ export async function adminDeleteProjectApplication(params: {
   adminUid: string;
   adminEmail: string;
 }): Promise<void> {
-  const { applicationId, projectName, convertedProjectId } =
+  const { applicationId, projectName, convertedProjectId, convertedCampaignId } =
     params.application;
   try {
     await deleteDoc(doc(db, 'projectApplications', applicationId));
@@ -1256,9 +1256,11 @@ export async function adminDeleteProjectApplication(params: {
       action: 'DELETE_PROJECT_APPLICATION',
       targetCollection: 'projectApplications',
       targetId: applicationId,
-      reason: convertedProjectId
-        ? `Deleted partnership application "${projectName}" (converted project ${convertedProjectId} kept)`
-        : `Deleted partnership application "${projectName}"`,
+      reason: convertedCampaignId
+        ? `Deleted partnership application "${projectName}" (converted draft campaign ${convertedCampaignId} kept)`
+        : convertedProjectId
+          ? `Deleted partnership application "${projectName}" (converted project ${convertedProjectId} kept)`
+          : `Deleted partnership application "${projectName}"`,
     });
   } catch (err) {
     handleFirestoreError(
@@ -1273,24 +1275,63 @@ export async function adminUpdateProjectApplication(params: {
   application: ProjectApplication;
   status: ProjectApplicationStatus;
   adminNotes?: string;
-  convertToProject?: boolean;
+  /** Approve & convert: create a DRAFT campaign prefilled with the
+   *  application's brand details (no separate Partner Project).
+   *  Staff then finish reward/dates/tasks in Admin → Campaigns and
+   *  publish. Requires campaigns.manage (rules) like any campaign
+   *  create; reward pool starts at 0 — never invented from the
+   *  application's budget range text. */
+  convertToDraftCampaign?: boolean;
   adminUid: string;
   adminEmail: string;
-}): Promise<void> {
+}): Promise<{ convertedCampaignId?: string }> {
   try {
-    let convertedProjectId = params.application.convertedProjectId;
-    if (params.convertToProject && !convertedProjectId) {
-      convertedProjectId = await adminSaveProject({
+    let convertedCampaignId = params.application.convertedCampaignId;
+    if (params.convertToDraftCampaign && !convertedCampaignId) {
+      const app = params.application;
+      const day = 24 * 60 * 60 * 1000;
+      const iso = (offsetDays: number) =>
+        new Date(Date.now() + offsetDays * day).toISOString().slice(0, 10);
+      const summary = app.description.slice(0, 500);
+      convertedCampaignId = await adminSaveCampaign({
         data: {
-          name: params.application.projectName,
-          website: params.application.website,
-          xUrl: params.application.xUrl,
-          discord: params.application.discord,
-          telegram: params.application.telegram,
-          description: params.application.description,
-          category: 'Web3 Partner',
-          status: 'active',
+          projectName: app.projectName.slice(0, 120),
+          projectWebsite: app.website || undefined,
+          projectXUrl: app.xUrl || undefined,
+          projectDiscord: app.discord,
+          projectTelegram: app.telegram,
+          projectCategory: 'Web3 Partner',
+          projectDescription: app.description.slice(0, 2000),
+          title: `${app.projectName} Creator Campaign`.slice(0, 140),
+          summary,
+          goals: app.objectives.slice(0, 2000),
+          eligibility: 'Approved AkatsukiLabs creators.',
+          requirements: [
+            `Target audience: ${app.targetAudience}`,
+            app.additionalNotes ? `Notes: ${app.additionalNotes}` : '',
+            `Timeline: ${app.timeline}`,
+            `Budget range: ${app.budgetRange} ${app.currency} (confirm reward pool before publishing)`,
+          ]
+            .filter(Boolean)
+            .join('\n')
+            .slice(0, 2000),
+          rewardPool: 0,
+          currency: (app.currency || 'USDC').slice(0, 20),
+          rewardTerms: 'To be confirmed with partner before publishing.',
+          platforms: (app.desiredPlatforms?.length
+            ? app.desiredPlatforms
+            : ['X']
+          ).slice(0, 6),
+          maxSlots: 20,
+          status: 'draft',
+          startDate: iso(0),
+          endDate: iso(30),
+          applicationDeadline: iso(14),
+          audienceType: 'all',
+          eligibilityRules: { countries: [], niches: [], minFollowers: 0 },
+          sendNotification: false,
         },
+        selectedCreatorIds: [],
         adminUid: params.adminUid,
         adminEmail: params.adminEmail,
       });
@@ -1300,7 +1341,7 @@ export async function adminUpdateProjectApplication(params: {
       cleanOptional({
         status: params.status,
         adminNotes: params.adminNotes,
-        convertedProjectId,
+        convertedCampaignId,
         updatedAt: serverTimestamp(),
       })
     );
@@ -1312,6 +1353,7 @@ export async function adminUpdateProjectApplication(params: {
       targetId: params.application.applicationId,
       reason: params.adminNotes || params.application.projectName,
     });
+    return { convertedCampaignId };
   } catch (err) {
     handleFirestoreError(
       err,
@@ -1324,9 +1366,16 @@ export async function adminUpdateProjectApplication(params: {
 export async function adminSaveCampaign(params: {
   existingCampaign?: Campaign;
   data: {
-    projectId: string;
+    /** Legacy Partner Project link; brand fields below are primary. */
+    projectId?: string;
     projectName: string;
     projectLogoUrl?: string;
+    projectWebsite?: string;
+    projectXUrl?: string;
+    projectDiscord?: string;
+    projectTelegram?: string;
+    projectCategory?: string;
+    projectDescription?: string;
     title: string;
     summary: string;
     goals: string;
