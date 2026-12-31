@@ -1271,6 +1271,82 @@ export async function adminDeleteProjectApplication(params: {
   }
 }
 
+export async function adminDeleteNotification(params: {
+  notification: NotificationItem;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const { notificationId, title, recipientUid } = params.notification;
+  try {
+    await deleteDoc(doc(db, 'notifications', notificationId));
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'DELETE_NOTIFICATION',
+      targetCollection: 'notifications',
+      targetId: notificationId,
+      reason: `Deleted notification "${title}" (recipient ${recipientUid})`,
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.DELETE,
+      `notifications/${notificationId}`
+    );
+  }
+}
+
+export async function adminSendCustomNotification(params: {
+  recipientUids: string[];
+  title: string;
+  message: string;
+  linkView?: string;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<{ sent: number }> {
+  const title = params.title.trim().slice(0, 140);
+  const message = params.message.trim().slice(0, 500);
+  const linkView = params.linkView?.trim().slice(0, 80) || undefined;
+  const recipients = [...new Set(params.recipientUids.filter(Boolean))];
+  if (title.length < 2) throw new Error('Title is too short.');
+  if (message.length < 2) throw new Error('Message is too short.');
+  if (!recipients.length) throw new Error('No recipients selected.');
+  try {
+    // Firestore batches cap at 500 writes; chunk to stay safe.
+    for (let i = 0; i < recipients.length; i += 400) {
+      const batch = writeBatch(db);
+      recipients.slice(i, i + 400).forEach((recipientUid) => {
+        const notifId = makeId('notif');
+        batch.set(
+          doc(db, 'notifications', notifId),
+          cleanOptional({
+            notificationId: notifId,
+            recipientUid,
+            title,
+            message,
+            category: 'system',
+            linkView,
+            isRead: false,
+            createdAt: serverTimestamp(),
+          })
+        );
+      });
+      await batch.commit();
+    }
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'SEND_CUSTOM_NOTIFICATION',
+      targetCollection: 'notifications',
+      targetId: recipients.length === 1 ? recipients[0] : 'broadcast',
+      reason: `Sent custom notification "${title}" to ${recipients.length} recipient(s)`,
+    });
+    return { sent: recipients.length };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'notifications');
+  }
+}
+
 export async function adminUpdateProjectApplication(params: {
   application: ProjectApplication;
   status: ProjectApplicationStatus;

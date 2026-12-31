@@ -45,6 +45,7 @@ import {
   CreatorApplication,
   CreatorProfile,
   MetricRecord,
+  NotificationItem,
   PlatformSettings,
   Project,
   ProjectApplication,
@@ -84,7 +85,9 @@ import {
   adminToggleCreatorSuspension,
   adminUpdateCreatorCountryNiche,
   adminDeleteCreator,
+  adminDeleteNotification,
   adminDeleteProjectApplication,
+  adminSendCustomNotification,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
   makeCampaignTaskId,
@@ -268,6 +271,20 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     useState<ProjectApplication | null>(null);
   const [deleteProjectAppBusy, setDeleteProjectAppBusy] = useState(false);
 
+  const [allNotifications, setAllNotifications] = useState<NotificationItem[]>([]);
+  const [deleteNotifTarget, setDeleteNotifTarget] =
+    useState<NotificationItem | null>(null);
+  const [deleteNotifBusy, setDeleteNotifBusy] = useState(false);
+  const [customNotif, setCustomNotif] = useState({
+    title: '',
+    message: '',
+    linkView: '',
+    audience: 'approved' as 'approved' | 'all' | 'specific',
+    creatorUid: '',
+    creatorSearch: '',
+  });
+  const [customNotifBusy, setCustomNotifBusy] = useState(false);
+
   const [campForm, setCampForm] = useState({
     // Legacy Partner Project link (preserved on edit, never required).
     projectId: '',
@@ -395,12 +412,13 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         metList,
         rewList,
         taskList,
+        notifList,
         logList,
         cfg,
       ] = await Promise.all([
         fetchIf<UserAccount>(can('overview.view') || can('creator_apps.review') || can('creators.manage'), 'users'),
         fetchIf<CreatorApplication>(can('creator_apps.review') || can('overview.view'), 'creatorApplications'),
-        fetchIf<CreatorProfile>(can('overview.view') || can('creator_apps.review') || can('creators.manage') || can('creators.metrics') || can('site.metrics') || can('leaderboard.view') || can('rewards.manage') || can('campaigns.manage'), 'profiles'),
+        fetchIf<CreatorProfile>(can('overview.view') || can('creator_apps.review') || can('creators.manage') || can('creators.metrics') || can('site.metrics') || can('leaderboard.view') || can('rewards.manage') || can('campaigns.manage') || can('notifications.manage'), 'profiles'),
         fetchIf<Project>(can('projects.manage') || can('campaigns.manage') || can('overview.view'), 'projects'),
         fetchIf<ProjectApplication>(can('project_apps.review') || can('overview.view'), 'projectApplications'),
         fetchIf<Campaign>(can('campaigns.manage') || can('campaign_apps.review') || can('submissions.review') || can('rewards.manage') || can('analytics.view') || can('overview.view'), 'campaigns'),
@@ -411,6 +429,7 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         can('campaigns.manage') || can('submissions.review')
           ? adminFetchCampaignTasks().catch(() => [] as CampaignTask[])
           : Promise.resolve([] as CampaignTask[]),
+        fetchIf<NotificationItem>(can('notifications.manage'), 'notifications'),
         fetchIf<AdminLog>(can('audit.view'), 'adminLogs'),
         fetchPlatformSettings(),
       ]);
@@ -425,6 +444,13 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
       setMetrics(metList);
       setRewards(rewList);
       setCampaignTasks(taskList);
+      setAllNotifications(
+        notifList.sort((a, b) => {
+          const ta = a.createdAt?.toMillis?.() ?? 0;
+          const tb = b.createdAt?.toMillis?.() ?? 0;
+          return tb - ta;
+        })
+      );
       if (can('rewards.manage')) {
         void adminFetchWalletAddresses(subList.map((sub) => sub.creatorUid))
           .then(setWalletByUid)
@@ -4221,23 +4247,284 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
               {tab === 'notifications' && (
                 <div className="space-y-5">
                   <h1 className="font-display text-2xl font-bold text-white">
-                    Admin Notifications
+                    Notifications
                   </h1>
-                  {notifications.length === 0 ? (
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (customNotifBusy) return;
+                      const recipientUids =
+                        customNotif.audience === 'approved'
+                          ? profiles
+                              .filter((pr) => pr.verificationStatus === 'approved')
+                              .map((pr) => pr.uid)
+                          : customNotif.audience === 'all'
+                            ? profiles.map((pr) => pr.uid)
+                            : customNotif.creatorUid
+                              ? [customNotif.creatorUid]
+                              : [];
+                      if (!recipientUids.length) {
+                        showToast({
+                          type: 'error',
+                          title: 'No recipients',
+                          description:
+                            customNotif.audience === 'specific'
+                              ? 'Select a creator first.'
+                              : 'No creators match this audience yet.',
+                        });
+                        return;
+                      }
+                      setCustomNotifBusy(true);
+                      try {
+                        const { sent } = await adminSendCustomNotification({
+                          recipientUids,
+                          title: customNotif.title,
+                          message: customNotif.message,
+                          linkView: customNotif.linkView || undefined,
+                          adminUid,
+                          adminEmail,
+                        });
+                        showToast({
+                          type: 'success',
+                          title: 'Notification sent',
+                          description: `Sent to ${sent} creator${sent === 1 ? '' : 's'}.`,
+                        });
+                        setCustomNotif({
+                          title: '',
+                          message: '',
+                          linkView: '',
+                          audience: customNotif.audience,
+                          creatorUid: '',
+                          creatorSearch: '',
+                        });
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Could not send notification',
+                          description: friendlyFirestoreError(err),
+                        });
+                      } finally {
+                        setCustomNotifBusy(false);
+                      }
+                    }}
+                    className="rounded-xl bg-[#111115] border border-white/[0.08] p-6 space-y-4"
+                  >
+                    <h2 className="text-sm font-semibold text-white">
+                      Send custom notification
+                    </h2>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <FormField label="Title">
+                        <input
+                          required
+                          maxLength={140}
+                          value={customNotif.title}
+                          onChange={(e) =>
+                            setCustomNotif({ ...customNotif, title: e.target.value })
+                          }
+                          placeholder="e.g. New campaign is live"
+                          className={inputBaseClass}
+                        />
+                      </FormField>
+                      <FormField label="Audience">
+                        <select
+                          value={customNotif.audience}
+                          onChange={(e) =>
+                            setCustomNotif({
+                              ...customNotif,
+                              audience: e.target.value as typeof customNotif.audience,
+                            })
+                          }
+                          className={inputBaseClass}
+                        >
+                          <option value="approved">
+                            All approved creators (
+                            {
+                              profiles.filter(
+                                (pr) => pr.verificationStatus === 'approved'
+                              ).length
+                            }
+                            )
+                          </option>
+                          <option value="all">
+                            All creators ({profiles.length})
+                          </option>
+                          <option value="specific">Specific creator</option>
+                        </select>
+                      </FormField>
+                    </div>
+                    {customNotif.audience === 'specific' && (
+                      <FormField label="Creator">
+                        <input
+                          value={customNotif.creatorSearch}
+                          onChange={(e) =>
+                            setCustomNotif({
+                              ...customNotif,
+                              creatorSearch: e.target.value,
+                            })
+                          }
+                          placeholder="Search name or @handle"
+                          className={inputBaseClass}
+                        />
+                        <div className="mt-2 max-h-44 overflow-y-auto rounded-lg border border-white/[0.08] divide-y divide-white/[0.06]">
+                          {profiles
+                            .filter((pr) => {
+                              const q = customNotif.creatorSearch
+                                .trim()
+                                .toLowerCase();
+                              return (
+                                !q ||
+                                pr.displayName.toLowerCase().includes(q) ||
+                                pr.username.toLowerCase().includes(q)
+                              );
+                            })
+                            .slice(0, 30)
+                            .map((pr) => (
+                              <button
+                                key={pr.uid}
+                                type="button"
+                                onClick={() =>
+                                  setCustomNotif({
+                                    ...customNotif,
+                                    creatorUid: pr.uid,
+                                    creatorSearch: `${pr.displayName} @${pr.username}`,
+                                  })
+                                }
+                                className={`w-full text-left px-3 py-2 text-sm ${
+                                  customNotif.creatorUid === pr.uid
+                                    ? 'bg-white/[0.08] text-white'
+                                    : 'text-zinc-300 hover:bg-white/[0.04]'
+                                }`}
+                              >
+                                {pr.displayName}{' '}
+                                <span className="text-zinc-500">@{pr.username}</span>
+                                {customNotif.creatorUid === pr.uid && (
+                                  <span className="text-amber-400"> ✓</span>
+                                )}
+                              </button>
+                            ))}
+                        </div>
+                      </FormField>
+                    )}
+                    <FormField label="Message">
+                      <textarea
+                        required
+                        maxLength={500}
+                        rows={3}
+                        value={customNotif.message}
+                        onChange={(e) =>
+                          setCustomNotif({ ...customNotif, message: e.target.value })
+                        }
+                        placeholder="Write the notification message…"
+                        className={inputBaseClass}
+                      />
+                    </FormField>
+                    <FormField label="Link view (optional)">
+                      <input
+                        maxLength={80}
+                        value={customNotif.linkView}
+                        onChange={(e) =>
+                          setCustomNotif({ ...customNotif, linkView: e.target.value })
+                        }
+                        placeholder="dashboard"
+                        className={inputBaseClass}
+                      />
+                    </FormField>
+                    <Button type="submit" disabled={customNotifBusy}>
+                      {customNotifBusy ? 'Sending…' : 'Send Notification'}
+                    </Button>
+                  </form>
+
+                  <h2 className="text-sm font-semibold text-white">
+                    All notifications
+                  </h2>
+                  {allNotifications.length === 0 ? (
                     <EmptyState
-                      title="No Admin Notifications"
-                      description="System notifications appear here."
+                      title="No Notifications"
+                      description="Notifications sent to creators appear here."
                     />
                   ) : (
                     <div className="rounded-xl bg-[#111115] border border-white/[0.08] divide-y divide-white/[0.06]">
-                      {notifications.map((n) => (
-                        <div key={n.notificationId} className="p-4 space-y-1">
-                          <p className="text-sm font-medium text-white">{n.title}</p>
-                          <p className="text-xs text-zinc-400">{n.message}</p>
-                        </div>
-                      ))}
+                      {allNotifications.map((n) => {
+                        const recipient = profiles.find(
+                          (pr) => pr.uid === n.recipientUid
+                        );
+                        return (
+                          <div
+                            key={n.notificationId}
+                            className="p-4 flex items-start justify-between gap-3"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <p className="text-sm font-medium text-white">
+                                {n.title}
+                                {!n.isRead && (
+                                  <span className="ml-2 text-[10px] uppercase tracking-wide text-amber-400">
+                                    Unread
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-xs text-zinc-400">{n.message}</p>
+                              <p className="text-[11px] text-zinc-500">
+                                To:{' '}
+                                {recipient
+                                  ? `${recipient.displayName} @${recipient.username}`
+                                  : n.recipientUid}{' '}
+                                · {n.category}
+                                {n.createdAt?.toMillis
+                                  ? ` · ${formatRelativeTime(new Date(n.createdAt.toMillis()).toISOString())}`
+                                  : ''}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteNotifTarget(n)}
+                              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
+
+                  <ConfirmDialog
+                    open={Boolean(deleteNotifTarget)}
+                    title={`Delete notification "${deleteNotifTarget?.title}"?`}
+                    description="This permanently removes this notification from the creator's inbox. This cannot be undone."
+                    confirmLabel="Delete Notification"
+                    variant="danger"
+                    isBusy={deleteNotifBusy}
+                    onConfirm={async () => {
+                      if (!deleteNotifTarget || deleteNotifBusy) return;
+                      setDeleteNotifBusy(true);
+                      try {
+                        await adminDeleteNotification({
+                          notification: deleteNotifTarget,
+                          adminUid,
+                          adminEmail,
+                        });
+                        showToast({
+                          type: 'success',
+                          title: 'Notification deleted',
+                          description: `"${deleteNotifTarget.title}" was removed.`,
+                        });
+                        setDeleteNotifTarget(null);
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Could not delete notification',
+                          description: friendlyFirestoreError(err),
+                        });
+                      } finally {
+                        setDeleteNotifBusy(false);
+                      }
+                    }}
+                    onCancel={() => setDeleteNotifTarget(null)}
+                  />
                 </div>
               )}
 
