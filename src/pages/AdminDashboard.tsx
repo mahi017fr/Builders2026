@@ -86,7 +86,7 @@ import {
   adminToggleCreatorSuspension,
   adminUpdateCreatorCountryNiche,
   adminDeleteCreator,
-  adminDeleteSubmission,
+  adminDeleteProject,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
   makeCampaignTaskId,
@@ -275,6 +275,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     description: '',
   });
   const [projBusy, setProjBusy] = useState(false);
+  const [deleteProjectTarget, setDeleteProjectTarget] =
+    useState<Project | null>(null);
+  const [deleteProjectBusy, setDeleteProjectBusy] = useState(false);
 
   const [campForm, setCampForm] = useState({
     projectId: '',
@@ -348,8 +351,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
     notes: '',
   });
   const [subReviewBusy, setSubReviewBusy] = useState(false);
-  const [deleteSubTarget, setDeleteSubTarget] = useState<Submission | null>(null);
-  const [deleteSubBusy, setDeleteSubBusy] = useState(false);
 
   const [rewardForm, setRewardForm] = useState({
     campaignId: '',
@@ -889,23 +890,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         adminUid,
         adminEmail,
       });
-      if (decision === 'approved') {
-        // Fire-and-forget approval email (server checks staff +
-        // approved status; failure must not block the approval).
-        try {
-          const token = await auth.currentUser?.getIdToken();
-          await fetch('/api/send-approval-email', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-            body: JSON.stringify({ uid: app.uid }),
-          });
-        } catch {
-          // Email is best-effort.
-        }
-      }
       showToast({ type: 'success', title: `Creator application ${decision}` });
       setReviewCreatorTarget(null);
       setReviewCreatorFeedback('');
@@ -2515,9 +2499,21 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                         key={p.projectId}
                         className="rounded-xl bg-[#111115] border border-white/[0.08] p-5 space-y-2"
                       >
-                        <div className="flex justify-between items-center">
+                        <div className="flex justify-between items-center gap-2">
                           <h3 className="font-semibold text-white">{p.name}</h3>
-                          <StatusLabel status={p.status} />
+                          <div className="flex items-center gap-2 shrink-0">
+                            <StatusLabel status={p.status} />
+                            {isAdmin && (
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() => setDeleteProjectTarget(p)}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </Button>
+                            )}
+                          </div>
                         </div>
                         <p className="text-xs text-zinc-400">
                           {p.category} · {p.website}
@@ -2526,6 +2522,46 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </div>
                     ))}
                   </div>
+
+                  <ConfirmDialog
+                    open={Boolean(deleteProjectTarget)}
+                    title={`Delete "${deleteProjectTarget?.name}"?`}
+                    description="This permanently removes the project and any partnership application linked to it. If a campaign still uses this project, the delete is blocked — delete that campaign first. This cannot be undone."
+                    confirmLabel="Delete Project"
+                    variant="danger"
+                    isBusy={deleteProjectBusy}
+                    onConfirm={async () => {
+                      if (!deleteProjectTarget || deleteProjectBusy) return;
+                      setDeleteProjectBusy(true);
+                      try {
+                        const { deletedApplications } =
+                          await adminDeleteProject({
+                            project: deleteProjectTarget,
+                            adminUid,
+                            adminEmail,
+                          });
+                        showToast({
+                          type: 'success',
+                          title: 'Project deleted',
+                          description:
+                            deletedApplications > 0
+                              ? `"${deleteProjectTarget.name}" and ${deletedApplications} linked partnership application(s) were removed.`
+                              : `"${deleteProjectTarget.name}" was removed.`,
+                        });
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Delete failed',
+                          description: friendlyFirestoreError(err),
+                        });
+                      } finally {
+                        setDeleteProjectBusy(false);
+                        setDeleteProjectTarget(null);
+                      }
+                    }}
+                    onCancel={() => setDeleteProjectTarget(null)}
+                  />
                 </div>
               )}
 
@@ -3679,7 +3715,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 )}
                               </td>
                               <td className="py-3.5 px-4 text-right">
-                                <div className="flex items-center justify-end gap-2">
                                 <Button
                                   size="sm"
                                   variant="secondary"
@@ -3700,16 +3735,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                                 >
                                   Review & Verify
                                 </Button>
-                                <button
-                                  type="button"
-                                  aria-label={`Delete submission by @${sub.creatorUsername}`}
-                                  title="Delete submission"
-                                  onClick={() => setDeleteSubTarget(sub)}
-                                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 transition hover:bg-red-500/20 hover:text-red-300"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                                </div>
                               </td>
                             </tr>
                           ))}
@@ -3717,54 +3742,6 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       </table>
                     </div>
                   )}
-
-                  <ConfirmDialog
-                    open={Boolean(deleteSubTarget)}
-                    title="Delete Submission?"
-                    description={
-                      deleteSubTarget
-                        ? `Permanently delete the ${deleteSubTarget.status.replace('_', ' ')} submission by ${deleteSubTarget.creatorName} (@${deleteSubTarget.creatorUsername}) for "${deleteSubTarget.campaignTitle}"${deleteSubTarget.taskTitle ? `, task "${deleteSubTarget.taskTitle}"` : ''} (${deleteSubTarget.postUrl}). Its metric records are deleted too and verified totals are recalculated. This cannot be undone. If a reward record exists for this campaign and creator, deletion is blocked until that reward is removed.`
-                        : ''
-                    }
-                    confirmLabel="Delete submission"
-                    variant="danger"
-                    isBusy={deleteSubBusy}
-                    onConfirm={async () => {
-                      if (!deleteSubTarget || deleteSubBusy) return;
-                      setDeleteSubBusy(true);
-                      try {
-                        await adminDeleteSubmission({
-                          submission: deleteSubTarget,
-                          settings,
-                          adminUid,
-                          adminEmail,
-                        });
-                        setSubmissions((prev) =>
-                          prev.filter((x) => x.submissionId !== deleteSubTarget.submissionId)
-                        );
-                        showToast({
-                          type: 'success',
-                          title: 'Submission deleted',
-                          description: `@${deleteSubTarget.creatorUsername} submission for ${deleteSubTarget.campaignTitle} was removed.`,
-                        });
-                        setDeleteSubTarget(null);
-                        await loadAll();
-                      } catch (err: any) {
-                        showToast({
-                          type: 'error',
-                          title: 'Delete failed',
-                          description: err?.message?.includes('reward')
-                            ? err.message
-                            : friendlyFirestoreError(err),
-                        });
-                      } finally {
-                        setDeleteSubBusy(false);
-                      }
-                    }}
-                    onCancel={() => {
-                      if (!deleteSubBusy) setDeleteSubTarget(null);
-                    }}
-                  />
 
                   {reviewSubTarget && (
                     <div

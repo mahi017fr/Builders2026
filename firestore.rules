@@ -793,7 +793,10 @@ service cloud.firestore {
         && incoming().projectId == existing().projectId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(projectId) && hasPermission('projects.manage');
+      // Project delete is full-admin only, like campaign delete: it
+      // also removes the linked partnership application(s), and a
+      // moderator with projects.manage may create/edit, never delete.
+      allow delete: if isValidId(projectId) && isFullAdmin();
     }
 
     // Project Partnership Applications (PII isolated to Admins)
@@ -831,6 +834,9 @@ service cloud.firestore {
         || hasAnyPermission(['campaigns.manage','campaign_apps.review','submissions.review','rewards.manage','analytics.view','overview.view']);
       allow create: if isValidId(campaignId)
         && hasPermission('campaigns.manage')
+        // Money on creation is owner/full-admin only too: a moderator
+        // may draft a zero-budget campaign, never set a reward pool.
+        && (isFullAdmin() || incoming().rewardPool == 0)
         && isValidCampaign(incoming(), campaignId)
         && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
         && incoming().createdAt == request.time
@@ -841,8 +847,13 @@ service cloud.firestore {
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && true; // campaigns.manage staff may edit budget fields too (Shihab, 2026-12-30).
-      allow delete: if isValidId(campaignId) && hasPermission('campaigns.manage');
+        // Money fields are owner/full-admin only: a moderator with
+        // campaigns.manage may edit copy/status, never the budget.
+        && (isFullAdmin()
+            || (incoming().rewardPool == existing().rewardPool
+                && incoming().currency == existing().currency
+                && incoming().maxSlots == existing().maxSlots));
+      allow delete: if isValidId(campaignId) && isFullAdmin();
     }
 
     // Private selected-creator list per campaign. Staff only — a
@@ -873,6 +884,9 @@ service cloud.firestore {
       allow create: if isValidId(taskId)
         && hasPermission('campaigns.manage')
         && isValidCampaignTask(incoming(), taskId)
+        // Task reward money is full-admin only, like the reward pool:
+        // a moderator may create tasks with no/zero reward.
+        && (isFullAdmin() || !('rewardAmount' in incoming()) || incoming().rewardAmount == 0)
         && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -883,7 +897,9 @@ service cloud.firestore {
         && incoming().campaignId == existing().campaignId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && true; // campaigns.manage staff may edit task reward too (Shihab, 2026-12-30).
+        && (isFullAdmin()
+            || ((!('rewardAmount' in incoming()) && !('rewardAmount' in existing()))
+                || incoming().rewardAmount == existing().rewardAmount));
       allow delete: if isValidId(taskId) && hasPermission('campaigns.manage');
     }
 

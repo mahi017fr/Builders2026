@@ -1178,6 +1178,64 @@ export async function adminSaveProject(params: {
   }
 }
 
+// Permanently delete a partner project plus the partnership
+// application(s) that were converted into it
+// (projectApplications.convertedProjectId == projectId). Full-admin
+// only, mirroring campaign delete: the UI hides the button for
+// moderators and firestore.rules restricts projects delete to
+// isFullAdmin(). Blocked while any campaign still references the
+// project — campaigns carry reward money and must be deleted first
+// (Admin → Campaigns), never orphaned or cascade-deleted here.
+// Irreversible.
+export async function adminDeleteProject(params: {
+  project: Project;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<{ deletedApplications: number }> {
+  const { projectId, name } = params.project;
+  try {
+    const campaignsSnap = await getDocs(
+      query(collection(db, 'campaigns'), where('projectId', '==', projectId))
+    );
+    if (!campaignsSnap.empty) {
+      throw new Error(
+        `Cannot delete "${name}": ${campaignsSnap.size} campaign(s) still use this project. Delete those campaigns first (Admin → Campaigns), then delete the project.`
+      );
+    }
+    const appsSnap = await getDocs(
+      query(
+        collection(db, 'projectApplications'),
+        where('convertedProjectId', '==', projectId)
+      )
+    );
+    const refs = [
+      doc(db, 'projects', projectId),
+      ...appsSnap.docs.map((d) => d.ref),
+    ];
+    // Firestore batches cap at 500 writes; chunk to stay safe.
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = writeBatch(db);
+      refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'DELETE_PROJECT',
+      targetCollection: 'projects',
+      targetId: projectId,
+      reason: `Deleted project "${name}" and ${appsSnap.size} linked partnership application(s)`,
+    });
+    return { deletedApplications: appsSnap.size };
+  } catch (err) {
+    // Keep the plain-language campaign block readable in the toast.
+    if (err instanceof Error && err.message.startsWith('Cannot delete')) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.DELETE, `projects/${projectId}`);
+  }
+}
+
 export async function adminUpdateProjectApplication(params: {
   application: ProjectApplication;
   status: ProjectApplicationStatus;
@@ -1835,118 +1893,6 @@ export async function adminReviewSubmissionAndMetrics(params: {
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `submissions/${submission.submissionId}`);
-  }
-}
-
-export async function adminDeleteSubmission(params: {
-  submission: Submission;
-  settings: PlatformSettings;
-  adminUid: string;
-  adminEmail: string;
-}): Promise<void> {
-  const { submission, settings, adminUid, adminEmail } = params;
-  try {
-    // Money integrity: rewards are recorded per campaign + creator (no
-    // submissionId link), so an approved submission with any reward record
-    // for the same campaign + creator must not be deleted out from under
-    // that money record. Admin removes/voids the reward first.
-    if (submission.status === 'approved') {
-      let rewardSnap;
-      try {
-        rewardSnap = await getDocs(
-          query(
-            collection(db, 'rewards'),
-            where('campaignId', '==', submission.campaignId),
-            where('creatorUid', '==', submission.creatorUid)
-          )
-        );
-      } catch {
-        throw new Error(
-          'Could not verify reward records for this approved submission (rewards permission required). Ask a full admin to delete it.'
-        );
-      }
-      if (!rewardSnap.empty) {
-        throw new Error(
-          'This approved submission has a reward record for the same campaign and creator. Remove or void that reward first, then delete the submission.'
-        );
-      }
-    }
-
-    const metricSnap = await getDocs(
-      query(
-        collection(db, 'metricRecords'),
-        where('submissionId', '==', submission.submissionId)
-      )
-    );
-
-    const batch = writeBatch(db);
-    metricSnap.docs.forEach((d) => batch.delete(d.ref));
-    batch.delete(doc(db, 'submissions', submission.submissionId));
-    const logId = makeId('log');
-    batch.set(
-      doc(db, 'adminLogs', logId),
-      cleanOptional({
-        logId,
-        actorUid: adminUid,
-        actorEmail: adminEmail,
-        action: 'SUBMISSION_DELETED',
-        targetCollection: 'submissions',
-        targetId: submission.submissionId,
-        reason: `Deleted ${submission.status} submission by @${submission.creatorUsername} for ${submission.campaignTitle} (${submission.postUrl})`.slice(0, 500),
-        createdAt: serverTimestamp(),
-      })
-    );
-    await batch.commit();
-
-    // Approved submissions feed verified profile aggregates; recalculate
-    // from the remaining approved submissions so totals never keep
-    // counting a deleted post.
-    if (submission.status === 'approved') {
-      const approvedSubs = await fetchApprovedSubmissionsForCampaignOrCreator({
-        creatorUid: submission.creatorUid,
-      });
-      const totals = approvedSubs.reduce(
-        (acc, s) => {
-          acc.views += s.verifiedViews;
-          acc.likes += s.verifiedLikes;
-          acc.comments += s.verifiedComments;
-          acc.shares += s.verifiedShares;
-          acc.engagement += s.verifiedEngagement;
-          acc.campaigns.add(s.campaignId);
-          return acc;
-        },
-        {
-          views: 0,
-          likes: 0,
-          comments: 0,
-          shares: 0,
-          engagement: 0,
-          campaigns: new Set<string>(),
-        }
-      );
-      const score = computeCreatorScore(
-        {
-          views: totals.views,
-          likes: totals.likes,
-          comments: totals.comments,
-          shares: totals.shares,
-          completedCampaigns: totals.campaigns.size,
-        },
-        settings
-      );
-      await updateDoc(doc(db, 'profiles', submission.creatorUid), {
-        verifiedViews: totals.views,
-        verifiedEngagement: totals.engagement,
-        completedCampaigns: totals.campaigns.size,
-        creatorScore: score,
-        weeklyScore: Math.round(score * 0.25),
-        monthlyScore: Math.round(score * 0.65),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err: any) {
-    if (err?.message?.includes('reward record')) throw err;
-    handleFirestoreError(err, OperationType.DELETE, `submissions/${submission.submissionId}`);
   }
 }
 
