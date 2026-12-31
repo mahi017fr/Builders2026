@@ -889,6 +889,23 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
         adminUid,
         adminEmail,
       });
+      if (decision === 'approved') {
+        // Fire-and-forget approval email (server checks staff +
+        // approved status; failure must not block the approval).
+        try {
+          const token = await auth.currentUser?.getIdToken();
+          await fetch('/api/send-approval-email', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ uid: app.uid }),
+          });
+        } catch {
+          // Email is best-effort.
+        }
+      }
       showToast({ type: 'success', title: `Creator application ${decision}` });
       setReviewCreatorTarget(null);
       setReviewCreatorFeedback('');

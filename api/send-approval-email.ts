@@ -1,0 +1,149 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import nodemailer from 'nodemailer';
+import {
+  decodeFields,
+  loadServiceAccount,
+  readDoc,
+  serverContext,
+  verifyCallerUid,
+} from './_lib/campaign.js';
+
+/**
+ * POST /api/send-approval-email
+ * Body: { uid: string }
+ *
+ * Sends the creator-approval email from the team Gmail account
+ * (GMAIL_USER / GMAIL_APP_PASSWORD env vars) to the email the
+ * creator gave in their application. Staff-only: the caller must
+ * be a full admin or an active moderator with creator_apps.review.
+ * The application must already be approved, so this can never be
+ * used to send mail to arbitrary addresses.
+ */
+
+const SITE_URL = 'https://www.akatsukilabs.net';
+const LOGO_URL = `${SITE_URL}/favicon-512.png`;
+
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function approvalEmailHtml(name: string, xHandle: string): string {
+  const handle = xHandle ? `@${xHandle.replace(/^@/, '')}` : '';
+  return `<!doctype html>
+<html>
+<body style="margin:0;padding:0;background:#050507;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050507;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#0d0d11;border:1px solid #2a2410;border-radius:20px;overflow:hidden;">
+        <tr><td style="padding:36px 40px 0;text-align:center;">
+          <img src="${LOGO_URL}" width="72" height="72" alt="Akatsuki Labs" style="border-radius:18px;" />
+          <div style="margin-top:14px;color:#f5b82e;font-size:13px;font-weight:bold;letter-spacing:3px;">AKATSUKI LABS</div>
+        </td></tr>
+        <tr><td style="padding:26px 40px 0;text-align:center;">
+          <div style="color:#ffffff;font-size:28px;font-weight:bold;line-height:1.25;">You're approved, ${esc(name)} 🎉</div>
+          ${handle ? `<div style="margin-top:10px;color:#f5b82e;font-size:16px;font-weight:bold;">${esc(handle)}</div>` : ''}
+          <p style="margin:18px 0 0;color:#c9c9cf;font-size:15px;line-height:1.7;">
+            Your creator profile is now live on Akatsuki Labs. You can apply to
+            active campaigns, submit your work, and earn USDC rewards.
+          </p>
+        </td></tr>
+        <tr><td style="padding:28px 40px 0;text-align:center;">
+          <a href="${SITE_URL}" style="display:inline-block;background:#f5b82e;color:#1a1200;font-size:15px;font-weight:bold;text-decoration:none;padding:14px 34px;border-radius:999px;">Open your dashboard</a>
+        </td></tr>
+        <tr><td style="padding:30px 40px 36px;text-align:center;">
+          <div style="border-top:1px solid #23232a;padding-top:20px;color:#7c7c85;font-size:12px;line-height:1.6;">
+            Stop chasing creators. Start flowing.<br/>
+            Akatsuki Labs • Build. Connect. Grow.
+          </div>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  try {
+    const gmailUser = (process.env.GMAIL_USER || '').trim();
+    const gmailPass = (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+    if (!gmailUser || !gmailPass) {
+      return res.status(503).json({ error: 'Email is not configured yet.' });
+    }
+    const sa = loadServiceAccount();
+    if (!sa) {
+      return res.status(503).json({ error: 'Email is not configured yet.' });
+    }
+    const callerUid = await verifyCallerUid(
+      req.headers.authorization,
+      sa.project_id || ''
+    );
+    if (!callerUid) {
+      return res.status(401).json({ error: 'Sign in first.' });
+    }
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const uid = typeof body?.uid === 'string' ? body.uid.trim() : '';
+    if (!uid) {
+      return res.status(400).json({ error: 'A creator uid is required.' });
+    }
+
+    const ctx = await serverContext(sa);
+    const [adminFields, modFields, appFields] = await Promise.all([
+      readDoc(ctx, `admins/${encodeURIComponent(callerUid)}`),
+      readDoc(ctx, `moderatorProfiles/${encodeURIComponent(callerUid)}`),
+      readDoc(ctx, `creatorApplications/${encodeURIComponent(uid)}`),
+    ]);
+    const mod = decodeFields(modFields);
+    const isStaff =
+      Boolean(adminFields) ||
+      (mod.active === true &&
+        Array.isArray(mod.permissions) &&
+        mod.permissions.includes('creator_apps.review'));
+    if (!isStaff) {
+      return res.status(403).json({ error: 'Staff only.' });
+    }
+    if (!appFields) {
+      return res.status(404).json({ error: 'Application not found.' });
+    }
+    const app = decodeFields(appFields);
+    if (app.status !== 'approved') {
+      return res.status(400).json({ error: 'Creator is not approved.' });
+    }
+    const to = typeof app.email === 'string' ? app.email.trim() : '';
+    if (!to || !to.includes('@')) {
+      return res.status(400).json({ error: 'Creator has no email on file.' });
+    }
+    const name =
+      (typeof app.displayName === 'string' && app.displayName) ||
+      (typeof app.fullName === 'string' && app.fullName) ||
+      'Creator';
+    const xHandle =
+      (typeof app.xUsername === 'string' && app.xUsername) ||
+      (typeof app.username === 'string' && app.username) ||
+      '';
+
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: gmailUser, pass: gmailPass },
+    });
+    await transporter.sendMail({
+      from: `"Akatsuki Labs" <${gmailUser}>`,
+      to,
+      subject: '🎉 Your Akatsuki Labs creator profile is approved',
+      html: approvalEmailHtml(name, xHandle),
+      text: `You're approved, ${name}${xHandle ? ` (@${xHandle.replace(/^@/, '')})` : ''}! Your creator profile is now live on Akatsuki Labs. Open your dashboard: ${SITE_URL}`,
+    });
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error('send-approval-email error:', err instanceof Error ? err.message : err);
+    return res.status(500).json({ error: 'Could not send the approval email.' });
+  }
+}
