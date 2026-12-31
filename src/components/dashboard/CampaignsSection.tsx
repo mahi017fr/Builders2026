@@ -989,15 +989,16 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                       },
                     }
                   : {})}
-                className={`group relative flex flex-col gap-4 overflow-hidden campaign-cream-card rounded-[28px] p-5 pb-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-18px_rgba(0,0,0,0.55)] sm:p-6 ${
+                className={`group relative flex flex-col gap-4 overflow-hidden rounded-[24px] bg-[#111114] p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_24px_50px_-18px_rgba(0,0,0,0.7)] sm:p-6 ${
                   selected
                     ? 'campaign-selected-card cursor-pointer'
                     : 'border border-white/[0.08]'
                 }`}
               >
-                <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent via-[#F5B82E] to-transparent opacity-80" />
-                <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#F5B82E]/10 blur-3xl transition-opacity duration-300 group-hover:opacity-100" />
-                <div className="flex items-start gap-3.5">
+                <div aria-hidden className="relative -mx-5 -mt-5 h-[92px] overflow-hidden bg-[radial-gradient(circle_at_85%_15%,rgba(245,184,46,0.5),transparent_48%),linear-gradient(135deg,#2a2110,#0d0d10_65%)]">
+                  <span className="absolute inset-0 opacity-35 [background-image:radial-gradient(circle,rgba(245,184,46,0.55)_1.6px,transparent_1.7px)] [background-size:20px_20px]" />
+                </div>
+                <div className="-mt-9 flex items-start gap-3.5">
                   {camp?.projectLogoUrl ? (
                     <img
                       src={camp.projectLogoUrl}
@@ -1068,7 +1069,7 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                   </p>
                 )}
 
-                <div className="mt-auto space-y-3.5 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
+                <div className="mt-auto space-y-3.5">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     {camp && camp.rewardPool > 0 ? (
                       <p className="flex items-baseline gap-2">
@@ -1120,7 +1121,7 @@ export function CampaignsSection(props: CampaignsSectionProps) {
                     </p>
                   )}
 
-                  <div className="-mx-4 -mb-4 mt-1 rounded-b-[28px] bg-[#141310] p-3 [&_button]:!bg-transparent [&_button]:font-bold [&_button]:!text-[#f3e3bd] [&_button]:shadow-none">
+                  <div className="[&_button]:!bg-white [&_button]:font-bold [&_button]:!text-[#111111]">
                     {button}
                   </div>
                   {status === 'pending' && app && (
