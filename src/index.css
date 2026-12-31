@@ -1586,22 +1586,3 @@ html.light .cta-flowing {
   .campaign-selected-card { animation: none; }
 }
 
-/* Campaign card: full cream reference style with black bottom slab. */
-.campaign-cream-card {
-  background-image: linear-gradient(165deg, #f7ecd2 0%, #eed9ab 55%, #e2c78d 100%);
-  color: #1c1608;
-}
-.campaign-cream-card .text-white,
-.campaign-cream-card .text-zinc-200,
-.campaign-cream-card .text-zinc-300 { color: #1c1608 !important; }
-.campaign-cream-card .text-zinc-400,
-.campaign-cream-card .text-zinc-500,
-.campaign-cream-card .text-zinc-600 { color: #6b5c39 !important; }
-.campaign-cream-card .border-white\/\[0\.1\],
-.campaign-cream-card .border-white\/\[0\.12\],
-.campaign-cream-card .border-white\/\[0\.14\],
-.campaign-cream-card .border-white\/\[0\.06\] { border-color: rgba(28, 22, 8, 0.16) !important; }
-.campaign-cream-card .bg-white\/\[0\.04\],
-.campaign-cream-card .bg-white\/\[0\.05\],
-.campaign-cream-card .bg-white\/\[0\.02\] { background-color: rgba(28, 22, 8, 0.05) !important; }
-.campaign-cream-card .bg-white\/\[0\.08\] { background-color: rgba(28, 22, 8, 0.14) !important; }
