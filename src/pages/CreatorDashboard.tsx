@@ -837,13 +837,31 @@ export function CreatorDashboard({
     }
     setLoadingData(true);
     try {
-      const [apps, subs, rews, camps, pays] = await Promise.all([
+      // Each list loads independently: one denied/failed query
+      // (e.g. campaigns before the profile is approved) must not
+      // blank the whole dashboard with an error toast.
+      const settled = await Promise.allSettled([
         fetchCreatorCampaignApplications(firebaseUser.uid),
         fetchCreatorSubmissions(firebaseUser.uid),
         fetchCreatorRewards(firebaseUser.uid),
         fetchCreatorCampaigns(),
         fetchCreatorPayoutRequests(firebaseUser.uid),
       ]);
+      const pick = <T,>(r: PromiseSettledResult<T[]>): T[] =>
+        r.status === 'fulfilled' ? r.value : [];
+      const [apps, subs, rews, camps, pays] = [
+        pick(settled[0]),
+        pick(settled[1]),
+        pick(settled[2]),
+        pick(settled[3]),
+        pick(settled[4]),
+      ] as [
+        typeof applications,
+        typeof submissions,
+        typeof rewards,
+        typeof activeCampaigns,
+        typeof payouts,
+      ];
       setApplications(apps);
       // Tasks only for campaigns with an approved application; rules
       // enforce the same boundary server-side.
