@@ -7,6 +7,7 @@ import {
   serverContext,
   verifyCallerUid,
 } from './_lib/campaign.js';
+import { LOGO_PNG_BASE64 } from './_lib/logoData.js';
 
 /**
  * POST /api/send-approval-email
@@ -21,7 +22,7 @@ import {
  */
 
 const SITE_URL = 'https://www.akatsukilabs.net';
-const LOGO_URL = `${SITE_URL}/favicon-512.png`;
+const LOGO_URL = 'cid:akatsuki-logo';
 
 function esc(s: string): string {
   return s
@@ -154,6 +155,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       subject: 'Your Akatsuki Labs creator profile is approved',
       html: approvalEmailHtml(name, xHandle),
       text: `Congratulations, ${name}! You can now submit your work for review. Once your submission has been reviewed, you'll be able to claim your rewards! Open your dashboard: ${SITE_URL}`,
+      attachments: [
+        {
+          filename: 'akatsuki-logo.png',
+          content: Buffer.from(LOGO_PNG_BASE64, 'base64'),
+          cid: 'akatsuki-logo',
+        },
+      ],
     });
     return res.status(200).json({ ok: true });
   } catch (err) {
