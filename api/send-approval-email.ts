@@ -38,25 +38,35 @@ export function approvalEmailHtml(name: string, xHandle: string): string {
 <body style="margin:0;padding:0;background:#050507;font-family:Arial,Helvetica,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050507;padding:32px 16px;">
     <tr><td align="center">
-      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background-color:#0d0d11;background-image:radial-gradient(circle,#8a6a14 1.6px,transparent 1.7px);background-size:22px 22px;border:1px solid #2a2410;border-radius:20px;overflow:hidden;">
-        <tr><td style="padding:36px 40px 0;text-align:center;">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#0a0a0d;border:1px solid #26221a;border-radius:20px;overflow:hidden;">
+        <tr><td style="height:120px;padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="50%" style="height:120px;background-image:radial-gradient(circle,#c9961a 1.8px,transparent 1.9px);background-size:20px 20px;-webkit-mask-image:linear-gradient(to bottom right,black 0%,transparent 65%);mask-image:linear-gradient(to bottom right,black 0%,transparent 65%);"></td>
+<td width="50%" style="height:120px;background-image:radial-gradient(circle,#c9961a 1.8px,transparent 1.9px);background-size:20px 20px;background-position:top right;-webkit-mask-image:linear-gradient(to bottom left,black 0%,transparent 65%);mask-image:linear-gradient(to bottom left,black 0%,transparent 65%);"></td>
+</tr></table></td></tr>
+        <tr><td style="padding:0 40px;text-align:center;">
           <img src="${LOGO_URL}" width="72" height="72" alt="Akatsuki Labs" style="border-radius:18px;" />
           <div style="margin-top:14px;color:#f5b82e;font-size:13px;font-weight:bold;letter-spacing:3px;">AKATSUKI LABS</div>
         </td></tr>
         <tr><td style="padding:26px 40px 0;text-align:center;">
           <div style="color:#ffffff;font-size:28px;font-weight:bold;line-height:1.25;">You're approved, ${esc(name)}</div>
-          ${handle ? `<div style="margin-top:10px;color:#f5b82e;font-size:16px;font-weight:bold;">${esc(handle)}</div>` : ''}
+          <div style="margin-top:10px;color:#f5b82e;font-size:16px;font-weight:bold;">${handle ? `<div style="margin-top:10px;color:#f5b82e;font-size:16px;font-weight:bold;">${esc(handle)}</div>` : ''}</div>
           <p style="margin:18px 0 0;color:#c9c9cf;font-size:15px;line-height:1.7;">
-            Congratulations, ${esc(name)}! You can now submit your work for
-            review. Once your submission has been reviewed, you'll be able to
-            claim your rewards!
+            Congratulations, ${esc(name)}! You can now submit your work for review.
+            Once your submission has been reviewed, you'll be able to claim your rewards!
           </p>
         </td></tr>
         <tr><td style="padding:28px 40px 0;text-align:center;">
           <a href="${SITE_URL}" style="display:inline-block;background:#f5b82e;color:#1a1200;font-size:15px;font-weight:bold;text-decoration:none;padding:14px 34px;border-radius:999px;">Open your dashboard</a>
         </td></tr>
-        <tr><td style="padding:30px 40px 36px;text-align:center;">
-          <div style="border-top:1px solid #23232a;padding-top:20px;color:#7c7c85;font-size:12px;line-height:1.6;">
+        <tr><td style="padding:34px 0 0;">
+          <div style="height:60px;background:radial-gradient(ellipse 90% 100% at 50% 115%,transparent 62%,rgba(245,184,46,.55) 63%,rgba(245,184,46,.12) 66%,transparent 72%);"></div>
+        </td></tr>
+        <tr><td style="padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td width="50%" style="height:70px;background-image:radial-gradient(circle,#c9961a 1.8px,transparent 1.9px);background-size:20px 20px;background-position:bottom left;-webkit-mask-image:linear-gradient(to top right,black 0%,transparent 60%);mask-image:linear-gradient(to top right,black 0%,transparent 60%);"></td>
+<td width="50%" style="height:70px;background-image:radial-gradient(circle,#c9961a 1.8px,transparent 1.9px);background-size:20px 20px;background-position:bottom right;-webkit-mask-image:linear-gradient(to top left,black 0%,transparent 60%);mask-image:linear-gradient(to top left,black 0%,transparent 60%);"></td>
+</tr></table></td></tr>
+        <tr><td style="padding:6px 40px 34px;text-align:center;">
+          <div style="color:#7c7c85;font-size:12px;line-height:1.6;">
             Stop chasing creators. Start flowing.<br/>
             Akatsuki Labs • Build. Connect. Grow.
           </div>
