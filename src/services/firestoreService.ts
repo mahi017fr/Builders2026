@@ -1236,6 +1236,39 @@ export async function adminDeleteProject(params: {
   }
 }
 
+// Permanently delete one partnership application. Only the
+// application doc is removed: if it was already converted, the
+// project itself stays (delete it separately in Admin → Projects).
+// Gated by the project_apps.review permission in firestore.rules,
+// same as reviewing. Irreversible.
+export async function adminDeleteProjectApplication(params: {
+  application: ProjectApplication;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const { applicationId, projectName, convertedProjectId } =
+    params.application;
+  try {
+    await deleteDoc(doc(db, 'projectApplications', applicationId));
+    await writeNotificationAndLog({
+      actorUid: params.adminUid,
+      actorEmail: params.adminEmail,
+      action: 'DELETE_PROJECT_APPLICATION',
+      targetCollection: 'projectApplications',
+      targetId: applicationId,
+      reason: convertedProjectId
+        ? `Deleted partnership application "${projectName}" (converted project ${convertedProjectId} kept)`
+        : `Deleted partnership application "${projectName}"`,
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.DELETE,
+      `projectApplications/${applicationId}`
+    );
+  }
+}
+
 export async function adminUpdateProjectApplication(params: {
   application: ProjectApplication;
   status: ProjectApplicationStatus;

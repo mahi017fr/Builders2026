@@ -87,6 +87,7 @@ import {
   adminUpdateCreatorCountryNiche,
   adminDeleteCreator,
   adminDeleteProject,
+  adminDeleteProjectApplication,
   adminUpdateProjectApplication,
   fetchPlatformSettings,
   makeCampaignTaskId,
@@ -278,6 +279,9 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
   const [deleteProjectTarget, setDeleteProjectTarget] =
     useState<Project | null>(null);
   const [deleteProjectBusy, setDeleteProjectBusy] = useState(false);
+  const [deleteProjectAppTarget, setDeleteProjectAppTarget] =
+    useState<ProjectApplication | null>(null);
+  const [deleteProjectAppBusy, setDeleteProjectAppBusy] = useState(false);
 
   const [campForm, setCampForm] = useState({
     projectId: '',
@@ -2646,6 +2650,14 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                               >
                                 Approve & Convert to Project
                               </Button>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() => setDeleteProjectAppTarget(pa)}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </Button>
                             </div>
                           </div>
                           <p className="text-sm text-zinc-300">{pa.description}</p>
@@ -2653,6 +2665,47 @@ export function AdminDashboard({ onBackToSite }: { onBackToSite: () => void }) {
                       ))}
                     </div>
                   )}
+
+                  <ConfirmDialog
+                    open={Boolean(deleteProjectAppTarget)}
+                    title={`Delete application "${deleteProjectAppTarget?.projectName}"?`}
+                    description={
+                      deleteProjectAppTarget?.convertedProjectId
+                        ? 'This permanently removes only the partnership application. The project it was converted into stays — delete that separately in Admin → Projects if needed. This cannot be undone.'
+                        : 'This permanently removes this partnership application. This cannot be undone.'
+                    }
+                    confirmLabel="Delete Application"
+                    variant="danger"
+                    isBusy={deleteProjectAppBusy}
+                    onConfirm={async () => {
+                      if (!deleteProjectAppTarget || deleteProjectAppBusy)
+                        return;
+                      setDeleteProjectAppBusy(true);
+                      try {
+                        await adminDeleteProjectApplication({
+                          application: deleteProjectAppTarget,
+                          adminUid,
+                          adminEmail,
+                        });
+                        showToast({
+                          type: 'success',
+                          title: 'Application deleted',
+                          description: `"${deleteProjectAppTarget.projectName}" partnership application was removed.`,
+                        });
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast({
+                          type: 'error',
+                          title: 'Delete failed',
+                          description: friendlyFirestoreError(err),
+                        });
+                      } finally {
+                        setDeleteProjectAppBusy(false);
+                        setDeleteProjectAppTarget(null);
+                      }
+                    }}
+                    onCancel={() => setDeleteProjectAppTarget(null)}
+                  />
                 </div>
               )}
 
