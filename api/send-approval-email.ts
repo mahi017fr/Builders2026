@@ -52,8 +52,8 @@ export function approvalEmailHtml(name: string, xHandle: string): string {
           <div style="color:#ffffff;font-size:28px;font-weight:bold;line-height:1.25;">You're approved, ${esc(name)}</div>
           <div style="margin-top:10px;color:#f5b82e;font-size:16px;font-weight:bold;">${handle ? `<div style="margin-top:10px;color:#f5b82e;font-size:16px;font-weight:bold;">${esc(handle)}</div>` : ''}</div>
           <p style="margin:18px 0 0;color:#c9c9cf;font-size:15px;line-height:1.7;">
-            Congratulations, ${esc(name)}! You can now submit your work for review.
-            Once your submission has been reviewed, you'll be able to claim your rewards!
+            Congratulations, ${esc(name)}! Your creator profile is now live on Akatsuki Labs.
+            You can apply to active campaigns, submit your work.
           </p>
         </td></tr>
         <tr><td style="padding:28px 40px 0;text-align:center;">
@@ -154,7 +154,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       to,
       subject: 'Your Akatsuki Labs creator profile is approved',
       html: approvalEmailHtml(name, xHandle),
-      text: `Congratulations, ${name}! You can now submit your work for review. Once your submission has been reviewed, you'll be able to claim your rewards! Open your dashboard: ${SITE_URL}`,
+      text: `Congratulations, ${name}! Your creator profile is now live on Akatsuki Labs. You can apply to active campaigns, submit your work. Open your dashboard: ${SITE_URL}`,
       attachments: [
         {
           filename: 'akatsuki-logo.png',
