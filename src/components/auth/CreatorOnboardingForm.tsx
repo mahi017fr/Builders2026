@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
+  Search,
   X,
 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
@@ -17,6 +18,7 @@ import { creatorApplicationSchema, normalizeXHandle } from '../../lib/validation
 import { CreatorApplication } from '../../types/builders';
 import { useToast } from '../ui/Primitives';
 import { PrivyXButton } from './PrivyXButton';
+import { COUNTRIES } from '../../lib/countries';
 
 // Draft key: a creator who signs in with X mid-application is redirected
 // to X and back, which reloads the page. Save their filled form here
@@ -34,27 +36,6 @@ const cleanInputClass =
 
 const cleanLabelClass =
   'block text-xs font-medium tracking-[0.01em] text-zinc-400';
-
-const COMMON_COUNTRIES = [
-  'United States',
-  'United Kingdom',
-  'Singapore',
-  'Bangladesh',
-  'India',
-  'United Arab Emirates',
-  'Germany',
-  'Canada',
-  'Australia',
-  'Japan',
-  'South Korea',
-  'Indonesia',
-  'Vietnam',
-  'Nigeria',
-  'Brazil',
-  'France',
-  'Netherlands',
-  'Switzerland',
-];
 
 const CONTENT_FOCUS_OPTIONS = [
   'Web3', 'AI', 'Trading', 'DeFi', 'Fun', 'Anime', 'NFTs', 'Gaming',
@@ -92,6 +73,8 @@ export function CreatorOnboardingForm({
   const [audienceSummary, setAudienceSummary] = useState('');
   const [otherFocus, setOtherFocus] = useState('');
   const [focusSheetOpen, setFocusSheetOpen] = useState(false);
+  const [countrySheetOpen, setCountrySheetOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
   const [estimatedFollowers, setEstimatedFollowers] = useState('');
   const [portfolioLinksText, setPortfolioLinksText] = useState('');
 
@@ -198,13 +181,21 @@ export function CreatorOnboardingForm({
   };
 
   useEffect(() => {
-    if (!focusSheetOpen) return;
+    if (!focusSheetOpen && !countrySheetOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFocusSheetOpen(false);
+      if (e.key === 'Escape') {
+        setFocusSheetOpen(false);
+        setCountrySheetOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusSheetOpen]);
+  }, [focusSheetOpen, countrySheetOpen]);
+
+  const selectedCountry = COUNTRIES.find((c) => c.name === country);
+  const filteredCountries = COUNTRIES.filter((c) =>
+    c.name.toLowerCase().includes(countrySearch.trim().toLowerCase())
+  );
 
   const handleFullNameChange = (val: string) => {
     setFullName(val);
@@ -567,24 +558,28 @@ export function CreatorOnboardingForm({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="creator-country" className={cleanLabelClass}>
+            <label className={cleanLabelClass}>
               Country <span className="text-amber-400">*</span>
             </label>
-            <input
-              id="creator-country"
-              type="text"
-              list="builders-country-list"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              placeholder="Singapore"
-              className={cleanInputClass}
-              required
-            />
-            <datalist id="builders-country-list">
-              {COMMON_COUNTRIES.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
+            <button
+              type="button"
+              onClick={() => { setCountrySearch(''); setCountrySheetOpen(true); }}
+              aria-haspopup="dialog"
+              className="w-full rounded-lg bg-[#09090D] border border-white/[0.1] hover:border-white/[0.18] px-3.5 py-2.5 text-left transition-colors focus:outline-none focus:border-amber-400/80 focus:ring-1 focus:ring-amber-400/20 cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <span className="flex-1 min-w-0 truncate text-sm">
+                  {country ? (
+                    <span className="text-white">
+                      {selectedCountry ? `${selectedCountry.flag} ` : ''}{country}
+                    </span>
+                  ) : (
+                    <span className="text-zinc-600">Select country</span>
+                  )}
+                </span>
+                <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" />
+              </span>
+            </button>
             {errors.country && <p className="text-xs text-rose-400">{errors.country}</p>}
           </div>
         </div>
@@ -795,6 +790,72 @@ export function CreatorOnboardingForm({
             >
               Done
             </button>
+          </div>
+        </div>
+      )}
+
+      {countrySheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select country"
+        >
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => setCountrySheetOpen(false)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-[2px] cursor-pointer"
+          />
+          <div className="relative w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#0B0B0F] border border-white/[0.1] p-5 pb-4 shadow-2xl">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">Country</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">Select your country</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setCountrySheetOpen(false)}
+                className="rounded-md p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="relative mt-4">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+              <input
+                type="text"
+                value={countrySearch}
+                onChange={(e) => setCountrySearch(e.target.value)}
+                placeholder="Search country"
+                autoFocus
+                className={`${cleanInputClass} pl-9`}
+              />
+            </div>
+            <div className="mt-3 overflow-y-auto -mx-1 px-1">
+              {filteredCountries.length === 0 ? (
+                <p className="py-8 text-center text-sm text-zinc-500">No country found</p>
+              ) : (
+                filteredCountries.map((c) => {
+                  const selected = country === c.name;
+                  return (
+                    <button
+                      key={c.code}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => { setCountry(c.name); setCountrySheetOpen(false); }}
+                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors cursor-pointer ${selected ? 'bg-amber-400/10 text-amber-300' : 'text-zinc-300 hover:bg-white/[0.05] hover:text-white'}`}
+                    >
+                      <span className="text-base leading-none">{c.flag}</span>
+                      <span className="flex-1 min-w-0 truncate">{c.name}</span>
+                      {selected && <Check className="w-4 h-4 text-amber-400 shrink-0" />}
+                    </button>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
       )}
