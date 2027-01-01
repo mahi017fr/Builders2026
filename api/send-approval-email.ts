@@ -234,7 +234,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? campaignApprovalEmailHtml(name, campaignTitle)
         : approvalEmailHtml(name, xHandle),
       text: campaignAppId
-        ? `Congratulations, ${name}! You can now submit your work for review. Once your submission has been reviewed, you'll be able to claim your rewards! Submit your work: ${SITE_URL}`
+        ? `AKATSUKI LABS
+Build. Connect. Grow.
+
+Congratulations, ${name}!
+
+You can now submit your work for review.
+Once your submission has been reviewed, you'll be able to claim your rewards!
+
+Campaign: ${campaignTitle}
+
+Submit your work:
+${SITE_URL}
+
+---
+Stop chasing creators. Start flowing.
+Akatsuki Labs`
         : `AKATSUKI LABS
 Build. Connect. Grow.
 
