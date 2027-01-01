@@ -117,7 +117,7 @@ export function GlowTaglineCta({
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="cta-primary relative w-56 overflow-hidden rounded-full bg-zinc-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="cta-primary relative w-56 overflow-hidden rounded-full px-6 py-3 text-sm font-semibold transition-colors" style={{ backgroundColor: '#18181b', color: '#ffffff' }}
           >
             Join as Creator
           </button>
