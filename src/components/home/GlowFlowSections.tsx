@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AKATSUKI_CLOUD_SRC } from '../ui/BuildersBlockLogo';
 import type { AppRoute } from '../../types/builders';
+import { useTheme } from '../../context/ThemeContext';
 
 /**
  * Gold glow tagline + CTA section below "How It Works", in the Nexora
@@ -59,6 +60,7 @@ export function GlowTaglineCta({
 }: {
   onNavigate: (route: AppRoute) => void;
 }) {
+  const { theme } = useTheme();
   const sectionRef = useRef<HTMLElement>(null);
   const [live, setLive] = useState(false);
   useEffect(() => {
@@ -117,7 +119,11 @@ export function GlowTaglineCta({
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="cta-primary relative w-56 overflow-hidden rounded-full px-6 py-3 text-sm font-semibold transition-colors" style={{ backgroundColor: '#18181b', color: '#ffffff' }}
+            className="cta-primary relative w-56 overflow-hidden rounded-full px-6 py-3 text-sm font-semibold transition-colors" style={
+              theme === 'dark'
+                ? { backgroundColor: '#ffffff', color: '#18181b' }
+                : { backgroundColor: '#18181b', color: '#ffffff' }
+            }
           >
             Join as Creator
           </button>
