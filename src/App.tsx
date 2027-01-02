@@ -67,6 +67,24 @@ function pathFor(route: AppRoute, campaign: Campaign | null, creator: CreatorPro
 function BuildersAppShell() {
   const [initial] = useState(() => parseRoute(window.location.pathname));
   const [route, setRoute] = useState<AppRoute>(initial.route);
+  // Per-page SEO title/description (SPA: update head on route change).
+  useEffect(() => {
+    const meta: Partial<Record<AppRoute, [string, string]>> = {
+      home: ['AkatsukiLabs — Where Web3 Projects Meet Creators', 'AkatsukiLabs connects ambitious Web3 projects with verified creators to build communities, amplify campaigns, and drive measurable growth.'],
+      creators: ['Verified Creators — AkatsukiLabs', 'Browse verified Web3 creators on AkatsukiLabs with live X stats, followers and specialties.'],
+      programs: ['Creator Programs — AkatsukiLabs', 'Active and completed creator campaign programs on AkatsukiLabs with USDC rewards.'],
+      join: ['Join as Creator — AkatsukiLabs', 'Apply to join AkatsukiLabs as a verified creator and earn USDC from Web3 campaigns.'],
+      partnership: ['Run a Campaign — AkatsukiLabs', 'Partner with AkatsukiLabs to run creator campaigns for your Web3 project.'],
+      about: ['About — AkatsukiLabs', 'About AkatsukiLabs, the marketplace where Web3 projects meet verified creators.'],
+      terms: ['Terms — AkatsukiLabs', 'Terms of service for AkatsukiLabs.'],
+      privacy: ['Privacy — AkatsukiLabs', 'Privacy policy for AkatsukiLabs.'],
+    };
+    const entry = meta[route];
+    if (entry) {
+      document.title = entry[0];
+      document.querySelector('meta[name="description"]')?.setAttribute('content', entry[1]);
+    }
+  }, [route]);
   const [selectedCampaign, setSelectedCampaign] = useState<Campaign | null>(initial.campaign);
   // /programs/{id} deep link: resolve only against completed
   // campaigns (public). Anything else stays unselected and the
