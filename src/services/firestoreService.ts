@@ -1362,6 +1362,21 @@ export async function adminUpdateProjectApplication(params: {
   adminEmail: string;
 }): Promise<{ convertedCampaignId?: string }> {
   try {
+    // Idempotent: same status again (double click / two admins) must not
+    // log or notify twice.
+    const currentSnap = await getDoc(
+      doc(db, 'projectApplications', params.application.applicationId)
+    );
+    if (
+      currentSnap.exists() &&
+      (currentSnap.data() as ProjectApplication).status === params.status &&
+      !params.convertToDraftCampaign
+    ) {
+      return {
+        convertedCampaignId:
+          (currentSnap.data() as ProjectApplication).convertedCampaignId,
+      };
+    }
     let convertedCampaignId = params.application.convertedCampaignId;
     if (params.convertToDraftCampaign && !convertedCampaignId) {
       const app = params.application;
